@@ -814,6 +814,10 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (!menuVisible && coreStarted && keyCode == KeyEvent.KEYCODE_BACK) {
+            showGameMenu()
+            return true
+        }
         if (menuVisible) {
             if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_BUTTON_B) {
                 hideGameMenu()
