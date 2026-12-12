@@ -17,6 +17,10 @@
             android:layout_marginStart="16dp" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
         <Button android:id="@+id/scanButton" android:text="Scan ROMs"
             android:layout_marginStart="16dp" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+        <Button android:id="@+id/rommButton" android:text="RomM"
+            android:layout_marginStart="12dp" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+        <Button android:id="@+id/controllerButton" android:text="Phone Controller"
+            android:layout_marginStart="12dp" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
     </LinearLayout>
     <androidx.recyclerview.widget.RecyclerView android:id="@+id/gameList"
         android:layout_marginTop="24dp" android:clipToPadding="false"
