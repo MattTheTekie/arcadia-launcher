@@ -60,12 +60,7 @@ class SmbRepository(private val context: Context) {
             remote, EnumSet.of(AccessMask.GENERIC_READ), null,
             SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null
         )
-        handle.use {
-            it.inputStream.use { source ->
-                cacheFile.parentFile?.mkdirs()
-                cacheFile.outputStream().use { target -> source.copyTo(target) }
-            }
-        }
+        copyHandleToAtomicCache(handle, cacheFile)
         cacheFile
     }
 
