@@ -2,12 +2,13 @@ package tv.nasarcade
 
 import android.content.Context
 
-class LibraryRepository(context: Context) {
+class LibraryRepository(private val context: Context) {
     private val smb = SmbRepository(context)
 
     /** Lists supported ROM files directly under the configured SMB ROM root. */
-    fun scan(root: String = "ROMs"): List<Game> =
-        RomScanner.fromRemotePaths(smb.listRomFiles(root))
-
-    fun testConnection(root: String = ""): List<String> = smb.listRomFiles(root)
+    fun scan(): List<Game> {
+        val root = context.getSharedPreferences("smb", Context.MODE_PRIVATE)
+            .getString("romFolder", "ROMs") ?: "ROMs"
+        return RomScanner.fromRemotePaths(smb.listRomFiles(root))
+    }
 }
