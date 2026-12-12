@@ -19,8 +19,7 @@ object CoreDownloader {
         CoreOption("mgba", "Game Boy Advance — mGBA", "mgba"),
         CoreOption("genesis_plus_gx", "Mega Drive / Master System — Genesis Plus GX", "genesis_plus_gx"),
         CoreOption("pcsx_rearmed", "PlayStation — PCSX ReARMed", "pcsx_rearmed"),
-        CoreOption("melonds", "Nintendo DS — melonDS", "melonds"),
-        CoreOption("mupen64plus_next", "Nintendo 64 — Mupen64Plus-Next (GLES3)", "mupen64plus_next_gles3")
+        CoreOption("melonds", "Nintendo DS — melonDS", "melonds")
     )
 
     fun all(): List<CoreOption> = options
