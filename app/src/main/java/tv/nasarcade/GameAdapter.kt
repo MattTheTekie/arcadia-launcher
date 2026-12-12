@@ -1,8 +1,10 @@
 package tv.nasarcade
 
+import android.graphics.Color
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 
@@ -14,6 +16,8 @@ class GameAdapter(
     class Holder(v: View) : RecyclerView.ViewHolder(v) {
         val title: TextView = v.findViewById(R.id.gameTitle)
         val system: TextView = v.findViewById(R.id.gameSystem)
+        val art: ImageView = v.findViewById(R.id.gameArtwork)
+        val placeholder: TextView = v.findViewById(R.id.artPlaceholder)
     }
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
         Holder(LayoutInflater.from(parent.context).inflate(R.layout.item_game, parent, false))
@@ -22,14 +26,12 @@ class GameAdapter(
         val game = games[position]
         holder.title.text = game.title
         holder.system.text = game.system.uppercase()
+        holder.placeholder.text = game.title.take(1).uppercase()
+        ArtworkLoader.load(holder.itemView.context, game, holder.art, ArtworkLoader.Kind.SNAP, holder.placeholder)
         holder.itemView.setOnClickListener { onClick(game) }
-        holder.itemView.setOnFocusChangeListener { _, focused -> if (focused) onFocus(game) }
-        holder.itemView.setOnKeyListener { _, keyCode, event ->
-            if (event.action == android.view.KeyEvent.ACTION_DOWN &&
-                keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER) {
-                onClick(game)
-                true
-            } else false
+        holder.itemView.setOnFocusChangeListener { _, focused ->
+            holder.itemView.isSelected = focused
+            if (focused) onFocus(game)
         }
     }
     fun submit(items: List<Game>) { games = items; notifyDataSetChanged() }
