@@ -1,0 +1,199 @@
+#include <jni.h>
+#include <android/native_window_jni.h>
+#include <android/native_window.h>
+#include <android/log.h>
+#include <dlfcn.h>
+#include <algorithm>
+#include <cstdint>
+#include <cstring>
+#include <fstream>
+#include <string>
+#include <vector>
+#include "libretro.h"
+
+#define LOG_TAG "NasArcadeLibretro"
+#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
+
+namespace {
+void* coreHandle = nullptr;
+ANativeWindow* windowHandle = nullptr;
+std::string systemDir, saveDir;
+retro_pixel_format pixelFormat = RETRO_PIXEL_FORMAT_0RGB1555;
+std::vector<uint8_t> lastFrame;
+unsigned frameWidth = 0, frameHeight = 0;
+bool buttons[RETRO_DEVICE_ID_JOYPAD_R3 + 1] = {};
+
+#define CORE_FN(ret, name, args) using name##_t = ret (*) args; name##_t p_##name = nullptr
+CORE_FN(void, retro_init, (void));
+CORE_FN(void, retro_deinit, (void));
+CORE_FN(unsigned, retro_api_version, (void));
+CORE_FN(void, retro_get_system_info, (struct retro_system_info*));
+CORE_FN(void, retro_get_system_av_info, (struct retro_system_av_info*));
+CORE_FN(void, retro_set_environment, (retro_environment_t));
+CORE_FN(void, retro_set_video_refresh, (retro_video_refresh_t));
+CORE_FN(void, retro_set_audio_sample, (retro_audio_sample_t));
+CORE_FN(void, retro_set_audio_sample_batch, (retro_audio_sample_batch_t));
+CORE_FN(void, retro_set_input_poll, (retro_input_poll_t));
+CORE_FN(void, retro_set_input_state, (retro_input_state_t));
+CORE_FN(bool, retro_load_game, (const struct retro_game_info*));
+CORE_FN(void, retro_unload_game, (void));
+CORE_FN(void, retro_run, (void));
+CORE_FN(void*, retro_get_memory_data, (unsigned));
+CORE_FN(size_t, retro_get_memory_size, (unsigned));
+#undef CORE_FN
+
+void drawFrame(const void* data, unsigned width, unsigned height, size_t pitch) {
+    if (!data || !width || !height || !windowHandle) return;
+    if (width > 4096 || height > 4096) return;
+    frameWidth = width; frameHeight = height;
+    lastFrame.resize(static_cast<size_t>(width) * height * 4);
+    const auto* src = static_cast<const uint8_t*>(data);
+    for (unsigned y = 0; y < height; ++y) {
+        const uint8_t* row = src + y * pitch;
+        for (unsigned x = 0; x < width; ++x) {
+            uint8_t r=0,g=0,b=0;
+            if (pixelFormat == RETRO_PIXEL_FORMAT_XRGB8888) {
+                const uint32_t px = reinterpret_cast<const uint32_t*>(row)[x];
+                r=(px>>16)&255; g=(px>>8)&255; b=px&255;
+            } else if (pixelFormat == RETRO_PIXEL_FORMAT_RGB565) {
+                const uint16_t px = reinterpret_cast<const uint16_t*>(row)[x];
+                r=((px>>11)&31)*255/31; g=((px>>5)&63)*255/63; b=(px&31)*255/31;
+            } else {
+                const uint16_t px = reinterpret_cast<const uint16_t*>(row)[x];
+                r=((px>>10)&31)*255/31; g=((px>>5)&31)*255/31; b=(px&31)*255/31;
+            }
+            const size_t i=(static_cast<size_t>(y)*width+x)*4;
+            lastFrame[i]=r; lastFrame[i+1]=g; lastFrame[i+2]=b; lastFrame[i+3]=255;
+        }
+    }
+    ANativeWindow_setBuffersGeometry(windowHandle, width, height, WINDOW_FORMAT_RGBA_8888);
+    ANativeWindow_Buffer buffer;
+    if (ANativeWindow_lock(windowHandle, &buffer, nullptr) == 0) {
+        auto* dst=static_cast<uint8_t*>(buffer.bits);
+        for (unsigned y=0; y<height; ++y)
+            memcpy(dst + y*buffer.stride*4, lastFrame.data()+static_cast<size_t>(y)*width*4, width*4);
+        ANativeWindow_unlockAndPost(windowHandle);
+    }
+}
+
+void video_cb(const void* data, unsigned w, unsigned h, size_t pitch) { drawFrame(data,w,h,pitch); }
+void audio_cb(int16_t, int16_t) {}
+size_t audio_batch_cb(const int16_t*, size_t frames) { return frames; }
+void input_poll_cb() {}
+int16_t input_state_cb(unsigned port, unsigned device, unsigned index, unsigned id) {
+    if (port || device != RETRO_DEVICE_JOYPAD || index || id > RETRO_DEVICE_ID_JOYPAD_R3) return 0;
+    return buttons[id] ? 1 : 0;
+}
+
+bool environment_cb(unsigned cmd, void* data) {
+    switch (cmd) {
+        case RETRO_ENVIRONMENT_GET_CAN_DUPE:
+            *static_cast<bool*>(data)=true; return true;
+        case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT: {
+            const auto requested=*static_cast<retro_pixel_format*>(data);
+            if (requested != RETRO_PIXEL_FORMAT_0RGB1555 &&
+                requested != RETRO_PIXEL_FORMAT_RGB565 &&
+                requested != RETRO_PIXEL_FORMAT_XRGB8888) return false;
+            pixelFormat=requested; return true;
+        }
+        case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY:
+            *static_cast<const char**>(data)=systemDir.c_str(); return true;
+        case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:
+            *static_cast<const char**>(data)=saveDir.c_str(); return true;
+        case RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME: return true;
+        default: return false;
+    }
+}
+
+template<typename T> bool loadSymbol(T& target, const char* name) {
+    target=reinterpret_cast<T>(dlsym(coreHandle,name));
+    if (!target) LOGE("Core missing symbol %s",name);
+    return target != nullptr;
+}
+
+void saveSram(const std::string& path) {
+    if (!p_retro_get_memory_data || !p_retro_get_memory_size) return;
+    void* memory=p_retro_get_memory_data(RETRO_MEMORY_SAVE_RAM);
+    size_t size=p_retro_get_memory_size(RETRO_MEMORY_SAVE_RAM);
+    if (!memory || !size || size > 64*1024*1024) return;
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    if (out) out.write(static_cast<const char*>(memory), static_cast<std::streamsize>(size));
+}
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_tv_nasarcade_LibretroEngine_nativeStart(JNIEnv* env, jobject, jstring corePath,
+                                             jstring romPath, jstring sramPath, jobject surface,
+                                             jstring systemPath, jstring savePath) {
+    const char* c=env->GetStringUTFChars(corePath,nullptr);
+    const char* r=env->GetStringUTFChars(romPath,nullptr);
+    const char* s=env->GetStringUTFChars(sramPath,nullptr);
+    const char* sys=env->GetStringUTFChars(systemPath,nullptr);
+    const char* sav=env->GetStringUTFChars(savePath,nullptr);
+    std::string core(c), rom(r), sram(s); systemDir=sys; saveDir=sav;
+    env->ReleaseStringUTFChars(corePath,c); env->ReleaseStringUTFChars(romPath,r);
+    env->ReleaseStringUTFChars(sramPath,s); env->ReleaseStringUTFChars(systemPath,sys);
+    env->ReleaseStringUTFChars(savePath,sav);
+
+    windowHandle=ANativeWindow_fromSurface(env,surface);
+    if (!windowHandle) return env->NewStringUTF("Could not attach video surface.");
+    coreHandle=dlopen(core.c_str(),RTLD_NOW|RTLD_LOCAL);
+    if (!coreHandle) return env->NewStringUTF(dlerror() ? dlerror() : "Unable to load core.");
+    bool ok =
+        loadSymbol(p_retro_api_version,"retro_api_version") &&
+        loadSymbol(p_retro_init,"retro_init") && loadSymbol(p_retro_deinit,"retro_deinit") &&
+        loadSymbol(p_retro_get_system_info,"retro_get_system_info") &&
+        loadSymbol(p_retro_set_environment,"retro_set_environment") &&
+        loadSymbol(p_retro_set_video_refresh,"retro_set_video_refresh") &&
+        loadSymbol(p_retro_set_audio_sample,"retro_set_audio_sample") &&
+        loadSymbol(p_retro_set_audio_sample_batch,"retro_set_audio_sample_batch") &&
+        loadSymbol(p_retro_set_input_poll,"retro_set_input_poll") &&
+        loadSymbol(p_retro_set_input_state,"retro_set_input_state") &&
+        loadSymbol(p_retro_load_game,"retro_load_game") &&
+        loadSymbol(p_retro_run,"retro_run") &&
+        loadSymbol(p_retro_unload_game,"retro_unload_game") &&
+        loadSymbol(p_retro_get_memory_data,"retro_get_memory_data") &&
+        loadSymbol(p_retro_get_memory_size,"retro_get_memory_size");
+    if (!ok) { dlclose(coreHandle); coreHandle=nullptr; return env->NewStringUTF("Core is missing required libretro API functions."); }
+    if (p_retro_api_version()!=RETRO_API_VERSION) {
+        dlclose(coreHandle); coreHandle=nullptr; return env->NewStringUTF("Unsupported libretro API version.");
+    }
+    p_retro_set_environment(environment_cb);
+    p_retro_set_video_refresh(video_cb); p_retro_set_audio_sample(audio_cb);
+    p_retro_set_audio_sample_batch(audio_batch_cb); p_retro_set_input_poll(input_poll_cb);
+    p_retro_set_input_state(input_state_cb);
+    p_retro_init();
+
+    std::ifstream in(rom,std::ios::binary);
+    if (!in) { p_retro_deinit(); dlclose(coreHandle); coreHandle=nullptr; return env->NewStringUTF("Cannot open staged ROM."); }
+    std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)),{});
+    retro_game_info game{}; game.path=rom.c_str(); game.data=bytes.data(); game.size=bytes.size(); game.meta=nullptr;
+    if (!p_retro_load_game(&game)) {
+        p_retro_deinit(); dlclose(coreHandle); coreHandle=nullptr;
+        return env->NewStringUTF("This core rejected the ROM.");
+    }
+    return nullptr;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_tv_nasarcade_LibretroEngine_nativeRunFrame(JNIEnv*, jobject) {
+    if (p_retro_run) p_retro_run();
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_tv_nasarcade_LibretroEngine_nativeSetButton(JNIEnv*, jobject, jint id, jboolean down) {
+    if (id>=0 && id<=RETRO_DEVICE_ID_JOYPAD_R3) buttons[id]=down;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_tv_nasarcade_LibretroEngine_nativeStop(JNIEnv* env, jobject, jstring saveFile) {
+    if (coreHandle) {
+        const char* p=env->GetStringUTFChars(saveFile,nullptr);
+        saveSram(p); env->ReleaseStringUTFChars(saveFile,p);
+        if (p_retro_unload_game) p_retro_unload_game();
+        if (p_retro_deinit) p_retro_deinit();
+        dlclose(coreHandle); coreHandle=nullptr;
+    }
+    if (windowHandle) { ANativeWindow_release(windowHandle); windowHandle=nullptr; }
+    p_retro_run=nullptr; p_retro_get_memory_data=nullptr; p_retro_get_memory_size=nullptr;
+}
