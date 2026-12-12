@@ -24,8 +24,10 @@ object SmbSettingsActivity {
         val host = field("Server hostname or IP", prefs.getString("host", "") ?: "")
         val share = field("Share name", prefs.getString("share", "") ?: "")
         val username = field("Username", prefs.getString("username", "") ?: "")
-        val password = field("Password", prefs.getString("password", "") ?: "",
-            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        val password = field(
+            "Password", SmbCredentialStore.get(context),
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        )
         val domain = field("Domain (optional)", prefs.getString("domain", "") ?: "")
         val romFolder = field("ROM folder path on share", prefs.getString("romFolder", "ROMs") ?: "ROMs")
         AlertDialog.Builder(context).setTitle("SMB connection").setView(layout)
@@ -33,9 +35,9 @@ object SmbSettingsActivity {
                 prefs.edit().putString("host", host.text.toString().trim())
                     .putString("share", share.text.toString().trim())
                     .putString("username", username.text.toString())
-                    .putString("password", password.text.toString())
                     .putString("domain", domain.text.toString())
                     .putString("romFolder", romFolder.text.toString().trim().trim('/')).apply()
+                SmbCredentialStore.put(context, password.text.toString())
                 Toast.makeText(context, "SMB settings saved", Toast.LENGTH_SHORT).show()
                 onSaved()
             }.setNegativeButton("Cancel", null).show()
