@@ -23,6 +23,10 @@ class RomMRepository(private val context: Context) {
         require(url.startsWith("http://") || url.startsWith("https://")) { "Enter a valid RomM URL." }
         prefs.edit().putString("url", url.trim().trimEnd('/')).apply()
         RomMTokenStore.put(context, apiToken.trim())
+        // A token may belong to a different RomM user; let the device-sync
+        // adapter register a device under the newly configured identity.
+        context.getSharedPreferences("romm_sync", Context.MODE_PRIVATE).edit()
+            .remove("device_id").apply()
     }
 
     fun settings(): Pair<String, String> = (prefs.getString("url", "") ?: "") to token
