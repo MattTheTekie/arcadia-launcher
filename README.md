@@ -9,7 +9,10 @@ Android TV game-library frontend for ROMs hosted on an SMB share. Minimum Androi
 - SMB ROM staging in the app cache for seekable core access; the staged ROM is deleted when the player closes.
 - Native libretro API host built with the Android NDK: dynamic core loading, video-frame presentation to an Android Surface, joypad input, save-RAM restore, and save-RAM export.
 - SMB save-file download before play and upload when the player exits.
-- Android Keystore AES-GCM encryption for the SMB password.
+- Libretro serialized save states with five manual slots and an automatic resume state. SMB-backed games sync the automatic state and manual slots to the adjacent `Saves` folder; a core must export the libretro serialization API for states to work.
+- Local OpenGL ES 2 CRT scanline shader with Off/Light/Medium/Heavy presets and a software fallback for devices where EGL shader setup is unavailable.
+- Local Wi-Fi multiplayer controller server: up to three additional Android phones can pair to the TV player with a six-digit PIN and send independent libretro joypad ports. The phone uses a native touch-controller screen; no browser player, cloud relay, WebRTC, or game-video streaming is involved.
+- RomM library integration using a Client API Token: browse the RomM ROM catalogue and download the selected ROM directly to local app cache before emulation. RomM tokens and SMB passwords are encrypted with separate Android Keystore AES-GCM keys.
 - CI builds the arm64 FCEUmm NES libretro core from pinned upstream source and packages it in the APK. NES games mapped to FCEUmm can use that bundled core without manual installation.
 - The player offers an in-app **Download libretro core** catalog backed by the official Libretro Android buildbot. It downloads the device/app-ABI-matched ZIP, safely extracts the shared library, and installs it under the core ID expected by the frontend. The catalog includes FCEUmm, Snes9x, Gambatte, mGBA, Genesis Plus GX, PCSX ReARMed, and melonDS.
 - **Import core file (.so)** remains available for compatible third-party core builds. Imported files must match the running app ABI and selected core ID.
@@ -24,15 +27,27 @@ Run :app:testDebugUnitTest and :app:assembleDebug with Gradle.
 
 APK: app/build/outputs/apk/debug/app-debug.apk.
 
+## RomM integration
+
+Configure the RomM base URL (for example, `http://romm.local:3000`) and a Client API Token with ROM read access. NAS Arcade reads the RomM ROM catalogue through its REST API and downloads the selected ROM to local cache for the libretro core. It does not use RomM's browser player or any browser-based streaming. RomM-backed SRAM and state synchronization through RomM's device-sync/snapshot APIs is not implemented yet; those saves currently remain local to the Android device.
+
+## Local multiplayer
+
+Start a game on the TV and choose **Pair Phone Controllers**. On each phone, install/open NAS Arcade, choose **Phone Controller**, and enter the TV's local IPv4 address and the six-digit PIN shown by the TV. Phones must be on the same trusted LAN. The TV accepts up to three extra controller connections on TCP port 45821; each connection maps to libretro input port 1, 2, or 3. The TV's own controller remains port 0. Pairing is PIN-protected but the local controller protocol is not encrypted, so use it only on a trusted private network.
+
+## CRT filter
+
+The video output uses a local OpenGL ES 2 fragment shader to darken alternating output rows. Off, Light, Medium, and Heavy presets control scanline strength. This is a basic CRT scanline shader, not a complete RetroArch-compatible shader preset/chain system; GLSL/Slang preset import, curvature, bloom, phosphor masks, and per-game shader profiles are not yet implemented.
+
 ## SMB and save behavior
 
 ROMs are staged in app cache because the current host passes a seekable local file to libretro cores. This is temporary staging, not true SMB random-access streaming. Android may clear the cache.
 
-Save RAM files are downloaded to app-private storage before the core starts. On stop, the host copies the core's RETRO_MEMORY_SAVE_RAM region to the local save file, then NAS Arcade creates the remote Saves directory if needed and uploads the save. This is a basic SRAM sync path, not a complete save-state system: it does not yet support libretro serialization states, autosave checkpoints, conflict resolution, atomic remote replacement, or multi-device locking. A successful CI build does not substitute for testing with real NAS hardware and ROMs.
+Save RAM files are downloaded to app-private storage before the core starts. On stop, the host copies the core's RETRO_MEMORY_SAVE_RAM region to the local save file, then NAS Arcade creates the remote Saves directory if needed and uploads the save. This is a basic SRAM and libretro serialization sync path. The player writes an automatic state when stopping and supports five manual state slots. State files are written atomically locally; SMB upload is best-effort and does not yet include conflict resolution, multi-device locking, or a RomM snapshot-channel sync implementation. A successful CI build does not substitute for testing with real NAS hardware and ROMs.
 
 ## Current emulator limitations
 
-This is a libretro frontend host, not the full RetroArch application. The host currently implements a minimal environment callback set, software video presentation, digital joypad input, PCM audio delivery through Android AudioTrack, and save-RAM handling. The audio path is basic and has not been tuned or validated across cores. Advanced libretro environment interfaces/options, disk control, shader/rendering pipelines, analog input, and performance tuning are not yet complete. The bundled FCEUmm core is arm64 only. Downloaded cores are selected for the running app ABI from the official Android buildbot; not every upstream core exists for every ABI. The downloader is an official buildbot integration, not a guarantee that every selected core works with every ROM or that BIOS requirements are satisfied. The project has not yet been validated end-to-end on an Android TV device.
+This is a libretro frontend host, not the full RetroArch application. The host currently implements a minimal environment callback set, software video presentation, digital joypad input, PCM audio delivery through Android AudioTrack, and save-RAM handling. The audio path is basic and has not been tuned or validated across cores. Advanced libretro environment interfaces/options, disk control, general shader preset chains, analog input, and performance tuning are not yet complete. The built-in CRT shader only supports the current software-framebuffer output path; cores that request a hardware-rendering context are not yet supported. The bundled FCEUmm core is arm64 only. Downloaded cores are selected for the running app ABI from the official Android buildbot; not every upstream core exists for every ABI. The downloader is an official buildbot integration, not a guarantee that every selected core works with every ROM or that BIOS requirements are satisfied. The project has not yet been validated end-to-end on Android TV hardware or tested with multiple physical phones on a real LAN.
 
 BIOS files and game ROMs are not included.
 
