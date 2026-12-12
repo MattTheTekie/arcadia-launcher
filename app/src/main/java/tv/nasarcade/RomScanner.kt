@@ -8,7 +8,7 @@ object RomScanner {
     private data class SystemInfo(val label: String, val core: String)
     private val systems = mapOf(
         "nes" to SystemInfo("Nintendo Entertainment System", "fceumm"),
-        "fds" to SystemInfo("Famicom Disk System", "nestopia"),
+        "fds" to SystemInfo("Famicom Disk System", "fceumm"),
         "sfc" to SystemInfo("Super Nintendo", "snes9x"),
         "smc" to SystemInfo("Super Nintendo", "snes9x"),
         "gb" to SystemInfo("Game Boy", "gambatte"),
@@ -18,13 +18,9 @@ object RomScanner {
         "md" to SystemInfo("Sega Mega Drive", "genesis_plus_gx"),
         "sms" to SystemInfo("Sega Master System", "genesis_plus_gx"),
         "gg" to SystemInfo("Game Gear", "genesis_plus_gx"),
-        "cue" to SystemInfo("CD-based system", "beetle_psx"),
-        "iso" to SystemInfo("Disc image", "beetle_psx"),
-        "chd" to SystemInfo("Disc image", "beetle_psx"),
+        "iso" to SystemInfo("PlayStation disc image", "pcsx_rearmed"),
+        "chd" to SystemInfo("PlayStation disc image", "pcsx_rearmed"),
         "pbp" to SystemInfo("PlayStation", "pcsx_rearmed"),
-        "n64" to SystemInfo("Nintendo 64", "mupen64plus_next"),
-        "z64" to SystemInfo("Nintendo 64", "mupen64plus_next"),
-        "v64" to SystemInfo("Nintendo 64", "mupen64plus_next"),
         "nds" to SystemInfo("Nintendo DS", "melonds")
     )
 
