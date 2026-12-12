@@ -33,4 +33,17 @@ class RomScannerTest {
         ))
         assertEquals(1, games.size)
     }
+    @Test fun detectsRomMArchivesFromPlatformMetadata() {
+        val game = RomScanner.fromRomM(RomMEntry(42L, "Archived Zelda", "snes", "zelda.zip"))
+        assertEquals("Archived Zelda", game?.title)
+        assertEquals("snes9x", game?.coreId)
+        assertEquals(42L, game?.rommId)
+        assertEquals("zelda.zip", game?.rommFileName)
+    }
+
+    @Test fun prefersKnownRomExtensionOverRomMPlatformFallback() {
+        val game = RomScanner.fromRomM(RomMEntry(7L, "Portable Game", "unknown-platform", "game.gba"))
+        assertEquals("mgba", game?.coreId)
+    }
+
 }
