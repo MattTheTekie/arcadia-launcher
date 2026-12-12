@@ -361,7 +361,8 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         if (!coreStarted) return
         running.set(false)
         try {
-            engine.nativeSaveState(autoStateFile().absolutePath)
+            val savedResumeState = engine.nativeSaveState(autoStateFile().absolutePath)
+            if (!savedResumeState) autoStateFile().delete()
             engine.nativeStop(saveFile!!.absolutePath)
         } catch (_: Exception) { }
         controllerServer?.close()
