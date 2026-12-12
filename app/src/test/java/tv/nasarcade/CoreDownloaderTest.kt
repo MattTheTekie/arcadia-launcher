@@ -19,6 +19,7 @@ class CoreDownloaderTest {
 
     @Test fun selectsX8664AndRejectsUnsupportedAbis() {
         assertEquals("x86_64", CoreDownloader.selectAbi(listOf("x86_64"), true))
-        assertNull(CoreDownloader.selectAbi(listOf("x86", "armeabi"), false))
+        assertEquals("x86", CoreDownloader.selectAbi(listOf("x86", "armeabi"), false))
+        assertNull(CoreDownloader.selectAbi(listOf("armeabi"), false))
     }
 }
