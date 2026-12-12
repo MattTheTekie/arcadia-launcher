@@ -546,8 +546,10 @@ Java_tv_nasarcade_LibretroEngine_nativeStart(JNIEnv* env, jobject thiz, jstring 
         releaseSession(env);
         return env->NewStringUTF("Could not attach video surface.");
     }
-    // The shader renderer is local GLES2 on the TV surface; software fallback remains available.
-    if (!initGlRenderer(windowHandle)) destroyGlRenderer();
+    // Use ANativeWindow software rendering on the emulation thread. EGL contexts
+    // are thread-bound; creating one during nativeStart on the UI thread and
+    // using it from the frame thread can leave the game surface permanently blank.
+    // drawFrame's software path also applies the configured CRT scanlines.
     coreHandle=dlopen(core.c_str(),RTLD_NOW|RTLD_LOCAL);
     if (!coreHandle) {
         const char* err=dlerror();
