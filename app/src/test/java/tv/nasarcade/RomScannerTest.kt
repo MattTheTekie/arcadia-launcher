@@ -1,21 +1,36 @@
 package tv.nasarcade
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RomScannerTest {
-    @Test fun recognizesSupportedRomExtensionsAndIgnoresUnknownFiles() {
+    @Test fun detectsSupportedExtensions() {
         val games = RomScanner.fromRemotePaths(listOf(
-            "ROMs/Super Mario World.sfc",
-            "ROMs/Pokemon.gba",
-            "ROMs/readme.txt"
+            "ROMs/Mario.nes",
+            "ROMs/Handheld/Pokemon.gba",
+            "ROMs/unknown.txt"
         ))
         assertEquals(2, games.size)
-        val snes = games.first { it.title == "Super Mario World" }
-        val gba = games.first { it.title == "Pokemon" }
-        assertEquals("snes9x", snes.coreId)
-        assertEquals("mgba", gba.coreId)
-        assertTrue(games.all { it.remoteRomPath.startsWith("ROMs/") })
+        assertEquals("Nintendo Entertainment System", games.first { it.title == "Mario" }.system)
+        assertEquals("mgba", games.first { it.title == "Pokemon" }.coreId)
+        assertEquals("ROMs/Handheld/Pokemon.gba", games.first { it.title == "Pokemon" }.path)
+    }
+
+    @Test fun normalizesSeparatorsAndSorts() {
+        val games = RomScanner.fromRemotePaths(listOf(
+            "SNES\\Zelda.sfc",
+            "NES/Mario.nes"
+        ))
+        assertEquals(listOf("Mario", "Zelda"), games.map { it.title })
+        assertEquals("SNES/Zelda.sfc", games.last().path)
+    }
+
+    @Test fun ignoresUnknownFilesAndDuplicatePaths() {
+        val games = RomScanner.fromRemotePaths(listOf(
+            "ROMs/game.nes",
+            "roms/GAME.NES",
+            "ROMs/readme.md"
+        ))
+        assertEquals(1, games.size)
     }
 }
