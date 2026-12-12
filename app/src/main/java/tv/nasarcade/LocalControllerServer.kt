@@ -105,6 +105,7 @@ class LocalControllerServer(
                     clients.remove(assigned)
                     sockets.remove(assigned)
                     for (button in 0..RETRO_BUTTON_MAX) onButton(assigned, button, false)
+                    for (stick in 0..1) for (axis in 0..1) onAnalog(assigned, stick, axis, 0)
                 }
             }
         }
@@ -120,6 +121,7 @@ class LocalControllerServer(
             clients.clear()
             activePorts.forEach { port ->
                 for (button in 0..RETRO_BUTTON_MAX) onButton(port, button, false)
+                for (stick in 0..1) for (axis in 0..1) onAnalog(port, stick, axis, 0)
             }
         }
     }
