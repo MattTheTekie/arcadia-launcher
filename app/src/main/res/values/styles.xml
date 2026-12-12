@@ -5,6 +5,7 @@
         <item name="android:colorAccent">#22C7CF</item>
         <item name="colorAccent">#22C7CF</item>
         <item name="editTextStyle">@style/ArcadeEditText</item>
+        <item name="android:editTextStyle">@style/ArcadeEditText</item>
         <item name="android:navigationBarColor">#08090D</item>
         <item name="android:statusBarColor">#08090D</item>
         <item name="android:windowLightStatusBar">false</item>
