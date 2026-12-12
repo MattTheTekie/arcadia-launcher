@@ -169,16 +169,19 @@ class RomMSaveSync(private val context: Context) {
             append("&overwrite=false&autocleanup=true&autocleanup_limit=10")
         }
         val connection = open("/api/saves?" + query, "POST")
+        val header = ("--" + boundary + "\r\n" +
+            "Content-Disposition: form-data; name=\"saveFile\"; filename=\"" +
+            local.file.name.replace("\"", "_") + "\"\r\n" +
+            "Content-Type: application/octet-stream\r\n\r\n").toByteArray()
+        val footer = ("\r\n--" + boundary + "--\r\n").toByteArray()
         connection.doOutput = true
+        connection.setFixedLengthStreamingMode(header.size.toLong() + local.file.length() + footer.size)
         connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary)
         try {
             connection.outputStream.use { output ->
-                output.write(("--" + boundary + "\r\n").toByteArray())
-                output.write(("Content-Disposition: form-data; name=\"saveFile\"; filename=\"" +
-                    local.file.name.replace("\"", "_") + "\"\r\n").toByteArray())
-                output.write("Content-Type: application/octet-stream\r\n\r\n".toByteArray())
+                output.write(header)
                 local.file.inputStream().use { it.copyTo(output) }
-                output.write(("\r\n--" + boundary + "--\r\n").toByteArray())
+                output.write(footer)
             }
             require(connection.responseCode in 200..299) {
                 "RomM save upload failed (HTTP " + connection.responseCode + ")."
