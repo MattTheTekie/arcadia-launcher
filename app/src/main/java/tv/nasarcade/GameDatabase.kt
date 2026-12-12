@@ -26,12 +26,14 @@ class GameDatabase(context: Context) :
         """.trimIndent())
         db.execSQL("CREATE INDEX games_title_idx ON games(title COLLATE NOCASE)")
         db.execSQL("CREATE INDEX games_system_idx ON games(system COLLATE NOCASE)")
+        db.execSQL("CREATE INDEX games_last_played_idx ON games(last_played DESC)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE games ADD COLUMN last_played INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE games ADD COLUMN play_count INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("CREATE INDEX games_last_played_idx ON games(last_played DESC)")
         }
     }
 
