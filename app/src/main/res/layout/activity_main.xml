@@ -1,214 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="horizontal"
-    android:background="@color/background">
-
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:background="#08090D">
     <LinearLayout
-        android:layout_width="252dp"
-        android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:background="@color/sidebar"
-        android:paddingStart="26dp"
-        android:paddingEnd="20dp"
-        android:paddingTop="30dp"
-        android:paddingBottom="22dp">
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="NAS  ARCADE"
-            android:textColor="@color/text_primary"
-            android:textSize="21sp"
-            android:textStyle="bold"
-            android:letterSpacing="0.12"
-            android:fontFamily="sans-serif-condensed"
-            android:layout_marginBottom="30dp"/>
-
-        <Button android:id="@+id/searchButton" android:text="⌕   Search" style="@style/NavButton"/>
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="LIBRARY"
-            android:textColor="@color/text_secondary"
-            android:textSize="10sp"
-            android:textStyle="bold"
-            android:letterSpacing="0.18"
-            android:layout_marginStart="10dp"
-            android:layout_marginTop="28dp"
-            android:layout_marginBottom="8dp"/>
+        android:layout_width="220dp" android:layout_height="match_parent"
+        android:orientation="vertical" android:background="#101116"
+        android:paddingStart="24dp" android:paddingEnd="18dp"
+        android:paddingTop="30dp" android:paddingBottom="22dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="NAS  ARCADE" android:textColor="#F5F5F7"
+            android:textSize="21sp" android:textStyle="bold" android:letterSpacing="0.08"
+            android:fontFamily="sans-serif-condensed" android:layout_marginBottom="30dp"/>
+        <Button android:id="@+id/searchButton" android:text="⌕   Search"
+            style="@style/NavButton" android:layout_marginBottom="14dp"/>
         <Button android:id="@+id/collectionButton" android:text="▦   My Collection" style="@style/NavButton"/>
         <Button android:id="@+id/playlistsButton" android:text="≡   Playlists" style="@style/NavButton"/>
-        <Button android:id="@+id/mediaButton" android:text="▣   Media" style="@style/NavButton"/>
+        <Button android:id="@+id/mediaButton" android:text="▹   Media" style="@style/NavButton"/>
         <Button android:id="@+id/systemButton" android:text="⚙   System" style="@style/NavButton"/>
-
         <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="SOURCES"
-            android:textColor="@color/text_secondary"
-            android:textSize="10sp"
-            android:textStyle="bold"
-            android:letterSpacing="0.18"
-            android:layout_marginStart="10dp"
-            android:layout_marginBottom="8dp"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="LIBRARY SOURCES" android:textColor="#5F626C" android:textSize="10sp"
+            android:textStyle="bold" android:letterSpacing="0.12" android:layout_marginBottom="8dp"/>
         <Button android:id="@+id/connectButton" android:text="Connect SMB" style="@style/UtilityButton"/>
-        <Button android:id="@+id/rommButton" android:text="RomM Library" style="@style/UtilityButton"/>
+        <Button android:id="@+id/rommButton" android:text="RomM" style="@style/UtilityButton"/>
         <Button android:id="@+id/scanButton" android:text="Scan Library" style="@style/UtilityButton"/>
         <Button android:id="@+id/controllerButton" android:text="Phone Controller" style="@style/UtilityButton"/>
         <Button android:id="@+id/settingsButton" android:text="Settings" style="@style/UtilityButton"/>
     </LinearLayout>
-
-    <ScrollView
-        android:layout_width="0dp"
-        android:layout_height="match_parent"
-        android:layout_weight="1"
-        android:fillViewport="true"
-        android:clipToPadding="false"
-        android:scrollbars="none">
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingStart="34dp"
-            android:paddingEnd="30dp"
-            android:paddingTop="22dp"
-            android:paddingBottom="26dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:layout_marginBottom="14dp">
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="YOUR GAME LIBRARY"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    android:letterSpacing="0.16"/>
-                <TextView
-                    android:id="@+id/status"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Ready to play"
-                    android:textColor="@color/accent"
-                    android:textSize="12sp"/>
+    <ScrollView android:layout_width="0dp" android:layout_height="match_parent"
+        android:layout_weight="1" android:fillViewport="true" android:clipToPadding="false">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:paddingStart="30dp" android:paddingEnd="30dp"
+            android:paddingTop="22dp" android:paddingBottom="26dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:gravity="center_vertical">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_weight="1" android:text="YOUR GAME LIBRARY"
+                    android:textColor="#777B86" android:textSize="11sp" android:textStyle="bold"
+                    android:letterSpacing="0.18"/>
+                <TextView android:id="@+id/status" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:text="Loading collection…"
+                    android:textColor="#8C909A" android:textSize="11sp"/>
             </LinearLayout>
-
-            <FrameLayout
-                android:layout_width="match_parent"
-                android:layout_height="238dp"
-                android:background="@drawable/hero_scrim">
-                <ImageView
-                    android:id="@+id/heroArtwork"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:scaleType="centerCrop"
-                    android:alpha="0.88"/>
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+            <FrameLayout android:layout_width="match_parent" android:layout_height="238dp"
+                android:layout_marginTop="16dp" android:background="#171A22">
+                <ImageView android:id="@+id/heroArtwork" android:layout_width="match_parent"
+                    android:layout_height="match_parent" android:scaleType="centerCrop" android:alpha="0.72"/>
+                <View android:layout_width="match_parent" android:layout_height="match_parent"
                     android:background="@drawable/hero_scrim"/>
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:orientation="vertical"
-                    android:gravity="bottom"
-                    android:paddingStart="28dp"
-                    android:paddingEnd="28dp"
-                    android:paddingBottom="24dp">
-                    <TextView
-                        android:id="@+id/heroMeta"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="FEATURED GAME  •  PLATFORM"
-                        android:textColor="@color/accent"
-                        android:textSize="12sp"
-                        android:textStyle="bold"
-                        android:letterSpacing="0.12"/>
-                    <TextView
-                        android:id="@+id/heroTitle"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="WELCOME TO YOUR COLLECTION"
-                        android:textColor="@color/text_primary"
-                        android:textSize="34sp"
-                        android:textStyle="bold"
-                        android:fontFamily="sans-serif-condensed"
-                        android:maxLines="1"
-                        android:ellipsize="end"
+                <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:orientation="vertical" android:gravity="bottom" android:padding="26dp">
+                    <TextView android:text="NOW SELECTED" android:textColor="#32D3D5"
+                        android:textSize="10sp" android:textStyle="bold" android:letterSpacing="0.18"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                    <TextView android:id="@+id/heroTitle" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:text="SELECT A GAME"
+                        android:textColor="#FFFFFF" android:textSize="32sp" android:textStyle="bold"
+                        android:fontFamily="sans-serif-condensed" android:maxLines="1" android:ellipsize="end"
                         android:layout_marginTop="7dp"/>
-                    <TextView
-                        android:id="@+id/heroDescription"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Select a game to see details and start playing."
-                        android:textColor="@color/text_primary"
-                        android:textSize="13sp"
-                        android:layout_marginTop="7dp"/>
+                    <TextView android:id="@+id/heroMeta" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:text="PLATFORM  •  CORE"
+                        android:textColor="#D1D3D8" android:textSize="12sp" android:textStyle="bold"
+                        android:layout_marginTop="5dp"/>
+                    <TextView android:id="@+id/heroDescription" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:text="START  PLAY     A  DETAILS"
+                        android:textColor="#C4C7CF" android:textSize="11sp" android:letterSpacing="0.08"
+                        android:layout_marginTop="12dp"/>
                 </LinearLayout>
             </FrameLayout>
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="FEATURED"
-                style="@style/ShelfHeading"
-                android:layout_marginTop="22dp"/>
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/featuredList"
-                android:layout_width="match_parent"
-                android:layout_height="174dp"
-                android:clipToPadding="false"
-                android:paddingBottom="8dp"
-                android:overScrollMode="never"/>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="12dp">
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="CONTINUE PLAYING"
-                    style="@style/ShelfHeading"/>
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="A  SELECT     B  BACK"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="10sp"
-                    android:letterSpacing="0.08"/>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="FEATURED" style="@style/ShelfHeading" android:layout_marginTop="22dp"/>
+            <androidx.recyclerview.widget.RecyclerView android:id="@+id/featuredList"
+                android:layout_width="match_parent" android:layout_height="154dp"
+                android:clipToPadding="false" android:paddingBottom="8dp"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="12dp">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_weight="1" android:text="CONTINUE PLAYING" style="@style/ShelfHeading"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="START  PLAY     A  DETAILS" android:textColor="#777B86" android:textSize="10sp"/>
             </LinearLayout>
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/continueList"
-                android:layout_width="match_parent"
-                android:layout_height="174dp"
-                android:clipToPadding="false"
-                android:paddingBottom="8dp"
-                android:overScrollMode="never"/>
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="RECENTLY ADDED"
-                style="@style/ShelfHeading"
-                android:layout_marginTop="12dp"/>
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/recentList"
-                android:layout_width="match_parent"
-                android:layout_height="174dp"
-                android:clipToPadding="false"
-                android:paddingBottom="8dp"
-                android:overScrollMode="never"/>
+            <androidx.recyclerview.widget.RecyclerView android:id="@+id/continueList"
+                android:layout_width="match_parent" android:layout_height="154dp"
+                android:clipToPadding="false" android:paddingBottom="8dp"/>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="RECENTLY ADDED" style="@style/ShelfHeading" android:layout_marginTop="12dp"/>
+            <androidx.recyclerview.widget.RecyclerView android:id="@+id/recentList"
+                android:layout_width="match_parent" android:layout_height="154dp"
+                android:clipToPadding="false" android:paddingBottom="8dp"/>
         </LinearLayout>
     </ScrollView>
 </LinearLayout>
