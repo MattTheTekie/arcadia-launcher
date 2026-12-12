@@ -63,7 +63,14 @@ class RomMRepository(private val context: Context) {
                 "RomM download failed (HTTP ${connection.responseCode})."
             }
             destination.parentFile?.mkdirs()
-            connection.inputStream.use { input -> destination.outputStream().use { output -> input.copyTo(output) } }
+            val temporary = File(destination.parentFile, destination.name + ".part")
+            try {
+                connection.inputStream.use { input -> temporary.outputStream().use { output -> input.copyTo(output) } }
+                if (!temporary.renameTo(destination)) throw IllegalStateException("Cannot finalize downloaded RomM ROM.")
+            } catch (e: Exception) {
+                temporary.delete()
+                throw e
+            }
             return destination
         } finally { connection.disconnect() }
     }
