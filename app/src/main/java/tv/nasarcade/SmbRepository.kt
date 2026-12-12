@@ -79,7 +79,6 @@ class SmbRepository(private val context: Context) {
                     temporary.outputStream().use { target -> source.copyTo(target) }
                 }
             }
-            if (cacheFile.exists() && !cacheFile.delete()) throw IllegalStateException("Cannot replace local cache file.")
             if (!temporary.renameTo(cacheFile)) throw IllegalStateException("Cannot finalize downloaded cache file.")
         } catch (e: Exception) {
             temporary.delete()
