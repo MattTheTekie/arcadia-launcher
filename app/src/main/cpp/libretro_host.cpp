@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 #include <mutex>
+#include <iterator>
 #include "libretro.h"
 
 #define LOG_TAG "NasArcadeLibretro"
@@ -24,6 +25,11 @@ std::vector<uint8_t> lastFrame;
 unsigned frameWidth = 0, frameHeight = 0;
 bool buttons[RETRO_DEVICE_ID_JOYPAD_R3 + 1] = {};
 std::mutex coreMutex;
+JavaVM* javaVm = nullptr;
+jobject engineObject = nullptr;
+jmethodID audioSamplesMethod = nullptr;
+jmethodID audioInitMethod = nullptr;
+jmethodID audioStopMethod = nullptr;
 
 #define CORE_FN(ret, name, args) using name##_t = ret (*) args; name##_t p_##name = nullptr
 CORE_FN(void, retro_init, (void));
@@ -79,8 +85,33 @@ void drawFrame(const void* data, unsigned width, unsigned height, size_t pitch) 
 }
 
 void video_cb(const void* data, unsigned w, unsigned h, size_t pitch) { drawFrame(data,w,h,pitch); }
-void audio_cb(int16_t, int16_t) {}
-size_t audio_batch_cb(const int16_t*, size_t frames) { return frames; }
+void deliverAudio(const int16_t* samples, size_t frames) {
+    if (!javaVm || !engineObject || !audioSamplesMethod || !samples || frames == 0) return;
+    JNIEnv* env = nullptr;
+    bool attached = false;
+    jint state = javaVm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6);
+    if (state == JNI_EDETACHED) {
+        if (javaVm->AttachCurrentThread(&env, nullptr) != JNI_OK) return;
+        attached = true;
+    } else if (state != JNI_OK) return;
+    const size_t count = std::min(frames * 2, static_cast<size_t>(32768));
+    jshortArray buffer = env->NewShortArray(static_cast<jsize>(count));
+    if (buffer) {
+        env->SetShortArrayRegion(buffer, 0, static_cast<jsize>(count), reinterpret_cast<const jshort*>(samples));
+        env->CallVoidMethod(engineObject, audioSamplesMethod, buffer);
+        env->DeleteLocalRef(buffer);
+        if (env->ExceptionCheck()) env->ExceptionClear();
+    }
+    if (attached) javaVm->DetachCurrentThread();
+}
+void audio_cb(int16_t left, int16_t right) {
+    const int16_t sample[2] = {left, right};
+    deliverAudio(sample, 1);
+}
+size_t audio_batch_cb(const int16_t* samples, size_t frames) {
+    deliverAudio(samples, frames);
+    return frames;
+}
 void input_poll_cb() {}
 int16_t input_state_cb(unsigned port, unsigned device, unsigned index, unsigned id) {
     if (port || device != RETRO_DEVICE_JOYPAD || index || id > RETRO_DEVICE_ID_JOYPAD_R3) return 0;
@@ -124,7 +155,7 @@ void saveSram(const std::string& path) {
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_tv_nasarcade_LibretroEngine_nativeStart(JNIEnv* env, jobject, jstring corePath,
+Java_tv_nasarcade_LibretroEngine_nativeStart(JNIEnv* env, jobject thiz, jstring corePath,
                                              jstring romPath, jstring sramPath, jobject surface,
                                              jstring systemPath, jstring savePath) {
     const char* c=env->GetStringUTFChars(corePath,nullptr);
@@ -137,6 +168,13 @@ Java_tv_nasarcade_LibretroEngine_nativeStart(JNIEnv* env, jobject, jstring coreP
     env->ReleaseStringUTFChars(sramPath,s); env->ReleaseStringUTFChars(systemPath,sys);
     env->ReleaseStringUTFChars(savePath,sav);
 
+    env->GetJavaVM(&javaVm);
+    engineObject=env->NewGlobalRef(thiz);
+    jclass engineClass=env->GetObjectClass(thiz);
+    audioSamplesMethod=env->GetMethodID(engineClass,"onAudioSamples","([S)V");
+    audioInitMethod=env->GetMethodID(engineClass,"onAudioInit","(D)V");
+    audioStopMethod=env->GetMethodID(engineClass,"onAudioStop","()V");
+    env->DeleteLocalRef(engineClass);
     windowHandle=ANativeWindow_fromSurface(env,surface);
     if (!windowHandle) return env->NewStringUTF("Could not attach video surface.");
     coreHandle=dlopen(core.c_str(),RTLD_NOW|RTLD_LOCAL);
@@ -145,6 +183,7 @@ Java_tv_nasarcade_LibretroEngine_nativeStart(JNIEnv* env, jobject, jstring coreP
         loadSymbol(p_retro_api_version,"retro_api_version") &&
         loadSymbol(p_retro_init,"retro_init") && loadSymbol(p_retro_deinit,"retro_deinit") &&
         loadSymbol(p_retro_get_system_info,"retro_get_system_info") &&
+        loadSymbol(p_retro_get_system_av_info,"retro_get_system_av_info") &&
         loadSymbol(p_retro_set_environment,"retro_set_environment") &&
         loadSymbol(p_retro_set_video_refresh,"retro_set_video_refresh") &&
         loadSymbol(p_retro_set_audio_sample,"retro_set_audio_sample") &&
@@ -174,6 +213,9 @@ Java_tv_nasarcade_LibretroEngine_nativeStart(JNIEnv* env, jobject, jstring coreP
         p_retro_deinit(); dlclose(coreHandle); coreHandle=nullptr;
         return env->NewStringUTF("This core rejected the ROM.");
     }
+    retro_system_av_info avInfo{};
+    p_retro_get_system_av_info(&avInfo);
+    if (audioInitMethod && engineObject) env->CallVoidMethod(engineObject,audioInitMethod,static_cast<jdouble>(avInfo.timing.sample_rate));
     // Restore the SRAM snapshot downloaded from the NAS, when exposed by the core.
     if (p_retro_get_memory_data && p_retro_get_memory_size) {
         void* memory=p_retro_get_memory_data(RETRO_MEMORY_SAVE_RAM);
@@ -201,6 +243,7 @@ Java_tv_nasarcade_LibretroEngine_nativeSetButton(JNIEnv*, jobject, jint id, jboo
 extern "C" JNIEXPORT void JNICALL
 Java_tv_nasarcade_LibretroEngine_nativeStop(JNIEnv* env, jobject, jstring saveFile) {
     std::lock_guard<std::mutex> lock(coreMutex);
+    if (engineObject && audioStopMethod) env->CallVoidMethod(engineObject,audioStopMethod);
     if (coreHandle) {
         const char* p=env->GetStringUTFChars(saveFile,nullptr);
         saveSram(p); env->ReleaseStringUTFChars(saveFile,p);
@@ -210,4 +253,6 @@ Java_tv_nasarcade_LibretroEngine_nativeStop(JNIEnv* env, jobject, jstring saveFi
     }
     if (windowHandle) { ANativeWindow_release(windowHandle); windowHandle=nullptr; }
     p_retro_run=nullptr; p_retro_get_memory_data=nullptr; p_retro_get_memory_size=nullptr;
+    if (engineObject) { env->DeleteGlobalRef(engineObject); engineObject=nullptr; }
+    audioSamplesMethod=nullptr; audioInitMethod=nullptr; audioStopMethod=nullptr; javaVm=nullptr;
 }
