@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:background="#080A0F">
 <LinearLayout android:layout_width="116dp" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_horizontal" android:paddingTop="18dp" android:paddingBottom="14dp" android:background="#10141E">
-<TextView android:layout_width="72dp" android:layout_height="72dp" android:gravity="center" android:text="NA" android:textColor="#071014" android:textSize="26sp" android:textStyle="bold" android:fontFamily="monospace" android:background="@drawable/bg_logo_badge"/>
+<ImageView android:layout_width="72dp" android:layout_height="72dp" android:contentDescription="NAS Arcade logo" android:src="@drawable/ic_nas_arcade" android:scaleType="fitCenter" android:background="@drawable/bg_logo_badge" android:padding="7dp"/>
 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="ARCADE" android:textColor="#35D0D2" android:textSize="11sp" android:textStyle="bold" android:fontFamily="monospace" android:letterSpacing="0.16" android:layout_marginTop="8dp"/>
 <View android:layout_width="54dp" android:layout_height="1dp" android:background="#30394A" android:layout_marginTop="22dp" android:layout_marginBottom="16dp"/>
 <Button android:id="@+id/navHome" style="@style/RetroNavButton" android:text="HOME"/>
