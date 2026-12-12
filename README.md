@@ -30,11 +30,11 @@ APK: app/build/outputs/apk/debug/app-debug.apk.
 
 ## RomM integration
 
-Configure the RomM base URL (for example, `http://romm.local:3000`) and a Client API Token with ROM read access. NAS Arcade reads the RomM ROM catalogue through its REST API and downloads the selected ROM to local cache for the libretro core. It does not use RomM's browser player or any browser-based streaming. RomM-backed SRAM and state synchronization through RomM's device-sync/snapshot APIs is not implemented yet; those saves currently remain local to the Android device.
+Configure the RomM base URL (for example, `http://romm.local:3000`) and a Client API Token with ROM read access. NAS Arcade reads the RomM ROM catalogue through its REST API, identifies common systems from platform metadata when archive filenames are generic, and downloads the selected ROM to local cache for the libretro core. It does not use RomM's browser player or any browser-based streaming. RomM-backed SRAM and state synchronization through RomM's device-sync/snapshot APIs is not implemented yet; those saves currently remain local to the Android device.
 
 ## Local multiplayer
 
-Start a game on the TV and choose **Pair Phone Controllers**. On each phone, install/open NAS Arcade, choose **Phone Controller**, and enter the TV's local IPv4 address and the six-digit PIN shown by the TV. Phones must be on the same trusted LAN. The TV accepts up to three extra controller connections on TCP port 45821; each connection maps to libretro input port 1, 2, or 3. The TV's own controller remains port 0. Pairing is PIN-protected but the local controller protocol is not encrypted, so use it only on a trusted private network.
+Start a game on the TV and choose **Pair Phone Controllers**. On each phone, install/open NAS Arcade, choose **Phone Controller**, and enter the TV's local IPv4 address and the six-digit PIN shown by the TV. Phones must be on the same trusted LAN. The TV accepts up to three extra controller connections on TCP port 45821; each connection maps to libretro input port 1, 2, or 3. The TV's own controller remains port 0. Pairing is PIN-protected with failed-attempt rate limiting, but the local controller protocol is not encrypted, so use it only on a trusted private network.
 
 ## CRT filter
 
@@ -44,7 +44,7 @@ The video output uses a local OpenGL ES 2 fragment shader to darken alternating 
 
 ROMs are staged in app cache because the current host passes a seekable local file to libretro cores. This is temporary staging, not true SMB random-access streaming. Android may clear the cache.
 
-Save RAM files are downloaded to app-private storage before the core starts. On stop, the host copies the core's RETRO_MEMORY_SAVE_RAM region to the local save file, then NAS Arcade creates the remote Saves directory if needed and uploads the save. This is a basic SRAM and libretro serialization sync path. The player writes an automatic state when stopping and supports five manual state slots. State files are written atomically locally; SMB upload is best-effort and does not yet include conflict resolution, multi-device locking, or a RomM snapshot-channel sync implementation. A successful CI build does not substitute for testing with real NAS hardware and ROMs.
+Save RAM files are downloaded to app-private storage before the core starts. On stop, the host copies the core's RETRO_MEMORY_SAVE_RAM region to the local save file, then NAS Arcade creates the remote Saves directory if needed, uploads to a temporary sibling file, and renames it into place so interrupted transfers do not leave a truncated save. This is a basic SRAM and libretro serialization sync path. The player writes an automatic state when stopping and supports five manual state slots. State files are written atomically locally; SMB upload is best-effort and does not yet include conflict resolution, multi-device locking, or a RomM snapshot-channel sync implementation. A successful CI build does not substitute for testing with real NAS hardware and ROMs.
 
 ## Current emulator limitations
 
