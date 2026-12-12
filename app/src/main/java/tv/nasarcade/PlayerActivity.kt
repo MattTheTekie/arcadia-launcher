@@ -164,7 +164,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                     else status.text = romTitle + " is staged. Download or import the " + coreId + " libretro core to start."
                 }
             } catch (e: Exception) {
-                runOnUiThread { status.text = "Could not load from SMB:\n" + e.message }
+                runOnUiThread { status.text = "Could not download ROM:\n" + e.message }
             }
         }
     }
