@@ -45,7 +45,7 @@ class RomMSaveSync(private val context: Context) {
             .put("saves", saves)
             .put("rom_ids", JSONArray().put(rom.id))
             .put("restore_unlisted", true)
-            .put("cores", JSONArray().put(coreId))
+            .put("emulators", JSONObject.NULL)
         val negotiated = try {
             jsonRequest("POST", "/api/sync/negotiate", body.toString())
         } catch (e: Exception) {
@@ -64,11 +64,11 @@ class RomMSaveSync(private val context: Context) {
         for (i in 0 until operations.length()) {
             val operation = operations.optJSONObject(i) ?: continue
             try {
-                val action = operation.optString("action")
+                val action = operation.optString("action", operation.optString("type"))
                 val slot = operation.optString("slot", "default")
                 val local = localBySlot[slot]
                 when (action) {
-                    "no_op" -> completed++
+                    "no_op", "noop" -> completed++
                     "delete" -> {
                         local?.file?.delete()
                         completed++
@@ -126,11 +126,11 @@ class RomMSaveSync(private val context: Context) {
             .put("client", "nas-arcade")
             .put("client_version", "0.3.0")
             .put("hostname", hostname)
-            .put("sync_mode", "api")
+            .put("sync_mode", "push_pull")
             .put("capabilities", JSONObject().put("remote_install", false))
             .put("allow_existing", true)
         val response = jsonRequest("POST", "/api/devices", request.toString())
-        val id = response.optString("device_id")
+        val id = response.optString("device_id", response.optString("id"))
         require(id.isNotBlank() && id != "null") { "RomM did not register a sync device." }
         prefs.edit().putString("device_id", id).apply()
         return id
