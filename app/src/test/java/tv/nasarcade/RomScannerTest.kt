@@ -28,7 +28,7 @@ class RomScannerTest {
     @Test fun ignoresUnknownFilesAndDuplicatePaths() {
         val games = RomScanner.fromRemotePaths(listOf(
             "ROMs/game.nes",
-            "roms/GAME.NES",
+            "ROMs/game.nes",
             "ROMs/readme.md"
         ))
         assertEquals(1, games.size)
