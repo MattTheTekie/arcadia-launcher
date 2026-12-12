@@ -24,6 +24,7 @@ std::string systemDir, saveDir;
 std::atomic<jlong> frameIntervalMillis{16};
 retro_pixel_format pixelFormat = RETRO_PIXEL_FORMAT_0RGB1555;
 std::vector<uint8_t> lastFrame;
+std::vector<int16_t> pendingAudioSamples;
 unsigned frameWidth = 0, frameHeight = 0;
 std::atomic<bool> buttons[RETRO_DEVICE_ID_JOYPAD_R3 + 1] = {};
 std::mutex coreMutex;
@@ -108,11 +109,18 @@ void deliverAudio(const int16_t* samples, size_t frames) {
     }
     if (attached) javaVm->DetachCurrentThread();
 }
+void flushPendingAudio() {
+    if (pendingAudioSamples.empty()) return;
+    deliverAudio(pendingAudioSamples.data(), pendingAudioSamples.size() / 2);
+    pendingAudioSamples.clear();
+}
 void audio_cb(int16_t left, int16_t right) {
-    const int16_t sample[2] = {left, right};
-    deliverAudio(sample, 1);
+    pendingAudioSamples.push_back(left);
+    pendingAudioSamples.push_back(right);
+    if (pendingAudioSamples.size() >= 4096) flushPendingAudio();
 }
 size_t audio_batch_cb(const int16_t* samples, size_t frames) {
+    flushPendingAudio();
     deliverAudio(samples, frames);
     return frames;
 }
@@ -189,6 +197,7 @@ void releaseSession(JNIEnv* env) {
     p_retro_get_memory_data = nullptr;
     p_retro_get_memory_size = nullptr;
     frameIntervalMillis.store(16);
+    pendingAudioSamples.clear();
 }
 
 extern "C" JNIEXPORT jstring JNICALL
@@ -308,6 +317,7 @@ Java_tv_nasarcade_LibretroEngine_nativeSetButton(JNIEnv*, jobject, jint id, jboo
 extern "C" JNIEXPORT void JNICALL
 Java_tv_nasarcade_LibretroEngine_nativeStop(JNIEnv* env, jobject, jstring saveFile) {
     std::lock_guard<std::mutex> lock(coreMutex);
+    flushPendingAudio();
     if (engineObject && audioStopMethod) env->CallVoidMethod(engineObject,audioStopMethod);
     if (coreHandle) {
         const char* p=env->GetStringUTFChars(saveFile,nullptr);
