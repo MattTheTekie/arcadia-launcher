@@ -11,7 +11,8 @@ Android TV game-library frontend for ROMs hosted on an SMB share. Minimum Androi
 - SMB save-file download before play and upload when the player exits.
 - Android Keystore AES-GCM encryption for the SMB password.
 - CI builds the arm64 FCEUmm NES libretro core from pinned upstream source and packages it in the APK. NES games mapped to FCEUmm can use that bundled core without manual installation.
-- For other systems, use Install libretro core (.so) in the player to import a compatible core shared library. It must match the Android device ABI and selected core ID (for example, snes9x.so for core ID snes9x).
+- The player offers an in-app **Download libretro core** catalog backed by the official Libretro Android buildbot. It downloads the device/app-ABI-matched ZIP, safely extracts the shared library, and installs it under the core ID expected by the frontend. The catalog includes FCEUmm, Snes9x, Gambatte, mGBA, Genesis Plus GX, PCSX ReARMed, melonDS, and Mupen64Plus-Next GLES3.
+- **Import core file (.so)** remains available for compatible third-party core builds. Imported files must match the running app ABI and selected core ID.
 
 ## Build and APK
 
@@ -31,7 +32,7 @@ Save RAM files are downloaded to app-private storage before the core starts. On 
 
 ## Current emulator limitations
 
-This is a libretro frontend host, not the full RetroArch application. The host currently implements a minimal environment callback set, software video presentation, digital joypad input, PCM audio delivery through Android AudioTrack, and save-RAM handling. The audio path is basic and has not been tuned or validated across cores. Advanced libretro environment interfaces/options, disk control, shader/rendering pipelines, analog input, and performance tuning are not yet complete. The bundled FCEUmm core is arm64 only. Other cores must be supplied by the user and must be compatible with the selected ABI and core ID. The project has not yet been validated end-to-end on an Android TV device.
+This is a libretro frontend host, not the full RetroArch application. The host currently implements a minimal environment callback set, software video presentation, digital joypad input, PCM audio delivery through Android AudioTrack, and save-RAM handling. The audio path is basic and has not been tuned or validated across cores. Advanced libretro environment interfaces/options, disk control, shader/rendering pipelines, analog input, and performance tuning are not yet complete. The bundled FCEUmm core is arm64 only. Downloaded cores are selected for the running app ABI from the official Android buildbot; not every upstream core exists for every ABI. The downloader is an official buildbot integration, not a guarantee that every selected core works with every ROM or that BIOS requirements are satisfied. The project has not yet been validated end-to-end on an Android TV device.
 
 BIOS files and game ROMs are not included.
 
