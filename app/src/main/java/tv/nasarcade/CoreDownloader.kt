@@ -18,6 +18,7 @@ object CoreDownloader {
         CoreOption("gambatte", "Game Boy / Color — Gambatte", "gambatte"),
         CoreOption("mgba", "Game Boy Advance — mGBA", "mgba"),
         CoreOption("genesis_plus_gx", "Mega Drive / Master System — Genesis Plus GX", "genesis_plus_gx"),
+        CoreOption("picodrive", "Sega 32X / Sega CD — PicoDrive", "picodrive"),
         CoreOption("pcsx_rearmed", "PlayStation — PCSX ReARMed", "pcsx_rearmed"),
         CoreOption("melonds", "Nintendo DS — melonDS", "melonds")
     )
