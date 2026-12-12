@@ -2,18 +2,23 @@ package tv.nasarcade
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
 import android.widget.Button
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
     private lateinit var adapter: GameAdapter
+    private lateinit var status: TextView
+    private val io = Executors.newSingleThreadExecutor()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        val status = findViewById<TextView>(R.id.status)
+        status = findViewById(R.id.status)
         val list = findViewById<RecyclerView>(R.id.gameList)
         adapter = GameAdapter(emptyList()) { game ->
             startActivity(Intent(this, PlayerActivity::class.java).apply {
@@ -25,16 +30,39 @@ class MainActivity : AppCompatActivity() {
         list.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
         list.adapter = adapter
         findViewById<Button>(R.id.connectButton).setOnClickListener {
-            status.text = "Configure your SMB server in the connection settings."
-            SmbSettingsActivity.show(this)
+            SmbSettingsActivity.show(this) { scanLibrary() }
         }
         findViewById<Button>(R.id.settingsButton).setOnClickListener {
             SmbSettingsActivity.show(this)
         }
-        // Demo entries are placeholders until the remote library scanner is implemented.
-        adapter.submit(listOf(
-            Game("Example: Super Mario World", "SNES • Demo entry", "ROMs/SNES/example.sfc", "snes9x"),
-            Game("Example: Sonic the Hedgehog", "Mega Drive • Demo entry", "ROMs/MegaDrive/example.md", "genesis_plus_gx")
-        ))
+        findViewById<Button>(R.id.scanButton).setOnClickListener { scanLibrary() }
+        status.text = "Connect your NAS, then scan the ROMs folder."
+    }
+
+    private fun scanLibrary() {
+        status.text = "Scanning SMB share…"
+        io.execute {
+            try {
+                val games = LibraryRepository(this).scan()
+                runOnUiThread {
+                    adapter.submit(games)
+                    status.text = if (games.isEmpty())
+                        "No supported ROM files found directly inside ROMs/."
+                    else "${games.size} games found • SMB library"
+                }
+            } catch (e: Exception) {
+                runOnUiThread { status.text = "SMB scan failed: ${e.message ?: "check connection settings"}" }
+            }
+        }
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        // Let Android TV's normal focus navigation handle remote and gamepad input.
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onDestroy() {
+        io.shutdown()
+        super.onDestroy()
     }
 }
