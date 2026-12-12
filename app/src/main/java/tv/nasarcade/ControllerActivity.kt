@@ -89,7 +89,12 @@ class ControllerActivity : AppCompatActivity() {
                     true
                 }
             }
-            parent.addView(b, LinearLayout.LayoutParams(0, 76, 1f))
+            val horizontal = parent.orientation == LinearLayout.HORIZONTAL
+            parent.addView(b, LinearLayout.LayoutParams(
+                if (horizontal) 0 else LinearLayout.LayoutParams.MATCH_PARENT,
+                76,
+                if (horizontal) 1f else 0f
+            ))
         }
         touchButton("↑", 4, center)
         val middle = LinearLayout(this)
