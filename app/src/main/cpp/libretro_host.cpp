@@ -25,7 +25,7 @@
 namespace {
 void* coreHandle = nullptr;
 ANativeWindow* windowHandle = nullptr;
-std::string systemDir, saveDir, corePath;
+std::string systemDir, saveDir, coreLibraryPath;
 std::unordered_map<std::string, std::string> coreOptions;
 std::atomic<jlong> frameIntervalMillis{16};
 std::atomic<int> crtScanlineStrength{0};
@@ -422,7 +422,7 @@ bool environment_cb(unsigned cmd, void* data) {
         }
         case RETRO_ENVIRONMENT_GET_LIBRETRO_PATH:
             if (!data) return false;
-            *static_cast<const char**>(data) = corePath.c_str(); return true;
+            *static_cast<const char**>(data) = coreLibraryPath.c_str(); return true;
         case RETRO_ENVIRONMENT_GET_CORE_ASSETS_DIRECTORY:
             if (!data) return false;
             *static_cast<const char**>(data) = systemDir.c_str(); return true;
@@ -484,7 +484,7 @@ void releaseSession(JNIEnv* env) {
     audioInitMethod = nullptr;
     audioStopMethod = nullptr;
     javaVm = nullptr;
-    corePath.clear();
+    coreLibraryPath.clear();
     p_retro_init = nullptr;
     p_retro_deinit = nullptr;
     p_retro_api_version = nullptr;
@@ -528,7 +528,7 @@ Java_tv_nasarcade_LibretroEngine_nativeStart(JNIEnv* env, jobject thiz, jstring 
     const char* s=env->GetStringUTFChars(sramPath,nullptr);
     const char* sys=env->GetStringUTFChars(systemPath,nullptr);
     const char* sav=env->GetStringUTFChars(savePath,nullptr);
-    std::string core(c), rom(r), sram(s); systemDir=sys; saveDir=sav; corePath=core;
+    std::string core(c), rom(r), sram(s); systemDir=sys; saveDir=sav; coreLibraryPath=core;
     env->ReleaseStringUTFChars(corePath,c); env->ReleaseStringUTFChars(romPath,r);
     env->ReleaseStringUTFChars(sramPath,s); env->ReleaseStringUTFChars(systemPath,sys);
     env->ReleaseStringUTFChars(savePath,sav);
