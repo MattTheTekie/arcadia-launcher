@@ -337,16 +337,21 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         if (!coreStarted) return
         val file = slotStateFile(slot)
         val remote = stateRemotePath(slot)
-        if (!file.exists() && remote != null) {
-            status.text = "Downloading state slot $slot…"
+        if (remote != null) {
+            status.text = "Checking NAS for state slot $slot…"
             io.execute {
                 val result = runCatching { smb.downloadToCacheIfExists(remote, file) }
                 runOnUiThread {
-                    if (result.isFailure || result.getOrNull() == null) status.text = "No saved state in slot $slot."
-                    else applyState(file, slot)
+                    when {
+                        result.isFailure -> status.text = "Could not refresh state slot: " + result.exceptionOrNull()?.message
+                        result.getOrNull() != null -> applyState(file, slot)
+                        file.exists() -> applyState(file, slot)
+                        else -> status.text = "No saved state in slot $slot."
+                    }
                 }
             }
-        } else applyState(file, slot)
+        } else if (file.exists()) applyState(file, slot)
+        else status.text = "No saved state in slot $slot."
     }
 
     private fun applyState(file: File, slot: Int) {
