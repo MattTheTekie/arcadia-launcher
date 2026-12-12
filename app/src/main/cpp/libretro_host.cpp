@@ -2,6 +2,8 @@
 #include <android/native_window_jni.h>
 #include <android/native_window.h>
 #include <android/log.h>
+#include <EGL/egl.h>
+#include <GLES2/gl2.h>
 #include <dlfcn.h>
 #include <algorithm>
 #include <atomic>
@@ -23,6 +25,13 @@ ANativeWindow* windowHandle = nullptr;
 std::string systemDir, saveDir;
 std::atomic<jlong> frameIntervalMillis{16};
 std::atomic<int> crtScanlineStrength{0};
+EGLDisplay eglDisplay = EGL_NO_DISPLAY;
+EGLSurface eglSurface = EGL_NO_SURFACE;
+EGLContext eglContext = EGL_NO_CONTEXT;
+GLuint crtProgram = 0;
+GLuint frameTexture = 0;
+int textureWidth = 0, textureHeight = 0;
+GLint scanlineUniform = -1;
 retro_pixel_format pixelFormat = RETRO_PIXEL_FORMAT_0RGB1555;
 std::vector<uint8_t> lastFrame;
 std::vector<int16_t> pendingAudioSamples;
@@ -59,6 +68,107 @@ CORE_FN(bool, retro_serialize, (void*, size_t));
 CORE_FN(bool, retro_unserialize, (const void*, size_t));
 #undef CORE_FN
 
+GLuint compileShader(GLenum type, const char* source) {
+    GLuint shader = glCreateShader(type);
+    glShaderSource(shader, 1, &source, nullptr);
+    glCompileShader(shader);
+    GLint compiled = GL_FALSE;
+    glGetShaderiv(shader, GL_COMPILE_STATUS, &compiled);
+    if (compiled != GL_TRUE) { glDeleteShader(shader); return 0; }
+    return shader;
+}
+
+bool initGlRenderer(ANativeWindow* window) {
+    eglDisplay = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+    if (eglDisplay == EGL_NO_DISPLAY || !eglInitialize(eglDisplay, nullptr, nullptr)) return false;
+    const EGLint configAttrs[] = {
+        EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT, EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
+        EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8, EGL_NONE
+    };
+    EGLConfig config = nullptr;
+    EGLint count = 0;
+    if (!eglChooseConfig(eglDisplay, configAttrs, &config, 1, &count) || count == 0) return false;
+    const EGLint contextAttrs[] = {EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE};
+    eglContext = eglCreateContext(eglDisplay, config, EGL_NO_CONTEXT, contextAttrs);
+    eglSurface = eglCreateWindowSurface(eglDisplay, config, window, nullptr);
+    if (eglContext == EGL_NO_CONTEXT || eglSurface == EGL_NO_SURFACE ||
+        !eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)) return false;
+
+    const char* vertexSource =
+        "attribute vec2 aPosition; attribute vec2 aTexCoord; varying vec2 vTexCoord;"
+        "void main(){ gl_Position=vec4(aPosition,0.0,1.0); vTexCoord=aTexCoord; }";
+    const char* fragmentSource =
+        "precision mediump float; varying vec2 vTexCoord; uniform sampler2D uTexture;"
+        "uniform float uScanlineStrength;"
+        "void main(){ vec4 c=texture2D(uTexture,vTexCoord);"
+        "float line=mod(floor(gl_FragCoord.y),2.0);"
+        "float shade=mix(1.0,0.55,line*uScanlineStrength);"
+        "gl_FragColor=vec4(c.rgb*shade,c.a); }";
+    GLuint vs = compileShader(GL_VERTEX_SHADER, vertexSource);
+    GLuint fs = compileShader(GL_FRAGMENT_SHADER, fragmentSource);
+    if (!vs || !fs) return false;
+    crtProgram = glCreateProgram();
+    glAttachShader(crtProgram, vs); glAttachShader(crtProgram, fs);
+    glBindAttribLocation(crtProgram, 0, "aPosition");
+    glBindAttribLocation(crtProgram, 1, "aTexCoord");
+    glLinkProgram(crtProgram);
+    glDeleteShader(vs); glDeleteShader(fs);
+    GLint linked = GL_FALSE;
+    glGetProgramiv(crtProgram, GL_LINK_STATUS, &linked);
+    if (linked != GL_TRUE) { glDeleteProgram(crtProgram); crtProgram = 0; return false; }
+    scanlineUniform = glGetUniformLocation(crtProgram, "uScanlineStrength");
+    glGenTextures(1, &frameTexture);
+    glBindTexture(GL_TEXTURE_2D, frameTexture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    return true;
+}
+
+void destroyGlRenderer() {
+    if (eglDisplay != EGL_NO_DISPLAY && eglContext != EGL_NO_CONTEXT)
+        eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    if (frameTexture && eglDisplay != EGL_NO_DISPLAY) glDeleteTextures(1, &frameTexture);
+    if (crtProgram && eglDisplay != EGL_NO_DISPLAY) glDeleteProgram(crtProgram);
+    frameTexture = 0; crtProgram = 0; scanlineUniform = -1;
+    if (eglDisplay != EGL_NO_DISPLAY) {
+        if (eglSurface != EGL_NO_SURFACE) eglDestroySurface(eglDisplay, eglSurface);
+        if (eglContext != EGL_NO_CONTEXT) eglDestroyContext(eglDisplay, eglContext);
+        eglTerminate(eglDisplay);
+    }
+    eglDisplay = EGL_NO_DISPLAY; eglSurface = EGL_NO_SURFACE; eglContext = EGL_NO_CONTEXT;
+    textureWidth = 0; textureHeight = 0;
+}
+
+bool renderGlFrame(unsigned width, unsigned height) {
+    if (eglDisplay == EGL_NO_DISPLAY || eglSurface == EGL_NO_SURFACE ||
+        !eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)) return false;
+    glViewport(0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height));
+    glUseProgram(crtProgram);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, frameTexture);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    if (textureWidth != static_cast<int>(width) || textureHeight != static_cast<int>(height)) {
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, lastFrame.data());
+        textureWidth = static_cast<int>(width); textureHeight = static_cast<int>(height);
+    } else {
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, lastFrame.data());
+    }
+    glUniform1i(glGetUniformLocation(crtProgram, "uTexture"), 0);
+    glUniform1f(scanlineUniform, static_cast<float>(crtScanlineStrength.load()) / 100.0f);
+    const GLfloat vertices[] = {
+        -1.f,-1.f, 0.f,1.f,  1.f,-1.f, 1.f,1.f,
+        -1.f, 1.f, 0.f,0.f,  1.f, 1.f, 1.f,0.f
+    };
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(GLfloat), vertices);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(GLfloat), vertices + 2);
+    glEnableVertexAttribArray(0); glEnableVertexAttribArray(1);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    glDisableVertexAttribArray(0); glDisableVertexAttribArray(1);
+    return eglSwapBuffers(eglDisplay, eglSurface) == EGL_TRUE;
+}
+
 void drawFrame(const void* data, unsigned width, unsigned height, size_t pitch) {
     if (!data || !width || !height || !windowHandle) return;
     if (width > 4096 || height > 4096) return;
@@ -80,22 +190,28 @@ void drawFrame(const void* data, unsigned width, unsigned height, size_t pitch) 
                 r=((px>>10)&31)*255/31; g=((px>>5)&31)*255/31; b=(px&31)*255/31;
             }
             const size_t i=(static_cast<size_t>(y)*width+x)*4;
-            const int strength = crtScanlineStrength.load();
-            if ((y & 1U) != 0U && strength > 0) {
-                const int factor = 100 - (strength * 45 / 100);
-                r = static_cast<uint8_t>(r * factor / 100);
-                g = static_cast<uint8_t>(g * factor / 100);
-                b = static_cast<uint8_t>(b * factor / 100);
-            }
             lastFrame[i]=r; lastFrame[i+1]=g; lastFrame[i+2]=b; lastFrame[i+3]=255;
         }
     }
+    if (renderGlFrame(width, height)) return;
     ANativeWindow_setBuffersGeometry(windowHandle, width, height, WINDOW_FORMAT_RGBA_8888);
     ANativeWindow_Buffer buffer;
     if (ANativeWindow_lock(windowHandle, &buffer, nullptr) == 0) {
         auto* dst=static_cast<uint8_t*>(buffer.bits);
-        for (unsigned y=0; y<height; ++y)
-            memcpy(dst + y*buffer.stride*4, lastFrame.data()+static_cast<size_t>(y)*width*4, width*4);
+        const int strength = crtScanlineStrength.load();
+        for (unsigned y=0; y<height; ++y) {
+            const uint8_t* srcRow = lastFrame.data()+static_cast<size_t>(y)*width*4;
+            uint8_t* dstRow = dst + y*buffer.stride*4;
+            memcpy(dstRow, srcRow, width*4);
+            if ((y & 1U) != 0U && strength > 0) {
+                const int factor = 100 - (strength * 45 / 100);
+                for (unsigned x=0; x<width; ++x) {
+                    dstRow[x*4] = static_cast<uint8_t>(dstRow[x*4] * factor / 100);
+                    dstRow[x*4+1] = static_cast<uint8_t>(dstRow[x*4+1] * factor / 100);
+                    dstRow[x*4+2] = static_cast<uint8_t>(dstRow[x*4+2] * factor / 100);
+                }
+            }
+        }
         ANativeWindow_unlockAndPost(windowHandle);
     }
 }
@@ -185,6 +301,7 @@ void releaseSession(JNIEnv* env) {
     }
     coreInitialized = false;
     gameLoaded = false;
+    destroyGlRenderer();
     if (windowHandle) { ANativeWindow_release(windowHandle); windowHandle = nullptr; }
     if (engineObject) { env->DeleteGlobalRef(engineObject); engineObject = nullptr; }
     audioSamplesMethod = nullptr;
@@ -241,6 +358,8 @@ Java_tv_nasarcade_LibretroEngine_nativeStart(JNIEnv* env, jobject thiz, jstring 
         releaseSession(env);
         return env->NewStringUTF("Could not attach video surface.");
     }
+    // The shader renderer is local GLES2 on the TV surface; software fallback remains available.
+    initGlRenderer(windowHandle);
     coreHandle=dlopen(core.c_str(),RTLD_NOW|RTLD_LOCAL);
     if (!coreHandle) {
         const char* err=dlerror();
