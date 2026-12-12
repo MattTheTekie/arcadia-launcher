@@ -16,6 +16,7 @@ Android TV game-library frontend for ROMs hosted on an SMB share. Minimum Androi
 - CI builds the arm64 FCEUmm NES libretro core from pinned upstream source and packages it in the APK. NES games mapped to FCEUmm can use that bundled core without manual installation.
 - The player offers an in-app **Download libretro core** catalog backed by the official Libretro Android buildbot. It downloads the device/app-ABI-matched ZIP, safely extracts the shared library, and installs it under the core ID expected by the frontend. The catalog includes FCEUmm, Snes9x, Gambatte, mGBA, Genesis Plus GX, PCSX ReARMed, and melonDS.
 - **Import core file (.so)** remains available for compatible third-party core builds. Imported files must match the running app ABI and selected core ID.
+- The player includes a multi-select **Import BIOS / Firmware** action that copies user-supplied firmware into the private system directory used by libretro cores. BIOS files are never bundled.
 
 ## Build and APK
 
