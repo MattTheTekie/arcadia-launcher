@@ -5,6 +5,8 @@ import android.text.InputType
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Toast
+import android.os.Handler
+import android.os.Looper
 import androidx.appcompat.app.AlertDialog
 
 object SmbSettingsActivity {
@@ -30,16 +32,41 @@ object SmbSettingsActivity {
         )
         val domain = field("Domain (optional)", prefs.getString("domain", "") ?: "")
         val romFolder = field("ROM folder path on share", prefs.getString("romFolder", "ROMs") ?: "ROMs")
-        AlertDialog.Builder(context).setTitle("SMB connection").setView(layout)
+        fun persistSettings() {
+            prefs.edit().putString("host", host.text.toString().trim())
+                .putString("share", share.text.toString().trim())
+                .putString("username", username.text.toString())
+                .putString("domain", domain.text.toString())
+                .putString("romFolder", romFolder.text.toString().trim().trim('/')).apply()
+            SmbCredentialStore.put(context, password.text.toString())
+            onSaved()
+        }
+
+        val dialog = AlertDialog.Builder(context).setTitle("SMB connection").setView(layout)
             .setPositiveButton("Save") { _, _ ->
-                prefs.edit().putString("host", host.text.toString().trim())
-                    .putString("share", share.text.toString().trim())
-                    .putString("username", username.text.toString())
-                    .putString("domain", domain.text.toString())
-                    .putString("romFolder", romFolder.text.toString().trim().trim('/')).apply()
-                SmbCredentialStore.put(context, password.text.toString())
+                persistSettings()
                 Toast.makeText(context, "SMB settings saved", Toast.LENGTH_SHORT).show()
-                onSaved()
-            }.setNegativeButton("Cancel", null).show()
+            }
+            .setNeutralButton("Save & Test", null)
+            .setNegativeButton("Cancel", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { button ->
+                persistSettings()
+                button.isEnabled = false
+                Toast.makeText(context, "Testing SMB connection…", Toast.LENGTH_SHORT).show()
+                Thread({
+                    val result = runCatching { SmbRepository(context).testConnection() }
+                    Handler(Looper.getMainLooper()).post {
+                        button.isEnabled = true
+                        val message = if (result.getOrDefault(false))
+                            "SMB connection successful."
+                        else "SMB connection failed: " + (result.exceptionOrNull()?.message ?: "Unable to access share.")
+                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                    }
+                }, "NAS-Arcade-SMB-Test").start()
+            }
+        }
+        dialog.show()
     }
 }
