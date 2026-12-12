@@ -4,6 +4,8 @@ import android.content.Context
 import android.text.InputType
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.view.ViewGroup
 import android.widget.Toast
 import android.os.Handler
 import android.os.Looper
@@ -12,16 +14,25 @@ import androidx.appcompat.app.AlertDialog
 object SmbSettingsActivity {
     fun show(context: Context, onSaved: () -> Unit = {}) {
         val prefs = context.getSharedPreferences("smb", Context.MODE_PRIVATE)
-        val layout = LinearLayout(context).apply {
+        val fields = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(32, 8, 32, 8)
+            setPadding(20, 12, 20, 12)
+        }
+        val layout = ScrollView(context).apply {
+            isFillViewport = true
+            addView(fields, ViewGroup.LayoutParams(-1, -2))
         }
         fun field(hint: String, value: String = "", type: Int = InputType.TYPE_CLASS_TEXT) =
             EditText(context).apply {
                 this.hint = hint
                 inputType = type
                 setText(value)
-                layout.addView(this)
+                isSingleLine = true
+                setSelectAllOnFocus(false)
+                setPadding(16, 12, 16, 12)
+                fields.addView(this, LinearLayout.LayoutParams(-1, 54).apply {
+                    bottomMargin = 10
+                })
             }
         val host = field("Server hostname or IP", prefs.getString("host", "") ?: "")
         val share = field("Share name", prefs.getString("share", "") ?: "")
