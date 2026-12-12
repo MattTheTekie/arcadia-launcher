@@ -29,6 +29,11 @@ object SmbSettingsActivity {
                 setText(value)
                 isSingleLine = true
                 setSelectAllOnFocus(false)
+                setBackgroundResource(R.drawable.bg_input)
+                setTextColor(android.graphics.Color.rgb(245, 246, 250))
+                setHintTextColor(android.graphics.Color.rgb(133, 139, 153))
+                textSize = 15f
+                minHeight = (54 * resources.displayMetrics.density).toInt()
                 setPadding(16, 12, 16, 12)
                 fields.addView(this, LinearLayout.LayoutParams(-1, 54).apply {
                     bottomMargin = 10
