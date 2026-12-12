@@ -791,7 +791,10 @@ val opening = controlsScroll.visibility != View.VISIBLE
         button.backgroundTintList = null
         button.stateListAnimator = null
         button.isAllCaps = false
-        button.setTextColor(if (button.isEnabled) Color.rgb(235, 241, 247) else Color.rgb(115, 125, 139))
+        button.setTextColor(android.content.res.ColorStateList(
+            arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
+            intArrayOf(Color.rgb(115, 125, 139), Color.rgb(235, 241, 247))
+        ))
         button.textSize = if (primary) 16f else 13f
         button.minWidth = 0
         button.minimumWidth = 0
