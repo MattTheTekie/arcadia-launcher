@@ -13,6 +13,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import java.io.File
+import java.security.MessageDigest
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -45,7 +46,10 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         File(filesDir, "saves").mkdirs()
         File(filesDir, "system").mkdirs()
         File(filesDir, "cores").mkdirs()
-        saveFile = File(filesDir, "saves/" + baseName + ".srm")
+        val romKey = MessageDigest.getInstance("SHA-256")
+            .digest(romPath.toByteArray(Charsets.UTF_8))
+            .take(8).joinToString("") { "%02x".format(it) }
+        saveFile = File(filesDir, "saves/" + baseName + "_" + romKey + ".srm")
         coreFile = File(filesDir, "cores/" + coreId + ".so")
         if (coreId == "fceumm") {
             val bundledCore = File(applicationInfo.nativeLibraryDir, "libfceumm_libretro.so")
@@ -85,7 +89,8 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                 val rom = File(cacheDir, "nas_arcade_" + System.currentTimeMillis() + ".rom")
                 smb.downloadToCache(romPath, rom)
                 stagedRom = rom
-                try { smb.downloadToCache(saveRemotePath!!, saveFile!!) } catch (_: Exception) { }
+                val remoteSave = smb.downloadToCacheIfExists(saveRemotePath!!, saveFile!!)
+                if (remoteSave == null) saveFile!!.delete()
                 runOnUiThread {
                     status.text = "ROM ready • " + romTitle
                     installButton.isEnabled = !coreFile!!.exists()
