@@ -73,6 +73,11 @@ class GameDatabase(context: Context) :
         val db = writableDatabase
         db.beginTransaction()
         try {
+            val history = mutableMapOf<String, Pair<Long, Int>>()
+            db.query("games", arrayOf("remote_path", "last_played", "play_count"),
+                "source = ?", arrayOf(source), null, null, null).use { cursor ->
+                while (cursor.moveToNext()) history[cursor.getString(0)] = cursor.getLong(1) to cursor.getInt(2)
+            }
             db.delete("games", "source = ?", arrayOf(source))
             val now = System.currentTimeMillis()
             games.distinctBy { it.remoteRomPath }.forEach { game ->
@@ -85,6 +90,9 @@ class GameDatabase(context: Context) :
                     if (game.rommFileName == null) putNull("romm_file_name") else put("romm_file_name", game.rommFileName)
                     put("source", source)
                     put("scanned_at", now)
+                    val played = history[game.remoteRomPath]
+                    put("last_played", played?.first ?: 0L)
+                    put("play_count", played?.second ?: 0)
                 }
                 db.insertOrThrow("games", null, values)
             }
