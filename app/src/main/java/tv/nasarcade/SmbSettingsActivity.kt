@@ -27,13 +27,15 @@ object SmbSettingsActivity {
         val password = field("Password", prefs.getString("password", "") ?: "",
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
         val domain = field("Domain (optional)", prefs.getString("domain", "") ?: "")
+        val romFolder = field("ROM folder path on share", prefs.getString("romFolder", "ROMs") ?: "ROMs")
         AlertDialog.Builder(context).setTitle("SMB connection").setView(layout)
             .setPositiveButton("Save") { _, _ ->
                 prefs.edit().putString("host", host.text.toString().trim())
                     .putString("share", share.text.toString().trim())
                     .putString("username", username.text.toString())
                     .putString("password", password.text.toString())
-                    .putString("domain", domain.text.toString()).apply()
+                    .putString("domain", domain.text.toString())
+                    .putString("romFolder", romFolder.text.toString().trim().trim('/')).apply()
                 Toast.makeText(context, "SMB settings saved", Toast.LENGTH_SHORT).show()
                 onSaved()
             }.setNegativeButton("Cancel", null).show()
