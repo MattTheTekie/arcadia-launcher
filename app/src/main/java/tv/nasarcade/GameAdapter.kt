@@ -8,7 +8,8 @@ import androidx.recyclerview.widget.RecyclerView
 
 class GameAdapter(
     private var games: List<Game>,
-    private val onClick: (Game) -> Unit
+    private val onClick: (Game) -> Unit,
+    private val onFocus: (Game) -> Unit = {}
 ) : RecyclerView.Adapter<GameAdapter.Holder>() {
     class Holder(v: View) : RecyclerView.ViewHolder(v) {
         val title: TextView = v.findViewById(R.id.gameTitle)
@@ -20,8 +21,16 @@ class GameAdapter(
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val game = games[position]
         holder.title.text = game.title
-        holder.system.text = game.system
+        holder.system.text = game.system.uppercase()
         holder.itemView.setOnClickListener { onClick(game) }
+        holder.itemView.setOnFocusChangeListener { _, focused -> if (focused) onFocus(game) }
+        holder.itemView.setOnKeyListener { _, keyCode, event ->
+            if (event.action == android.view.KeyEvent.ACTION_DOWN &&
+                keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER) {
+                onClick(game)
+                true
+            } else false
+        }
     }
     fun submit(items: List<Game>) { games = items; notifyDataSetChanged() }
 }
