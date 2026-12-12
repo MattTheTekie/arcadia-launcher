@@ -28,6 +28,43 @@ object RomScanner {
         "nds" to SystemInfo("Nintendo DS", "melonds")
     )
 
+    private val rommPlatforms = mapOf(
+        "nes" to SystemInfo("Nintendo Entertainment System", "fceumm"),
+        "famicom" to SystemInfo("Nintendo Entertainment System", "fceumm"),
+        "snes" to SystemInfo("Super Nintendo", "snes9x"),
+        "super-nintendo" to SystemInfo("Super Nintendo", "snes9x"),
+        "gb" to SystemInfo("Game Boy", "gambatte"),
+        "gbc" to SystemInfo("Game Boy Color", "gambatte"),
+        "gba" to SystemInfo("Game Boy Advance", "mgba"),
+        "genesis" to SystemInfo("Sega Mega Drive", "genesis_plus_gx"),
+        "megadrive" to SystemInfo("Sega Mega Drive", "genesis_plus_gx"),
+        "master-system" to SystemInfo("Sega Master System", "genesis_plus_gx"),
+        "mastersystem" to SystemInfo("Sega Master System", "genesis_plus_gx"),
+        "game-gear" to SystemInfo("Sega Game Gear", "genesis_plus_gx"),
+        "gamegear" to SystemInfo("Sega Game Gear", "genesis_plus_gx"),
+        "psx" to SystemInfo("PlayStation", "pcsx_rearmed"),
+        "playstation" to SystemInfo("PlayStation", "pcsx_rearmed"),
+        "n64" to SystemInfo("Nintendo 64", "mupen64plus_next"),
+        "nintendo-64" to SystemInfo("Nintendo 64", "mupen64plus_next"),
+        "nds" to SystemInfo("Nintendo DS", "melonds"),
+        "nintendo-ds" to SystemInfo("Nintendo DS", "melonds")
+    )
+
+    /** RomM may store archives or nonstandard filenames; use its platform slug as a fallback. */
+    fun fromRomM(entry: RomMEntry): Game? {
+        val extension = entry.fileName.substringAfterLast('.', "").lowercase()
+        val platform = entry.platform.lowercase().replace('_', '-').trim()
+        val info = systems[extension] ?: rommPlatforms[platform] ?: return null
+        return Game(
+            title = entry.title,
+            system = info.label,
+            remoteRomPath = "romm://${entry.id}/${entry.fileName}",
+            coreId = info.core,
+            rommId = entry.id,
+            rommFileName = entry.fileName
+        )
+    }
+
     fun fromRemotePaths(paths: List<String>): List<Game> = paths.mapNotNull { path ->
         val normalized = path.replace('\\', '/')
         val fileName = normalized.substringAfterLast('/')
