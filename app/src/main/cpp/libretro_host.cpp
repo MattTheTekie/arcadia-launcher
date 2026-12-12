@@ -290,7 +290,14 @@ void input_poll_cb() {}
 int16_t input_state_cb(unsigned port, unsigned device, unsigned index, unsigned id) {
     if (port >= 4) return 0;
     if (device == RETRO_DEVICE_JOYPAD) {
-        if (index || id > RETRO_DEVICE_ID_JOYPAD_R3) return 0;
+        if (index) return 0;
+        if (id == RETRO_DEVICE_ID_JOYPAD_MASK) {
+            uint16_t mask = 0;
+            for (unsigned button = 0; button <= RETRO_DEVICE_ID_JOYPAD_R3; ++button)
+                if (buttons[port][button].load()) mask |= static_cast<uint16_t>(1U << button);
+            return static_cast<int16_t>(mask);
+        }
+        if (id > RETRO_DEVICE_ID_JOYPAD_R3) return 0;
         return buttons[port][id].load() ? 1 : 0;
     }
     if (device == RETRO_DEVICE_ANALOG && index < 2 && id < 2)
@@ -323,11 +330,27 @@ std::string optionDefault(const char* raw) {
     return definition.substr(start, end == std::string::npos ? std::string::npos : end - start);
 }
 
+template<typename Definition>
+void registerCoreOptions(const Definition* definitions) {
+    if (!definitions) return;
+    for (size_t i = 0; definitions[i].key && i < 4096; ++i) {
+        const char* key = definitions[i].key;
+        const char* value = definitions[i].default_value;
+        if (key && value) coreOptions[key] = value;
+    }
+}
+
 bool environment_cb(unsigned cmd, void* data) {
     switch (cmd) {
         case RETRO_ENVIRONMENT_GET_CAN_DUPE:
             if (!data) return false;
             *static_cast<bool*>(data)=true; return true;
+        case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS:
+            return true;
+        case RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION:
+            if (!data) return false;
+            *static_cast<unsigned*>(data) = 2;
+            return true;
         case RETRO_ENVIRONMENT_GET_INPUT_DEVICE_CAPABILITIES:
             if (!data) return false;
             *static_cast<uint64_t*>(data) =
@@ -341,6 +364,28 @@ bool environment_cb(unsigned cmd, void* data) {
             if (!data) return false;
             static_cast<retro_log_callback*>(data)->log = coreLog;
             return true;
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS:
+            registerCoreOptions(static_cast<retro_core_option_definition*>(data));
+            return true;
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_INTL: {
+            if (!data) return true;
+            const auto* intl = static_cast<retro_core_options_intl*>(data);
+            registerCoreOptions(intl->us ? intl->us : intl->local);
+            return true;
+        }
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2: {
+            if (!data) return true;
+            const auto* options = static_cast<retro_core_options_v2*>(data);
+            registerCoreOptions(options->definitions);
+            return true;
+        }
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2_INTL: {
+            if (!data) return true;
+            const auto* intl = static_cast<retro_core_options_v2_intl*>(data);
+            const auto* options = intl->us ? intl->us : intl->local;
+            if (options) registerCoreOptions(options->definitions);
+            return true;
+        }
         case RETRO_ENVIRONMENT_SET_VARIABLES: {
             if (!data) return false;
             auto* variables = static_cast<retro_variable*>(data);
