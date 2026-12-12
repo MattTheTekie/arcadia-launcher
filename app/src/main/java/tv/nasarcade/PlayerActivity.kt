@@ -9,6 +9,11 @@ import android.view.KeyEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.ViewGroup
+import android.view.View
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.app.AlertDialog
 import android.widget.Button
 import android.widget.LinearLayout
@@ -36,6 +41,12 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private lateinit var crtButton: Button
     private lateinit var controllerButton: Button
     private lateinit var biosButton: Button
+    private lateinit var playerFrame: FrameLayout
+    private lateinit var gameMenu: LinearLayout
+    private var menuVisible = false
+    private var startHeld = false
+    private var selectHeld = false
+    private var captureMappingFor: Int? = null
     private var stagedRom: File? = null
     private var stagedRomDirectory: File? = null
     private var saveFile: File? = null
@@ -190,7 +201,11 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         val controlsHeight = (180f * resources.displayMetrics.density).toInt()
         root.addView(controlsScroll, LinearLayout.LayoutParams(-1, controlsHeight))
         root.addView(surface, LinearLayout.LayoutParams(-1, 0, 1f))
-        setContentView(root)
+        playerFrame = FrameLayout(this)
+        playerFrame.addView(root, FrameLayout.LayoutParams(-1, -1))
+        gameMenu = buildGameMenu().apply { visibility = View.GONE; alpha = 0f }
+        playerFrame.addView(gameMenu, FrameLayout.LayoutParams(-1, -1))
+        setContentView(playerFrame)
         window.decorView.systemUiVisibility = (android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
 
         io.execute {
@@ -612,7 +627,148 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         } catch (e: Exception) { status.text = "Could not start local controller server: " + e.message }
     }
 
-    private fun buttonId(code: Int): Int? = when (code) {
+    private fun buildGameMenu(): LinearLayout {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(28, 24, 28, 24)
+            background = GradientDrawable().apply {
+                setColor(Color.argb(244, 7, 12, 24))
+                cornerRadius = 22f * resources.displayMetrics.density
+                setStroke((2 * resources.displayMetrics.density).toInt(), Color.rgb(42, 205, 199))
+            }
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(20, 18, 20, 18)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(13, 22, 39))
+                cornerRadius = 16f * resources.displayMetrics.density
+            }
+        }
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.ic_nas_arcade)
+            contentDescription = "NAS Arcade"
+        }
+        content.addView(logo, LinearLayout.LayoutParams(64, 64))
+        val heading = TextView(this).apply {
+            text = "PAUSED  •  " + romTitle.uppercase()
+            textSize = 17f
+            setTextColor(Color.rgb(63, 232, 211))
+            gravity = Gravity.CENTER
+            setPadding(8, 12, 8, 18)
+        }
+        content.addView(heading)
+        fun menuButton(label: String, action: () -> Unit) {
+            val button = Button(this).apply {
+                text = label
+                isAllCaps = false
+                textSize = 15f
+                setTextColor(Color.WHITE)
+                backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(31, 68, 83))
+                setOnClickListener { ArcadeAudio.uiSound(true); action() }
+            }
+            content.addView(button, LinearLayout.LayoutParams(-1, 52).apply {
+                topMargin = 5
+            })
+        }
+        menuButton("RESUME GAME") { hideGameMenu() }
+        menuButton("SAVE STATE") { hideGameMenu(); chooseStateSlot(save = true) }
+        menuButton("LOAD STATE") { hideGameMenu(); chooseStateSlot(save = false) }
+        menuButton("CONTROLLER MAPPING") { showControllerMapping() }
+        menuButton("PHONE CONTROLLERS") { showControllerPairing() }
+        menuButton("QUIT TO LIBRARY") {
+            hideGameMenu()
+            stopCore()
+            finish()
+        }
+        panel.addView(content, LinearLayout.LayoutParams(
+            minOf((560 * resources.displayMetrics.density).toInt(), (resources.displayMetrics.widthPixels - 48).coerceAtLeast(280)),
+            -2
+        ))
+        return panel
+    }
+
+    private fun showGameMenu() {
+        if (!coreStarted || menuVisible) return
+        menuVisible = true
+        gameMenu.visibility = View.VISIBLE
+        gameMenu.bringToFront()
+        gameMenu.scaleX = 0.94f
+        gameMenu.scaleY = 0.94f
+        gameMenu.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start()
+        ArcadeAudio.uiSound(true)
+        gameMenu.getChildAt(0)?.requestFocus()
+    }
+
+    private fun hideGameMenu() {
+        if (!menuVisible) return
+        menuVisible = false
+        gameMenu.animate().alpha(0f).setDuration(140).withEndAction {
+            gameMenu.visibility = View.GONE
+            surface.requestFocus()
+        }.start()
+    }
+
+    private fun showControllerMapping() {
+        val actions = linkedMapOf(
+            4 to "D-pad Up", 5 to "D-pad Down", 6 to "D-pad Left", 7 to "D-pad Right",
+            8 to "A", 0 to "B", 9 to "X", 1 to "Y", 2 to "Select", 3 to "Start",
+            10 to "L1", 11 to "R1", 12 to "L2", 13 to "R2", 14 to "L3", 15 to "R3"
+        )
+        val labels = actions.map { (id, label) ->
+            val code = mappedKeyCode(id)
+            "$label  •  ${KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_")}"
+        }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Controller mapping")
+            .setItems(labels) { _, index -> captureControllerKey(actions.keys.elementAt(index), actions.values.elementAt(index)) }
+            .setNeutralButton("Reset defaults") { _, _ ->
+                getSharedPreferences("controller", MODE_PRIVATE).edit().clear().apply()
+                status.text = "Controller mapping reset to defaults."
+            }
+            .setNegativeButton("Done", null).show()
+    }
+
+    private fun mappedKeyCode(button: Int): Int {
+        val defaults = mapOf(
+            4 to KeyEvent.KEYCODE_DPAD_UP, 5 to KeyEvent.KEYCODE_DPAD_DOWN,
+            6 to KeyEvent.KEYCODE_DPAD_LEFT, 7 to KeyEvent.KEYCODE_DPAD_RIGHT,
+            8 to KeyEvent.KEYCODE_BUTTON_A, 0 to KeyEvent.KEYCODE_BUTTON_B,
+            9 to KeyEvent.KEYCODE_BUTTON_X, 1 to KeyEvent.KEYCODE_BUTTON_Y,
+            2 to KeyEvent.KEYCODE_BUTTON_SELECT, 3 to KeyEvent.KEYCODE_BUTTON_START,
+            10 to KeyEvent.KEYCODE_BUTTON_L1, 11 to KeyEvent.KEYCODE_BUTTON_R1,
+            12 to KeyEvent.KEYCODE_BUTTON_L2, 13 to KeyEvent.KEYCODE_BUTTON_R2,
+            14 to KeyEvent.KEYCODE_BUTTON_THUMBL, 15 to KeyEvent.KEYCODE_BUTTON_THUMBR
+        )
+        return getSharedPreferences("controller", MODE_PRIVATE)
+            .getInt("button_$button", defaults[button] ?: KeyEvent.KEYCODE_UNKNOWN)
+    }
+
+    private fun captureControllerKey(button: Int, label: String) {
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Map $label")
+            .setMessage("Press the button or direction on the connected controller.")
+            .setNegativeButton("Cancel", null)
+            .create()
+        dialog.setOnKeyListener { _, keyCode, event ->
+            if (event.action == KeyEvent.ACTION_DOWN && keyCode != KeyEvent.KEYCODE_BACK) {
+                getSharedPreferences("controller", MODE_PRIVATE).edit()
+                    .putInt("button_$button", keyCode).apply()
+                dialog.dismiss()
+                ArcadeAudio.uiSound(true)
+                showControllerMapping()
+                true
+            } else false
+        }
+        dialog.show()
+    }
+
+    private fun buttonId(code: Int): Int? {
+        val ids = (0..15)
+        return ids.firstOrNull { mappedKeyCode(it) == code }
+    }
+
         KeyEvent.KEYCODE_DPAD_UP -> 4
         KeyEvent.KEYCODE_DPAD_DOWN -> 5
         KeyEvent.KEYCODE_DPAD_LEFT -> 6
@@ -651,17 +807,32 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (menuVisible) {
+            if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_BUTTON_B) {
+                hideGameMenu()
+                return true
+            }
+            return super.onKeyDown(keyCode, event)
+        }
         val id = buttonId(keyCode) ?: return super.onKeyDown(keyCode, event)
+        if (id == 3) startHeld = true
+        if (id == 2) selectHeld = true
+        if (coreStarted && startHeld && selectHeld) {
+            showGameMenu()
+            return true
+        }
         if (coreStarted) engine.nativeSetButton(0, id, true)
         return true
     }
     override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
         val id = buttonId(keyCode) ?: return super.onKeyUp(keyCode, event)
-        if (coreStarted) engine.nativeSetButton(0, id, false)
+        if (id == 3) startHeld = false
+        if (id == 2) selectHeld = false
+        if (coreStarted && !menuVisible) engine.nativeSetButton(0, id, false)
         return true
     }
     override fun onResume() { super.onResume(); startCoreIfReady() }
-    override fun onPause() { stopCore(); super.onPause() }
+    override fun onPause() { hideGameMenu(); stopCore(); super.onPause() }
     override fun onDestroy() {
         stopCore()
         stagedRom?.delete()
