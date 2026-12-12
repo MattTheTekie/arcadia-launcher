@@ -1,5 +1,6 @@
 package tv.nasarcade
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -25,7 +26,7 @@ object ArtworkLoader {
         "melonds" to "Nintendo_-_Nintendo_DS"
     )
 
-    fun load(game: Game, view: ImageView, kind: Kind = Kind.SNAP, placeholder: TextView? = null) {
+    fun load(context: Context, game: Game, view: ImageView, kind: Kind = Kind.SNAP, placeholder: TextView? = null) {
         val key = game.remoteRomPath + kind.name
         view.tag = key
         cache.get(key)?.let { view.setImageBitmap(it); placeholder?.visibility = android.view.View.GONE; return }
