@@ -406,9 +406,9 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
 
     private fun rommLocalSaveFiles(): List<RomMSaveSync.LocalSave> {
         val files = mutableListOf<RomMSaveSync.LocalSave>()
+        // RomM's device-sync negotiate API handles save files. Its snapshot
+        // state-bank API is separate and is not wired into this frontend yet.
         saveFile?.let { files += RomMSaveSync.LocalSave("autosave", it) }
-        files += RomMSaveSync.LocalSave("state-auto", autoStateFile(), coreId)
-        for (slot in 1..5) files += RomMSaveSync.LocalSave("state-" + slot, slotStateFile(slot), coreId)
         return files
     }
 
