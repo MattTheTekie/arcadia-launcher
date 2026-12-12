@@ -51,6 +51,23 @@ class SmbRepository(private val context: Context) {
         cacheFile
     }
 
+    /** Returns null only when the remote save file does not exist; connection or read errors propagate. */
+    fun downloadToCacheIfExists(remotePath: String, cacheFile: File): File? = withShare { share ->
+        val remote = normalizeRemotePath(remotePath)
+        if (!share.fileExists(remote)) return@withShare null
+        val handle = share.openFile(
+            remote, EnumSet.of(AccessMask.GENERIC_READ), null,
+            SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null
+        )
+        handle.use {
+            it.inputStream.use { source ->
+                cacheFile.parentFile?.mkdirs()
+                cacheFile.outputStream().use { target -> source.copyTo(target) }
+            }
+        }
+        cacheFile
+    }
+
     fun uploadFromCache(cacheFile: File, remotePath: String) = withShare { share ->
         val remote = normalizeRemotePath(remotePath)
         val handle = share.openFile(
