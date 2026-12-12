@@ -43,7 +43,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private lateinit var biosButton: Button
     private lateinit var playerFrame: FrameLayout
     private lateinit var gameMenu: LinearLayout
-    private var menuVisible = false
+    @Volatile private var menuVisible = false
     private var startHeld = false
     private var selectHeld = false
     private var captureMappingFor: Int? = null
@@ -475,6 +475,11 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                     var next = SystemClock.elapsedRealtime()
                     val frameIntervalMs = engine.nativeFrameIntervalMillis().coerceIn(5L, 100L)
                     while (running.get()) {
+                        if (menuVisible) {
+                            SystemClock.sleep(16)
+                            next = SystemClock.elapsedRealtime()
+                            continue
+                        }
                         engine.nativeRunFrame()
                         next += frameIntervalMs
                         val wait = next - SystemClock.elapsedRealtime()
@@ -705,6 +710,8 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private fun hideGameMenu() {
         if (!menuVisible) return
         menuVisible = false
+        engine.nativeSetButton(0, 2, false)
+        engine.nativeSetButton(0, 3, false)
         gameMenu.animate().alpha(0f).setDuration(140).withEndAction {
             gameMenu.visibility = View.GONE
             surface.requestFocus()
@@ -818,6 +825,8 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         if (id == 3) startHeld = true
         if (id == 2) selectHeld = true
         if (coreStarted && startHeld && selectHeld) {
+            engine.nativeSetButton(0, 2, false)
+            engine.nativeSetButton(0, 3, false)
             showGameMenu()
             return true
         }
