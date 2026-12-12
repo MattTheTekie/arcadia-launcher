@@ -92,7 +92,7 @@ object RomScanner {
     )
 
     fun fromRemotePaths(paths: List<String>): List<Game> = paths.mapNotNull { rawPath ->
-        val path = rawPath.replace('\\\\', '/')
+        val path = rawPath.replace('\\', '/')
         val fileName = path.substringAfterLast('/')
         val extension = fileName.substringAfterLast('.', "").lowercase()
         // Folder layout wins over ambiguous extensions; extension remains a fallback.
