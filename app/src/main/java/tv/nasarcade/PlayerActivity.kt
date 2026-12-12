@@ -155,9 +155,15 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                     val remoteState = stateRemotePath(0)
                     if (remoteState != null) smb.downloadToCacheIfExists(remoteState, autoStateFile())
                 }
+                val rommSyncMessage = if (id != null) runCatching {
+                    RomMSaveSync(this).sync(
+                        RomMEntry(id, romTitle, "", requireNotNull(rommFileName)),
+                        coreId, rommLocalSaveFiles()
+                    )
+                }.fold({ it }, { "RomM save sync unavailable: " + (it.message ?: "permission or server error") }) else null
                 stagedRom = rom
                 runOnUiThread {
-                    status.text = "ROM ready • " + romTitle
+                    status.text = "ROM ready • " + romTitle + (rommSyncMessage?.let { "\n" + it } ?: "")
                     installButton.isEnabled = !coreFile!!.exists()
                     downloadButton.isEnabled = true
                     if (coreFile!!.exists()) startCoreIfReady()
@@ -357,11 +363,25 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                     val stateRemote = stateRemotePath(0)
                     if (stateRemote != null && autoStateFile().exists())
                         smb.uploadFromCache(autoStateFile(), stateRemote)
+                } else if (rommId != null) {
+                    val message = RomMSaveSync(this).sync(
+                        RomMEntry(rommId!!, romTitle, "", requireNotNull(rommFileName)),
+                        coreId, rommLocalSaveFiles()
+                    )
+                    runOnUiThread { status.text = "Game stopped • " + message }
                 }
             } catch (e: Exception) {
                 runOnUiThread { status.text = "Game stopped; save sync failed: " + e.message }
             }
         }
+    }
+
+    private fun rommLocalSaveFiles(): List<RomMSaveSync.LocalSave> {
+        val files = mutableListOf<RomMSaveSync.LocalSave>()
+        saveFile?.let { files += RomMSaveSync.LocalSave("default", it) }
+        files += RomMSaveSync.LocalSave("state-auto", autoStateFile(), coreId)
+        for (slot in 1..5) files += RomMSaveSync.LocalSave("state-" + slot, slotStateFile(slot), coreId)
+        return files
     }
 
     private fun stateCoreKey(): String = coreId.replace(Regex("[^A-Za-z0-9_-]"), "_")
@@ -396,6 +416,13 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                 smb.ensureRemoteDirectories(remote.substringBeforeLast('/', ""))
                 smb.uploadFromCache(file, remote)
             }.onFailure { e -> runOnUiThread { status.text = "State saved locally; NAS sync failed: " + e.message } }
+        } else if (rommId != null) io.execute {
+            runCatching {
+                RomMSaveSync(this).sync(
+                    RomMEntry(rommId!!, romTitle, "", requireNotNull(rommFileName)),
+                    coreId, rommLocalSaveFiles()
+                )
+            }.onFailure { e -> runOnUiThread { status.text = "State saved locally; RomM sync failed: " + e.message } }
         }
     }
 
@@ -403,7 +430,22 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         if (!coreStarted) return
         val file = slotStateFile(slot)
         val remote = stateRemotePath(slot)
-        if (remote != null) {
+        if (rommId != null) {
+            status.text = "Checking RomM for state slot $slot…"
+            io.execute {
+                val result = runCatching {
+                    RomMSaveSync(this).sync(
+                        RomMEntry(rommId!!, romTitle, "", requireNotNull(rommFileName)),
+                        coreId, rommLocalSaveFiles()
+                    )
+                }
+                runOnUiThread {
+                    if (result.isFailure) status.text = "RomM state sync failed: " + result.exceptionOrNull()?.message
+                    else if (file.exists()) applyState(file, slot)
+                    else status.text = "No saved state in slot $slot."
+                }
+            }
+        } else if (remote != null) {
             status.text = "Checking NAS for state slot $slot…"
             io.execute {
                 val result = runCatching { smb.downloadToCacheIfExists(remote, file) }
