@@ -1,9 +1,8 @@
 package tv.nasarcade
 
 /**
- * Converts files in the configured SMB ROM root into displayable entries.
- * This first scanner supports files directly inside the root folder; nested
- * folder traversal and per-system core selection are follow-up integration work.
+ * Converts supported ROM paths from the configured SMB library into display entries.
+ * Paths may include nested folders; the full remote path is retained for loading.
  */
 object RomScanner {
     private data class SystemInfo(val label: String, val core: String)
@@ -30,8 +29,11 @@ object RomScanner {
     )
 
     fun fromRemotePaths(paths: List<String>): List<Game> = paths.mapNotNull { path ->
-        val ext = path.substringAfterLast('.', "").lowercase()
+        val normalized = path.replace('\\', '/')
+        val fileName = normalized.substringAfterLast('/')
+        val ext = fileName.substringAfterLast('.', "").lowercase()
         val system = systems[ext] ?: return@mapNotNull null
-        Game(path.substringAfterLast('/').substringBeforeLast('.'), system.label, path, system.core)
-    }.sortedBy { it.title.lowercase() }
+        Game(fileName.substringBeforeLast('.'), system.label, normalized, system.core)
+    }.distinctBy { it.remotePath.lowercase() }
+        .sortedBy { it.title.lowercase() }
 }
