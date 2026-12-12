@@ -286,11 +286,12 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             try {
                 val save = saveFile
                 val remote = saveRemotePath
-                if (rommId == null && save != null && remote != null && save.exists()) {
+                if (rommId == null && remote != null) {
                     smb.ensureRemoteDirectories(remote.substringBeforeLast('/', ""))
-                    smb.uploadFromCache(save, remote)
+                    if (save != null && save.exists()) smb.uploadFromCache(save, remote)
                     val stateRemote = stateRemotePath(0)
-                    if (stateRemote != null && autoStateFile().exists()) smb.uploadFromCache(autoStateFile(), stateRemote)
+                    if (stateRemote != null && autoStateFile().exists())
+                        smb.uploadFromCache(autoStateFile(), stateRemote)
                 }
             } catch (e: Exception) {
                 runOnUiThread { status.text = "Game stopped; save sync failed: " + e.message }
