@@ -40,8 +40,6 @@ object RomScanner {
         "gamegear" to SystemInfo("Sega Game Gear", "genesis_plus_gx"),
         "psx" to SystemInfo("PlayStation", "pcsx_rearmed"),
         "playstation" to SystemInfo("PlayStation", "pcsx_rearmed"),
-        "n64" to SystemInfo("Nintendo 64", "mupen64plus_next"),
-        "nintendo-64" to SystemInfo("Nintendo 64", "mupen64plus_next"),
         "nds" to SystemInfo("Nintendo DS", "melonds"),
         "nintendo-ds" to SystemInfo("Nintendo DS", "melonds")
     )
