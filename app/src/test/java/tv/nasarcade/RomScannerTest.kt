@@ -1,6 +1,7 @@
 package tv.nasarcade
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class RomScannerTest {
@@ -39,6 +40,16 @@ class RomScannerTest {
         assertEquals("snes9x", game?.coreId)
         assertEquals(42L, game?.rommId)
         assertEquals("zelda.zip", game?.rommFileName)
+    }
+
+    @Test fun doesNotAdvertiseUnsupportedCueAndNintendo64Content() {
+        assertEquals(0, RomScanner.fromRemotePaths(listOf("disc.cue", "game.n64")).size)
+        assertNull(RomScanner.fromRomM(RomMEntry(9L, "Disc", "psx", "disc.cue")))
+    }
+
+    @Test fun mapsStandalonePlayStationImagesToInstalledCore() {
+        val game = RomScanner.fromRemotePaths(listOf("PSX/game.chd")).single()
+        assertEquals("pcsx_rearmed", game.coreId)
     }
 
     @Test fun prefersKnownRomExtensionOverRomMPlatformFallback() {
