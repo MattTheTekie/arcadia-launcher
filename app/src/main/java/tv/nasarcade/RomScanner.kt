@@ -1,9 +1,8 @@
 package tv.nasarcade
 
 /**
- * Resolves a ROM's console from its directory first, then falls back to its
- * extension. Folder names are normalized, so "Sega 32X", "sega_32x" and
- * "32x" all resolve to the same platform.
+ * Platform-aware ROM scanner. Directory names take precedence over extensions,
+ * which is important for shared extensions such as .bin and .iso.
  */
 object RomScanner {
     private data class SystemInfo(val label: String, val core: String)
@@ -16,100 +15,136 @@ object RomScanner {
         "gb" to SystemInfo("Game Boy", "gambatte"),
         "gbc" to SystemInfo("Game Boy Color", "gambatte"),
         "gba" to SystemInfo("Game Boy Advance", "mgba"),
+        "nds" to SystemInfo("Nintendo DS", "melonds"),
+        "n64" to SystemInfo("Nintendo 64", "mupen64plus_next"),
+        "z64" to SystemInfo("Nintendo 64", "mupen64plus_next"),
+        "v64" to SystemInfo("Nintendo 64", "mupen64plus_next"),
+        "vb" to SystemInfo("Nintendo Virtual Boy", "mednafen_vb"),
         "gen" to SystemInfo("Sega Mega Drive / Genesis", "genesis_plus_gx"),
         "md" to SystemInfo("Sega Mega Drive / Genesis", "genesis_plus_gx"),
         "sms" to SystemInfo("Sega Master System", "genesis_plus_gx"),
         "gg" to SystemInfo("Sega Game Gear", "genesis_plus_gx"),
         "32x" to SystemInfo("Sega 32X", "picodrive"),
-        "iso" to SystemInfo("PlayStation", "pcsx_rearmed"),
-        "chd" to SystemInfo("PlayStation", "pcsx_rearmed"),
+        "a26" to SystemInfo("Atari 2600", "stella"),
+        "a52" to SystemInfo("Atari 5200", "atari800"),
+        "a78" to SystemInfo("Atari 7800", "prosystem"),
+        "lnx" to SystemInfo("Atari Lynx", "handy"),
+        "j64" to SystemInfo("Atari Jaguar", "virtualjaguar"),
+        "jag" to SystemInfo("Atari Jaguar", "virtualjaguar"),
+        "pce" to SystemInfo("PC Engine / TurboGrafx-16", "beetle_pce_fast"),
+        "sgx" to SystemInfo("SuperGrafx", "beetle_pce_fast"),
+        "d64" to SystemInfo("Commodore 64", "vice_x64"),
+        "t64" to SystemInfo("Commodore 64", "vice_x64"),
+        "tap" to SystemInfo("Commodore 64 / ZX Spectrum", "vice_x64"),
+        "prg" to SystemInfo("Commodore 64", "vice_x64"),
+        "crt" to SystemInfo("Commodore 64", "vice_x64"),
+        "adf" to SystemInfo("Amiga", "puae"),
+        "adz" to SystemInfo("Amiga", "puae"),
+        "dms" to SystemInfo("Amiga", "puae"),
+        "ipf" to SystemInfo("Amiga", "puae"),
+        "z80" to SystemInfo("ZX Spectrum", "fuse"),
+        "sna" to SystemInfo("ZX Spectrum", "fuse"),
+        "szx" to SystemInfo("ZX Spectrum", "fuse"),
+        "tzx" to SystemInfo("ZX Spectrum", "fuse"),
+        "cso" to SystemInfo("PlayStation Portable", "ppsspp"),
         "pbp" to SystemInfo("PlayStation", "pcsx_rearmed"),
-        "nds" to SystemInfo("Nintendo DS", "melonds")
+        "chd" to SystemInfo("PlayStation", "pcsx_rearmed"),
+        "iso" to SystemInfo("PlayStation", "pcsx_rearmed"),
+        "cue" to SystemInfo("PlayStation", "pcsx_rearmed"),
+        "gdi" to SystemInfo("Sega Dreamcast", "flycast"),
+        "cdi" to SystemInfo("Sega Dreamcast", "flycast")
     )
 
-    private val folderSystems = mapOf(
-        "nes" to systems.getValue("nes"),
-        "nintendo" to systems.getValue("nes"),
-        "nintendoentertainmentsystem" to systems.getValue("nes"),
-        "famicom" to systems.getValue("nes"),
-        "fds" to systems.getValue("fds"),
-        "snes" to systems.getValue("sfc"),
-        "supernintendo" to systems.getValue("sfc"),
-        "supernintendoentertainmentsystem" to systems.getValue("sfc"),
-        "superfamicom" to systems.getValue("sfc"),
-        "gameboy" to systems.getValue("gb"),
-        "gb" to systems.getValue("gb"),
-        "gameboycolor" to systems.getValue("gbc"),
-        "gbc" to systems.getValue("gbc"),
-        "gameboyadvance" to systems.getValue("gba"),
-        "gba" to systems.getValue("gba"),
-        "megadrive" to systems.getValue("gen"),
-        "segamegadrive" to systems.getValue("gen"),
-        "genesis" to systems.getValue("gen"),
-        "segagenesis" to systems.getValue("gen"),
-        "mastersystem" to systems.getValue("sms"),
-        "segamastersystem" to systems.getValue("sms"),
-        "sms" to systems.getValue("sms"),
-        "gamegear" to systems.getValue("gg"),
-        "segagamegear" to systems.getValue("gg"),
-        "gg" to systems.getValue("gg"),
-        "32x" to systems.getValue("32x"),
-        "sega32x" to systems.getValue("32x"),
-        "megadrive32x" to systems.getValue("32x"),
-        "genesis32x" to systems.getValue("32x"),
-        "segacd" to SystemInfo("Sega CD / Mega-CD", "picodrive"),
-        "megacd" to SystemInfo("Sega CD / Mega-CD", "picodrive"),
-        "segamegacd" to SystemInfo("Sega CD / Mega-CD", "picodrive"),
-        "playstation" to systems.getValue("iso"),
-        "ps1" to systems.getValue("iso"),
-        "psx" to systems.getValue("iso"),
-        "sonyplaystation" to systems.getValue("iso"),
-        "nds" to systems.getValue("nds"),
-        "nintendods" to systems.getValue("nds"),
-        "ds" to systems.getValue("nds")
-    )
+    private val folderSystems = mutableMapOf<String, SystemInfo>().apply {
+        fun add(info: SystemInfo, vararg names: String) {
+            names.forEach { name -> put(name.lowercase().filter { it.isLetterOrDigit() }, info) }
+        }
+        add(systems.getValue("nes"), "NES", "Nintendo", "Nintendo Entertainment System", "Famicom", "FC", "Family Computer")
+        add(systems.getValue("fds"), "FDS", "Famicom Disk System")
+        add(systems.getValue("sfc"), "SNES", "Super Nintendo", "Super Nintendo Entertainment System", "Super Famicom", "SFC")
+        add(systems.getValue("gb"), "Game Boy", "GB", "DMG")
+        add(systems.getValue("gbc"), "Game Boy Color", "GBC")
+        add(systems.getValue("gba"), "Game Boy Advance", "GBA")
+        add(systems.getValue("nds"), "Nintendo DS", "NDS", "DS", "DSi")
+        add(systems.getValue("n64"), "Nintendo 64", "N64", "Ultra 64")
+        add(systems.getValue("vb"), "Virtual Boy", "Nintendo Virtual Boy", "VB")
+        add(systems.getValue("gen"), "Mega Drive", "Sega Mega Drive", "Genesis", "Sega Genesis", "MD", "MegaDrive")
+        add(systems.getValue("sms"), "Master System", "Sega Master System", "SMS", "Mark III")
+        add(systems.getValue("gg"), "Game Gear", "Sega Game Gear", "GG")
+        add(systems.getValue("32x"), "32X", "Sega 32X", "Mega Drive 32X", "Genesis 32X", "Super 32X")
+        add(SystemInfo("Sega CD / Mega-CD", "picodrive"), "Sega CD", "Mega CD", "Mega-CD", "MegaCD", "Sega Mega CD")
+        add(SystemInfo("Sega Saturn", "yabasanshiro"), "Saturn", "Sega Saturn", "SS")
+        add(SystemInfo("Sega Dreamcast", "flycast"), "Dreamcast", "Sega Dreamcast", "DC")
+        add(systems.getValue("a26"), "Atari 2600", "2600", "VCS", "Atari VCS")
+        add(systems.getValue("a52"), "Atari 5200", "5200")
+        add(systems.getValue("a78"), "Atari 7800", "7800")
+        add(systems.getValue("lnx"), "Atari Lynx", "Lynx")
+        add(systems.getValue("jag"), "Atari Jaguar", "Jaguar")
+        add(SystemInfo("Atari ST", "hatari"), "Atari ST", "AtariST", "ST", "STE")
+        add(systems.getValue("pce"), "PC Engine", "PC Engine CD", "TurboGrafx 16", "TurboGrafx-16", "TG16", "PCE", "TG-CD", "Turbo CD")
+        add(systems.getValue("sgx"), "SuperGrafx", "PC Engine SuperGrafx", "SGX")
+        add(systems.getValue("d64"), "Commodore 64", "C64", "Commodore", "CBM 64")
+        add(systems.getValue("adf"), "Amiga", "Commodore Amiga", "Amiga 500", "Amiga 1200", "A500", "A1200")
+        add(systems.getValue("z80"), "ZX Spectrum", "ZXSpectrum", "Spectrum", "Sinclair")
+        add(SystemInfo("MSX", "bluemsx"), "MSX", "MSX1", "MSX2", "MSX2+")
+        add(SystemInfo("Neo Geo", "fbneo"), "Neo Geo", "NeoGeo", "MVS")
+        add(SystemInfo("Neo Geo Pocket", "mednafen_ngp"), "Neo Geo Pocket", "NGP")
+        add(SystemInfo("Neo Geo Pocket Color", "mednafen_ngp"), "Neo Geo Pocket Color", "NGPC")
+        add(SystemInfo("WonderSwan", "mednafen_wswan"), "WonderSwan", "WS")
+        add(SystemInfo("WonderSwan Color", "mednafen_wswan"), "WonderSwan Color", "WSC")
+        add(SystemInfo("PlayStation", "pcsx_rearmed"), "PlayStation", "PS1", "PSX", "Sony PlayStation", "PSOne")
+        add(SystemInfo("PlayStation 2", "pcsx2"), "PlayStation 2", "PS2", "Sony PlayStation 2")
+        add(SystemInfo("PlayStation Portable", "ppsspp"), "PlayStation Portable", "PSP", "Sony PSP")
+        add(SystemInfo("Nintendo GameCube", "dolphin"), "GameCube", "Nintendo GameCube", "GC", "NGC")
+        add(SystemInfo("Nintendo Wii", "dolphin"), "Wii", "Nintendo Wii")
+    }
 
     private fun folderSystem(path: String): SystemInfo? =
-        path.replace('\\\\', '/').split('/')
+        path.replace('\\', '/').split('/')
             .dropLast(1)
             .asReversed()
             .firstNotNullOfOrNull { segment ->
-                val key = segment.lowercase().filter { it.isLetterOrDigit() }
-                folderSystems[key]
+                folderSystems[segment.lowercase().filter { it.isLetterOrDigit() }]
             }
-
-    /** RomM's platform slug is authoritative when the filename is nonstandard. */
-    fun fromRomM(entry: RomMEntry): Game? {
-        val extension = entry.fileName.substringAfterLast('.', "").lowercase()
-        val platform = entry.platform.lowercase().replace('_', '-').trim()
-        val info = systems[extension] ?: rommPlatforms[platform] ?: return null
-        return Game(entry.title, info.label, "romm://${entry.id}/${entry.fileName}",
-            info.core, entry.id, entry.fileName)
-    }
 
     private val rommPlatforms = mapOf(
         "nes" to systems.getValue("nes"), "famicom" to systems.getValue("nes"),
         "snes" to systems.getValue("sfc"), "super-nintendo" to systems.getValue("sfc"),
         "gb" to systems.getValue("gb"), "gbc" to systems.getValue("gbc"),
-        "gba" to systems.getValue("gba"), "genesis" to systems.getValue("gen"),
-        "megadrive" to systems.getValue("gen"), "mega-drive" to systems.getValue("gen"),
-        "master-system" to systems.getValue("sms"), "mastersystem" to systems.getValue("sms"),
-        "game-gear" to systems.getValue("gg"), "gamegear" to systems.getValue("gg"),
-        "32x" to systems.getValue("32x"), "sega-32x" to systems.getValue("32x"),
-        "sega-cd" to SystemInfo("Sega CD / Mega-CD", "picodrive"),
-        "mega-cd" to SystemInfo("Sega CD / Mega-CD", "picodrive"),
-        "psx" to systems.getValue("iso"), "ps1" to systems.getValue("iso"),
-        "playstation" to systems.getValue("iso"), "nds" to systems.getValue("nds"),
-        "nintendo-ds" to systems.getValue("nds")
+        "gba" to systems.getValue("gba"), "nds" to systems.getValue("nds"),
+        "nintendo-64" to systems.getValue("n64"), "n64" to systems.getValue("n64"),
+        "genesis" to systems.getValue("gen"), "megadrive" to systems.getValue("gen"),
+        "mega-drive" to systems.getValue("gen"), "master-system" to systems.getValue("sms"),
+        "game-gear" to systems.getValue("gg"), "32x" to systems.getValue("32x"),
+        "atari-2600" to systems.getValue("a26"), "atari-5200" to systems.getValue("a52"),
+        "atari-7800" to systems.getValue("a78"), "atari-lynx" to systems.getValue("lnx"),
+        "atari-jaguar" to systems.getValue("jag"), "pc-engine" to systems.getValue("pce"),
+        "turbografx-16" to systems.getValue("pce"), "commodore-64" to systems.getValue("d64"),
+        "amiga" to systems.getValue("adf"), "zx-spectrum" to systems.getValue("z80"),
+        "playstation" to SystemInfo("PlayStation", "pcsx_rearmed"),
+        "psx" to SystemInfo("PlayStation", "pcsx_rearmed"),
+        "psp" to SystemInfo("PlayStation Portable", "ppsspp"),
+        "dreamcast" to SystemInfo("Sega Dreamcast", "flycast"),
+        "saturn" to SystemInfo("Sega Saturn", "yabasanshiro")
     )
 
+    fun fromRomM(entry: RomMEntry): Game? {
+        val extension = entry.fileName.substringAfterLast('.', "").lowercase()
+        val platform = entry.platform.lowercase().replace('_', '-').trim()
+        val info = systems[extension] ?: rommPlatforms[platform] ?: return null
+        return Game(entry.title, info.label, "romm://\${entry.id}/\${entry.fileName}",
+            info.core, entry.id, entry.fileName)
+    }
+
     fun fromRemotePaths(paths: List<String>): List<Game> = paths.mapNotNull { rawPath ->
-        val path = rawPath.replace('\\\\', '/')
+        val path = rawPath.replace('\\', '/')
         val fileName = path.substringAfterLast('/')
         val extension = fileName.substringAfterLast('.', "").lowercase()
-        // Folder layout wins over ambiguous extensions; extension remains a fallback.
-        val info = folderSystem(path) ?: systems[extension] ?: return@mapNotNull null
-        if (extension !in systems.keys) return@mapNotNull null
+        val folderInfo = folderSystem(path)
+        val info = folderInfo ?: systems[extension] ?: return@mapNotNull null
+        // Accept ambiguous extensions only when a recognized platform folder disambiguates them.
+        val allowed = extension in systems.keys || (folderInfo != null && extension in setOf("bin", "rom", "img", "ccd", "zip", "7z"))
+        if (!allowed) return@mapNotNull null
         Game(fileName.substringBeforeLast('.'), info.label, path, info.core)
     }.distinctBy { it.remoteRomPath.lowercase() }
         .sortedBy { it.title.lowercase() }
