@@ -340,6 +340,8 @@ void releaseSession(JNIEnv* env) {
     pendingAudioSamples.clear();
 }
 
+} // namespace
+
 extern "C" JNIEXPORT jstring JNICALL
 Java_tv_nasarcade_LibretroEngine_nativeStart(JNIEnv* env, jobject thiz, jstring corePath,
                                              jstring romPath, jstring sramPath, jobject surface,
@@ -519,5 +521,3 @@ Java_tv_nasarcade_LibretroEngine_nativeStop(JNIEnv* env, jobject, jstring saveFi
     }
     releaseSession(env);
 }
-
-} // namespace
