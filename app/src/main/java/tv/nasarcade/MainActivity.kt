@@ -57,22 +57,31 @@ class MainActivity : AppCompatActivity() {
         io.execute {
             try {
                 val games = mutableListOf<Game>()
+                val sourceErrors = mutableListOf<String>()
                 val smbPrefs = getSharedPreferences("smb", MODE_PRIVATE)
                 if (!smbPrefs.getString("host", "").isNullOrBlank() &&
                     !smbPrefs.getString("share", "").isNullOrBlank()) {
                     runCatching { games.addAll(LibraryRepository(this).scan()) }
+                        .onFailure { sourceErrors += "SMB: ${it.message ?: "connection failed"}" }
                 }
                 if (RomMRepository(this).configured()) {
-                    val rommGames = RomMRepository(this).scan().mapNotNull { entry ->
+                    val rommGames = runCatching { RomMRepository(this).scan() }
+                        .onFailure { sourceErrors += "RomM: ${it.message ?: "connection failed"}" }
+                        .getOrDefault(emptyList())
+                        .mapNotNull { entry ->
                         RomScanner.fromRomM(entry)
                     }
                     games.addAll(rommGames)
                 }
                 runOnUiThread {
                     adapter.submit(games.distinctBy { it.remoteRomPath })
-                    status.text = if (games.isEmpty())
-                        "No ROMs found. Configure SMB or RomM and scan again."
-                    else "${games.size} games found • local library sources"
+                    status.text = when {
+                        games.isNotEmpty() && sourceErrors.isNotEmpty() ->
+                            "${games.size} games found • " + sourceErrors.joinToString(" • ")
+                        games.isNotEmpty() -> "${games.size} games found • local library sources"
+                        sourceErrors.isNotEmpty() -> sourceErrors.joinToString("\n")
+                        else -> "No ROMs found. Configure SMB or RomM and scan again."
+                    }
                 }
             } catch (e: Exception) {
                 runOnUiThread { status.text = "Library scan failed: ${e.message ?: "check SMB or RomM settings"}" }
