@@ -21,6 +21,7 @@ class LibretroEngine {
         systemPath: String, savePath: String
     ): String?
     external fun nativeRunFrame()
+    external fun nativeFrameIntervalMillis(): Long
     external fun nativeSetButton(libretroButtonId: Int, down: Boolean)
     external fun nativeStop(saveFile: String)
 
