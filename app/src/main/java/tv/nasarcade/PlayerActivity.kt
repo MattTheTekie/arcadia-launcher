@@ -102,10 +102,9 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                     status.text = "Waiting for ROM download to finish…"
                 } else if (coreFile?.exists() != true) {
                     status.text = "Download or import the required Libretro core first."
-                } else if (!surfaceReady) {
-                    status.text = "Waiting for the video surface…"
                 } else {
                     startRequested = true
+                    status.text = "Start requested. Waiting for video surface if needed…"
                     refreshStartButton()
                     startCoreIfReady()
                 }
@@ -350,13 +349,18 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         }
     }
 
-    override fun surfaceCreated(holder: SurfaceHolder) { surfaceReady = true; refreshStartButton() }
+    override fun surfaceCreated(holder: SurfaceHolder) {
+        surfaceReady = true
+        refreshStartButton()
+        startCoreIfReady()
+    }
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
     override fun surfaceDestroyed(holder: SurfaceHolder) { surfaceReady = false; stopCore() }
 
     private fun refreshStartButton() {
         if (!::startButton.isInitialized) return
-        startButton.isEnabled = stagedRom != null && coreFile?.exists() == true && surfaceReady &&
+        startButton.isEnabled = stagedRom?.isFile == true &&
+            coreFile?.let { it.isFile && it.length() > 0L } == true &&
             !coreStarted && !coreStarting && !startRequested
     }
 
