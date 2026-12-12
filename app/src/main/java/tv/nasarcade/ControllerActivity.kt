@@ -33,7 +33,7 @@ class ControllerActivity : AppCompatActivity() {
             setPadding(18, 18, 18, 18)
         }
         status = TextView(this).apply { text = "Connect to NAS Arcade on your local Wi-Fi"; textSize = 18f }
-        val connect = Button(this).apply { text = "Connect to TV"; setOnClickListener { askConnection() } }
+        val connect = Button(this).apply { text = "Connect to TV"; setOnClickListener { ArcadeAudio.uiSound(true); askConnection() } }
         controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = android.view.View.GONE }
         root.addView(status)
         root.addView(connect)
@@ -100,7 +100,7 @@ class ControllerActivity : AppCompatActivity() {
                 text = label
                 setOnTouchListener { _, event ->
                     when (event.action) {
-                        MotionEvent.ACTION_DOWN -> send(id, true)
+                        MotionEvent.ACTION_DOWN -> { ArcadeAudio.uiSound(false); send(id, true) }
                         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> send(id, false)
                     }
                     true
