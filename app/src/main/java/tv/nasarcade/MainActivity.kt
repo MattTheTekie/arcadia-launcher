@@ -40,6 +40,17 @@ class MainActivity : AppCompatActivity() {
         heroArtwork = findViewById(R.id.heroArtwork)
         searchField = findViewById(R.id.searchField)
         categoryRow = findViewById(R.id.consoleCategories)
+        val mainScroll = findViewById<android.widget.ScrollView>(R.id.mainScroll)
+        findViewById<Button>(R.id.navHome).setOnClickListener { mainScroll.smoothScrollTo(0, 0) }
+        findViewById<Button>(R.id.navLibrary).setOnClickListener {
+            mainScroll.smoothScrollTo(0, findViewById<RecyclerView>(R.id.featuredList).top)
+        }
+        findViewById<Button>(R.id.navSystems).setOnClickListener {
+            mainScroll.smoothScrollTo(0, categoryRow.top)
+        }
+        findViewById<Button>(R.id.navSettings).setOnClickListener {
+            mainScroll.smoothScrollTo(0, findViewById<Button>(R.id.connectButton).top)
+        }
         window.decorView.systemUiVisibility = (android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
 
         val openGame: (Game) -> Unit = { game ->
