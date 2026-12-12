@@ -19,7 +19,9 @@ import java.util.concurrent.Executors
 class ControllerActivity : AppCompatActivity() {
     private val io = Executors.newSingleThreadExecutor()
     @Volatile private var writer: PrintWriter? = null
+    @Volatile private var controllerSocket: Socket? = null
     @Volatile private var connected = false
+    private val writerLock = Any()
     private lateinit var status: TextView
     private lateinit var controls: LinearLayout
 
@@ -53,19 +55,22 @@ class ControllerActivity : AppCompatActivity() {
         status.text = "Connecting…"
         io.execute {
             try {
-                val socket = Socket(host, LocalControllerServer.DEFAULT_PORT)
+                val socket = Socket(host, LocalControllerServer.DEFAULT_PORT).apply {
+                    tcpNoDelay = true
+                    keepAlive = true
+                    soTimeout = 10000
+                }
                 val out = PrintWriter(socket.getOutputStream(), true)
                 out.println("PIN $pin")
                 val response = BufferedReader(InputStreamReader(socket.getInputStream())).readLine()
                 if (response?.startsWith("OK ") != true) throw IllegalStateException(response ?: "No response")
                 writer = out
+                controllerSocket = socket
                 connected = true
                 runOnUiThread {
                     status.text = "Connected as player " + response.substringAfter(' ')
                     buildControls()
                 }
-                while (connected && !socket.isClosed) Thread.sleep(250)
-                socket.close()
             } catch (e: Exception) {
                 connected = false
                 runOnUiThread { status.text = "Connection failed: " + (e.message ?: "check IP and PIN") }
@@ -116,12 +121,27 @@ class ControllerActivity : AppCompatActivity() {
     }
 
     private fun send(id: Int, down: Boolean) {
-        if (connected) io.execute { writer?.println("B $id " + if (down) "1" else "0") }
+        if (!connected) return
+        synchronized(writerLock) {
+            writer?.println("B $id " + if (down) "1" else "0")
+            if (writer?.checkError() == true) {
+                connected = false
+                runOnUiThread {
+                    status.text = "Controller connection lost. Reconnect to the TV."
+                    controls.visibility = android.view.View.GONE
+                }
+            }
+        }
     }
 
     override fun onDestroy() {
         connected = false
-        writer?.close()
+        synchronized(writerLock) {
+            writer?.close()
+            writer = null
+        }
+        try { controllerSocket?.close() } catch (_: Exception) { }
+        controllerSocket = null
         io.shutdownNow()
         super.onDestroy()
     }
