@@ -23,12 +23,13 @@ object ArcadeAudio {
             val minimum = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
             check(minimum > 0) { "No compatible audio output" }
             val audio = AudioTrack.Builder()
-                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
                 .setAudioFormat(AudioFormat.Builder().setSampleRate(RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
                 .setBufferSizeInBytes(maxOf(minimum, RATE / 2))
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build()
             check(audio.state == AudioTrack.STATE_INITIALIZED) { "AudioTrack initialization failed" }
+            audio.setVolume(0.85f)
             audio.play()
             track = audio
             playing = true
@@ -44,7 +45,7 @@ object ArcadeAudio {
                             val phase = (i * frequency * 2.0 * PI / RATE) % (2.0 * PI)
                             val envelope = minOf(1.0, i / 180.0, (samples.size - i) / 180.0)
                             val square = if (sin(phase) >= 0) 1.0 else -1.0
-                            samples[i] = (square * envelope * 2600.0).toInt().toShort()
+                            samples[i] = (square * envelope * 10500.0).toInt().toShort()
                         }
                         if (playing && audio.write(samples, 0, samples.size) < 0) break
                     }
