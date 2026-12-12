@@ -131,10 +131,12 @@ bool initGlRenderer(ANativeWindow* window) {
 }
 
 void destroyGlRenderer() {
-    if (eglDisplay != EGL_NO_DISPLAY && eglContext != EGL_NO_CONTEXT)
-        eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    if (eglDisplay != EGL_NO_DISPLAY && eglContext != EGL_NO_CONTEXT && eglSurface != EGL_NO_SURFACE)
+        eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext);
     if (frameTexture && eglDisplay != EGL_NO_DISPLAY) glDeleteTextures(1, &frameTexture);
     if (crtProgram && eglDisplay != EGL_NO_DISPLAY) glDeleteProgram(crtProgram);
+    if (eglDisplay != EGL_NO_DISPLAY && eglContext != EGL_NO_CONTEXT)
+        eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     frameTexture = 0; crtProgram = 0; scanlineUniform = -1;
     if (eglDisplay != EGL_NO_DISPLAY) {
         if (eglSurface != EGL_NO_SURFACE) eglDestroySurface(eglDisplay, eglSurface);
@@ -197,7 +199,10 @@ void drawFrame(const void* data, unsigned width, unsigned height, size_t pitch) 
             lastFrame[i]=r; lastFrame[i+1]=g; lastFrame[i+2]=b; lastFrame[i+3]=255;
         }
     }
-    if (renderGlFrame(width, height)) return;
+    if (eglDisplay != EGL_NO_DISPLAY) {
+        if (renderGlFrame(width, height)) return;
+        destroyGlRenderer();
+    }
     ANativeWindow_setBuffersGeometry(windowHandle, width, height, WINDOW_FORMAT_RGBA_8888);
     ANativeWindow_Buffer buffer;
     if (ANativeWindow_lock(windowHandle, &buffer, nullptr) == 0) {
