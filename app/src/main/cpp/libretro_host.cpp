@@ -304,8 +304,15 @@ void saveSram(const std::string& path) {
     void* memory=p_retro_get_memory_data(RETRO_MEMORY_SAVE_RAM);
     size_t size=p_retro_get_memory_size(RETRO_MEMORY_SAVE_RAM);
     if (!memory || !size || size > 64*1024*1024) return;
-    std::ofstream out(path, std::ios::binary | std::ios::trunc);
-    if (out) out.write(static_cast<const char*>(memory), static_cast<std::streamsize>(size));
+    const std::string temporary = path + ".tmp";
+    {
+        std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
+        if (!out) return;
+        out.write(static_cast<const char*>(memory), static_cast<std::streamsize>(size));
+        if (!out.good()) { out.close(); std::remove(temporary.c_str()); return; }
+    }
+    if (std::rename(temporary.c_str(), path.c_str()) != 0)
+        std::remove(temporary.c_str());
 }
 
 void releaseSession(JNIEnv* env) {
