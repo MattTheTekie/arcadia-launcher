@@ -47,7 +47,7 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread {
                     adapter.submit(games)
                     status.text = if (games.isEmpty())
-                        "No supported ROM files found directly inside ROMs/."
+                        "No supported ROM files found in the configured ROM folder or its subfolders."
                     else "${games.size} games found • SMB library"
                 }
             } catch (e: Exception) {
