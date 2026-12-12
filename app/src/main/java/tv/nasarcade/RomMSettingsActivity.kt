@@ -5,9 +5,14 @@ import android.text.InputType
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Toast
+import android.os.Handler
+import android.os.Looper
+import java.util.concurrent.Executors
 import androidx.appcompat.app.AlertDialog
 
 object RomMSettingsActivity {
+    private val io = Executors.newSingleThreadExecutor()
+
     fun show(context: Context, onSaved: () -> Unit = {}) {
         val repository = RomMRepository(context)
         val (savedUrl, savedToken) = repository.settings()
@@ -29,11 +34,21 @@ object RomMSettingsActivity {
         layout.addView(url)
         layout.addView(token)
         AlertDialog.Builder(context).setTitle("RomM library connection").setView(layout)
-            .setPositiveButton("Save") { _, _ ->
+            .setPositiveButton("Save & Test") { _, _ ->
                 try {
                     repository.saveSettings(url.text.toString(), token.text.toString())
-                    Toast.makeText(context, "RomM settings saved", Toast.LENGTH_SHORT).show()
-                    onSaved()
+                    Toast.makeText(context, "Testing RomM connection…", Toast.LENGTH_SHORT).show()
+                    io.execute {
+                        val result = runCatching { repository.testConnection() }
+                        Handler(Looper.getMainLooper()).post {
+                            if (result.isSuccess) {
+                                Toast.makeText(context, "RomM connected", Toast.LENGTH_SHORT).show()
+                                onSaved()
+                            } else {
+                                Toast.makeText(context, "RomM test failed: " + (result.exceptionOrNull()?.message ?: "unknown error"), Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
                 } catch (e: Exception) {
                     Toast.makeText(context, e.message ?: "Invalid RomM settings", Toast.LENGTH_LONG).show()
                 }
