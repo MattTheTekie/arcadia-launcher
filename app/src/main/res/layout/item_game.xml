@@ -1,4 +1,61 @@
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:focusable="true" android:focusableInTouchMode="true" android:clickable="true" android:background="@drawable/game_card" android:layout_marginEnd="12dp" android:layout_width="248dp" android:layout_height="132dp">
-<ImageView android:id="@+id/gameArtwork" android:scaleType="centerCrop" android:layout_width="match_parent" android:layout_height="match_parent"/><TextView android:id="@+id/artPlaceholder" android:text="?" android:textColor="@color/text_primary" android:textSize="46sp" android:textStyle="bold" android:gravity="center" android:background="@drawable/art_placeholder" android:layout_width="match_parent" android:layout_height="match_parent"/><View android:background="@drawable/card_scrim" android:layout_width="match_parent" android:layout_height="match_parent"/>
-<TextView android:id="@+id/gameSystem" android:text="SNES" android:textColor="@color/text_primary" android:textSize="10sp" android:textStyle="bold" android:gravity="center" android:background="@drawable/platform_badge" android:paddingStart="8dp" android:paddingEnd="8dp" android:layout_gravity="top|end" android:layout_margin="8dp" android:layout_width="wrap_content" android:layout_height="22dp"/>
-<TextView android:id="@+id/gameTitle" android:textColor="@color/text_primary" android:textSize="16sp" android:textStyle="bold" android:maxLines="2" android:ellipsize="end" android:shadowColor="#CC000000" android:shadowRadius="5" android:shadowDx="1" android:shadowDy="1" android:layout_gravity="bottom" android:padding="10dp" android:layout_width="match_parent" android:layout_height="wrap_content"/></FrameLayout>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="272dp"
+    android:layout_height="158dp"
+    android:layout_marginEnd="16dp"
+    android:background="@drawable/game_card"
+    android:focusable="true"
+    android:focusableInTouchMode="true"
+    android:clickable="true">
+
+    <ImageView
+        android:id="@+id/gameArtwork"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"/>
+    <TextView
+        android:id="@+id/artPlaceholder"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:background="@drawable/art_placeholder"
+        android:text="?"
+        android:textColor="@color/text_primary"
+        android:textSize="54sp"
+        android:textStyle="bold"/>
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/card_scrim"/>
+    <TextView
+        android:id="@+id/gameSystem"
+        android:layout_width="wrap_content"
+        android:layout_height="22dp"
+        android:layout_gravity="top|end"
+        android:layout_margin="10dp"
+        android:paddingStart="9dp"
+        android:paddingEnd="9dp"
+        android:gravity="center"
+        android:background="@drawable/platform_badge"
+        android:text="SNES"
+        android:textColor="@color/text_primary"
+        android:textSize="10sp"
+        android:textStyle="bold"/>
+    <TextView
+        android:id="@+id/gameTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="26dp"
+        android:paddingBottom="13dp"
+        android:textColor="@color/text_primary"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        android:maxLines="2"
+        android:ellipsize="end"
+        android:shadowColor="#CC000000"
+        android:shadowRadius="5"
+        android:shadowDx="1"
+        android:shadowDy="1"/>
+</FrameLayout>
