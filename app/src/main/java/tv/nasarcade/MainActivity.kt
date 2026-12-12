@@ -36,19 +36,43 @@ class MainActivity : AppCompatActivity() {
             SmbSettingsActivity.show(this)
         }
         findViewById<Button>(R.id.scanButton).setOnClickListener { scanLibrary() }
-        status.text = "Connect your NAS, then scan the ROMs folder."
+        findViewById<Button>(R.id.rommButton).setOnClickListener {
+            RomMSettingsActivity.show(this) { scanLibrary() }
+        }
+        findViewById<Button>(R.id.controllerButton).setOnClickListener {
+            startActivity(Intent(this, ControllerActivity::class.java))
+        }
+        status.text = "Connect SMB or RomM, then scan your local library."
     }
 
     private fun scanLibrary() {
         status.text = "Scanning SMB share…"
         io.execute {
             try {
-                val games = LibraryRepository(this).scan()
+                val games = mutableListOf<Game>()
+                val smbPrefs = getSharedPreferences("smb", MODE_PRIVATE)
+                if (!smbPrefs.getString("host", "").isNullOrBlank() &&
+                    !smbPrefs.getString("share", "").isNullOrBlank()) {
+                    runCatching { games.addAll(LibraryRepository(this).scan()) }
+                }
+                if (RomMRepository(this).configured()) {
+                    val rommGames = RomMRepository(this).scan().mapNotNull { entry ->
+                        val detected = RomScanner.fromRemotePaths(listOf(entry.fileName)).firstOrNull()
+                            ?: return@mapNotNull null
+                        detected.copy(
+                            title = entry.title,
+                            remoteRomPath = "romm://${entry.id}/${entry.fileName}",
+                            rommId = entry.id,
+                            rommFileName = entry.fileName
+                        )
+                    }
+                    games.addAll(rommGames)
+                }
                 runOnUiThread {
-                    adapter.submit(games)
+                    adapter.submit(games.distinctBy { it.remoteRomPath })
                     status.text = if (games.isEmpty())
-                        "No supported ROM files found in the configured ROM folder or its subfolders."
-                    else "${games.size} games found • SMB library"
+                        "No ROMs found. Configure SMB or RomM and scan again."
+                    else "${games.size} games found • local library sources"
                 }
             } catch (e: Exception) {
                 runOnUiThread { status.text = "SMB scan failed: ${e.message ?: "check connection settings"}" }
