@@ -176,13 +176,15 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                         val downloaded = CoreDownloader.download(this, selected)
                         coreId = selected.id
                         coreFile = downloaded
-                        if (rommId == null) {
+                        val stateSyncError = if (rommId == null) runCatching {
                             stateRemotePath(0)?.let { remote ->
                                 smb.downloadToCacheIfExists(remote, autoStateFile())
                             }
-                        }
+                        }.exceptionOrNull() else null
                         runOnUiThread {
-                            status.text = selected.title + " installed. Starting " + romTitle + "…"
+                            status.text = if (stateSyncError == null)
+                                selected.title + " installed. Starting " + romTitle + "…"
+                            else selected.title + " installed; NAS state refresh failed: " + stateSyncError.message
                             downloadButton.isEnabled = true
                             installButton.isEnabled = false
                             startCoreIfReady()
