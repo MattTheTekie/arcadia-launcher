@@ -86,7 +86,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showSearch() {
-        val field = EditText(this).apply { hint = "Search your games"; singleLine = true }
+        val field = EditText(this).apply { hint = "Search your games"; setSingleLine(true) }
         androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle("Search collection")
             .setView(field)
