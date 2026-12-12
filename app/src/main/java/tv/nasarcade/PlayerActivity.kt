@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.view.KeyEvent
+import android.view.Gravity
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.ViewGroup
@@ -782,25 +783,6 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private fun buttonId(code: Int): Int? {
         val ids = (0..15)
         return ids.firstOrNull { mappedKeyCode(it) == code }
-    }
-
-        KeyEvent.KEYCODE_DPAD_UP -> 4
-        KeyEvent.KEYCODE_DPAD_DOWN -> 5
-        KeyEvent.KEYCODE_DPAD_LEFT -> 6
-        KeyEvent.KEYCODE_DPAD_RIGHT -> 7
-        KeyEvent.KEYCODE_BUTTON_A -> 8
-        KeyEvent.KEYCODE_BUTTON_B -> 0
-        KeyEvent.KEYCODE_BUTTON_X -> 9
-        KeyEvent.KEYCODE_BUTTON_Y -> 1
-        KeyEvent.KEYCODE_BUTTON_SELECT -> 2
-        KeyEvent.KEYCODE_BUTTON_START -> 3
-        KeyEvent.KEYCODE_BUTTON_L1 -> 10
-        KeyEvent.KEYCODE_BUTTON_R1 -> 11
-        KeyEvent.KEYCODE_BUTTON_L2 -> 12
-        KeyEvent.KEYCODE_BUTTON_R2 -> 13
-        KeyEvent.KEYCODE_BUTTON_THUMBL -> 14
-        KeyEvent.KEYCODE_BUTTON_THUMBR -> 15
-        else -> null
     }
 
     override fun onGenericMotionEvent(event: android.view.MotionEvent): Boolean {
