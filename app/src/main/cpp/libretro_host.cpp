@@ -519,3 +519,5 @@ Java_tv_nasarcade_LibretroEngine_nativeStop(JNIEnv* env, jobject, jstring saveFi
     }
     releaseSession(env);
 }
+
+} // namespace
