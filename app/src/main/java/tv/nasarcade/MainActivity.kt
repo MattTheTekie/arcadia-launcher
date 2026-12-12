@@ -25,6 +25,8 @@ class MainActivity : AppCompatActivity() {
                 putExtra("title", game.title)
                 putExtra("romPath", game.remoteRomPath)
                 putExtra("coreId", game.coreId)
+                game.rommId?.let { putExtra("rommId", it) }
+                game.rommFileName?.let { putExtra("rommFileName", it) }
             })
         }
         list.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
