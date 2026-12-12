@@ -3,7 +3,25 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
+def communityKeyText = rootProject.file('nas-arcade-community.jks.base64')
+def communityKeyFile = rootProject.file('nas-arcade-community.jks')
+
 android {
+    signingConfigs {
+        community {
+            storeFile communityKeyFile
+            storePassword 'nasarcade-public-key'
+            keyAlias 'nas-arcade'
+            keyPassword 'nasarcade-public-key'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.community }
+        release {
+            signingConfig signingConfigs.community
+            minifyEnabled false
+        }
+    }
     namespace 'tv.nasarcade'
     compileSdk 34
     ndkVersion '27.2.12479018'
@@ -40,6 +58,27 @@ dependencies {
     testImplementation 'junit:junit:4.13.2'
 }
 
+// Download the pixel font at build time; it is distributed under the SIL Open Font License.
+tasks.register('downloadRetroFont') {
+    def target = layout.projectDirectory.file('src/main/res/font/press_start_2p.ttf').asFile
+    outputs.file(target)
+    doLast {
+        if (!target.exists() || target.length() < 10000L) {
+            target.parentFile.mkdirs()
+            new URL('https://raw.githubusercontent.com/google/fonts/main/ofl/pressstart2p/PressStart2P-Regular.ttf')
+                .withInputStream { input -> target.withOutputStream { output -> output << input } }
+        }
+    }
+}
+
+tasks.register('decodeCommunitySigningKey') {
+    inputs.file(communityKeyText)
+    outputs.file(communityKeyFile)
+    doLast {
+        communityKeyFile.bytes = java.util.Base64.decoder.decode(communityKeyText.text.trim())
+    }
+}
+
 // Fetch the official MIT-licensed libretro API header at build time.
 tasks.register('fetchLibretroHeader') {
     outputs.file(layout.projectDirectory.file('src/main/cpp/include/libretro.h'))
@@ -52,4 +91,4 @@ tasks.register('fetchLibretroHeader') {
         }
     }
 }
-tasks.named('preBuild').configure { dependsOn tasks.named('fetchLibretroHeader') }
+tasks.named('preBuild').configure { dependsOn tasks.named('fetchLibretroHeader'), tasks.named('downloadRetroFont'), tasks.named('decodeCommunitySigningKey') }
