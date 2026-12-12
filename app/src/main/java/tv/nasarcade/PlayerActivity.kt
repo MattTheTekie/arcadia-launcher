@@ -26,6 +26,10 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private lateinit var status: TextView
     private lateinit var installButton: Button
     private lateinit var downloadButton: Button
+    private lateinit var saveStateButton: Button
+    private lateinit var loadStateButton: Button
+    private lateinit var crtButton: Button
+    private lateinit var controllerButton: Button
     private var stagedRom: File? = null
     private var saveFile: File? = null
     private var saveRemotePath: String? = null
@@ -34,6 +38,11 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private var coreStarted = false
     private var romTitle = "Game"
     private var coreId = ""
+    private var rommId: Long? = null
+    private var rommFileName: String? = null
+    private var romKey = ""
+    private var scanlineStrength = 0
+    private var controllerServer: LocalControllerServer? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,11 +51,13 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         romTitle = intent.getStringExtra("title") ?: "Game"
         coreId = intent.getStringExtra("coreId") ?: ""
         val romPath = intent.getStringExtra("romPath") ?: run { finish(); return }
-        val baseName = romPath.substringAfterLast('/').substringBeforeLast('.')
+        rommId = intent.getLongExtra("rommId", -1L).takeIf { it > 0L }
+        rommFileName = intent.getStringExtra("rommFileName")
+        val baseName = (rommFileName ?: romPath.substringAfterLast('/')).substringBeforeLast('.')
         File(filesDir, "saves").mkdirs()
         File(filesDir, "system").mkdirs()
         File(filesDir, "cores").mkdirs()
-        val romKey = MessageDigest.getInstance("SHA-256")
+        romKey = MessageDigest.getInstance("SHA-256")
             .digest(romPath.toByteArray(Charsets.UTF_8))
             .take(8).joinToString("") { "%02x".format(it) }
         saveFile = File(filesDir, "saves/" + baseName + "_" + romKey + ".srm")
@@ -55,7 +66,8 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             val bundledCore = File(applicationInfo.nativeLibraryDir, "libfceumm_libretro.so")
             if (bundledCore.isFile && !coreFile!!.exists()) bundledCore.copyTo(coreFile!!, overwrite = true)
         }
-        saveRemotePath = romPath.substringBeforeLast('/', "") + "/Saves/" + baseName + ".srm"
+        saveRemotePath = if (rommId == null) romPath.substringBeforeLast('/', "") + "/Saves/" + baseName + ".srm" else null
+        File(filesDir, "states").mkdirs()
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         status = TextView(this).apply {
@@ -73,6 +85,26 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             isEnabled = false
             setOnClickListener { chooseCore() }
         }
+        saveStateButton = Button(this).apply {
+            text = "Save State"; isEnabled = false
+            setOnClickListener { chooseStateSlot(save = true) }
+        }
+        loadStateButton = Button(this).apply {
+            text = "Load State"; isEnabled = false
+            setOnClickListener { chooseStateSlot(save = false) }
+        }
+        crtButton = Button(this).apply {
+            text = "CRT Scanlines: Off"
+            setOnClickListener {
+                scanlineStrength = if (scanlineStrength == 0) 65 else 0
+                engine.nativeSetCrtScanlines(scanlineStrength)
+                text = if (scanlineStrength == 0) "CRT Scanlines: Off" else "CRT Scanlines: On"
+            }
+        }
+        controllerButton = Button(this).apply {
+            text = "Pair Phone Controllers"
+            setOnClickListener { showControllerPairing() }
+        }
         surface = SurfaceView(this).apply {
             holder.addCallback(this@PlayerActivity)
             isFocusable = true
@@ -81,16 +113,28 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         root.addView(status, LinearLayout.LayoutParams(-1, -2))
         root.addView(downloadButton, LinearLayout.LayoutParams(-1, -2))
         root.addView(installButton, LinearLayout.LayoutParams(-1, -2))
+        root.addView(saveStateButton, LinearLayout.LayoutParams(-1, -2))
+        root.addView(loadStateButton, LinearLayout.LayoutParams(-1, -2))
+        root.addView(crtButton, LinearLayout.LayoutParams(-1, -2))
+        root.addView(controllerButton, LinearLayout.LayoutParams(-1, -2))
         root.addView(surface, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
 
         io.execute {
             try {
                 val rom = File(cacheDir, "nas_arcade_" + System.currentTimeMillis() + ".rom")
-                smb.downloadToCache(romPath, rom)
+                val id = rommId
+                if (id != null) {
+                    val fileName = requireNotNull(rommFileName)
+                    RomMRepository(this).download(RomMEntry(id, romTitle, "", fileName), rom)
+                } else {
+                    smb.downloadToCache(romPath, rom)
+                    val remoteSave = smb.downloadToCacheIfExists(saveRemotePath!!, saveFile!!)
+                    if (remoteSave == null) saveFile!!.delete()
+                    val remoteState = stateRemotePath(0)
+                    if (remoteState != null) smb.downloadToCacheIfExists(remoteState, autoStateFile())
+                }
                 stagedRom = rom
-                val remoteSave = smb.downloadToCacheIfExists(saveRemotePath!!, saveFile!!)
-                if (remoteSave == null) saveFile!!.delete()
                 runOnUiThread {
                     status.text = "ROM ready • " + romTitle
                     installButton.isEnabled = !coreFile!!.exists()
@@ -193,6 +237,10 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             if (error != null) { status.text = "Could not start core: " + error; return }
             coreStarted = true
             running.set(true)
+            engine.nativeSetCrtScanlines(scanlineStrength)
+            engine.nativeLoadState(autoStateFile().absolutePath)
+            saveStateButton.isEnabled = true
+            loadStateButton.isEnabled = true
             downloadButton.isEnabled = false
             installButton.isEnabled = false
             status.text = romTitle + " • Running"
@@ -214,7 +262,14 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private fun stopCore() {
         if (!coreStarted) return
         running.set(false)
-        try { engine.nativeStop(saveFile!!.absolutePath) } catch (_: Exception) { }
+        try {
+            engine.nativeSaveState(autoStateFile().absolutePath)
+            engine.nativeStop(saveFile!!.absolutePath)
+        } catch (_: Exception) { }
+        controllerServer?.close()
+        controllerServer = null
+        saveStateButton.isEnabled = false
+        loadStateButton.isEnabled = false
         coreStarted = false
         if (!isFinishing && ::downloadButton.isInitialized) {
             downloadButton.isEnabled = stagedRom != null
@@ -224,14 +279,85 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             try {
                 val save = saveFile
                 val remote = saveRemotePath
-                if (save != null && remote != null && save.exists()) {
+                if (rommId == null && save != null && remote != null && save.exists()) {
                     smb.ensureRemoteDirectories(remote.substringBeforeLast('/', ""))
                     smb.uploadFromCache(save, remote)
+                    val stateRemote = stateRemotePath(0)
+                    if (stateRemote != null && autoStateFile().exists()) smb.uploadFromCache(autoStateFile(), stateRemote)
                 }
             } catch (e: Exception) {
                 runOnUiThread { status.text = "Game stopped; save sync failed: " + e.message }
             }
         }
+    }
+
+    private fun autoStateFile() = File(filesDir, "states/$romKey.auto.state")
+    private fun slotStateFile(slot: Int) = File(filesDir, "states/$romKey.slot$slot.state")
+
+    private fun stateRemotePath(slot: Int): String? {
+        val savePath = saveRemotePath ?: return null
+        val base = savePath.removeSuffix(".srm")
+        return if (slot == 0) "$base.auto.state" else "$base.slot$slot.state"
+    }
+
+    private fun chooseStateSlot(save: Boolean) {
+        AlertDialog.Builder(this).setTitle(if (save) "Save to slot" else "Load slot")
+            .setItems((1..5).map { "Slot $it" }.toTypedArray()) { _, index ->
+                val slot = index + 1
+                if (save) saveStateSlot(slot) else loadStateSlot(slot)
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun saveStateSlot(slot: Int) {
+        if (!coreStarted) return
+        val file = slotStateFile(slot)
+        if (!engine.nativeSaveState(file.absolutePath)) {
+            status.text = "This core does not support libretro save states."
+            return
+        }
+        status.text = "Saved state slot $slot"
+        val remote = stateRemotePath(slot)
+        if (remote != null) io.execute {
+            runCatching {
+                smb.ensureRemoteDirectories(remote.substringBeforeLast('/', ""))
+                smb.uploadFromCache(file, remote)
+            }.onFailure { e -> runOnUiThread { status.text = "State saved locally; NAS sync failed: " + e.message } }
+        }
+    }
+
+    private fun loadStateSlot(slot: Int) {
+        if (!coreStarted) return
+        val file = slotStateFile(slot)
+        val remote = stateRemotePath(slot)
+        if (!file.exists() && remote != null) {
+            status.text = "Downloading state slot $slot…"
+            io.execute {
+                val result = runCatching { smb.downloadToCacheIfExists(remote, file) }
+                runOnUiThread {
+                    if (result.isFailure || result.getOrNull() == null) status.text = "No saved state in slot $slot."
+                    else applyState(file, slot)
+                }
+            }
+        } else applyState(file, slot)
+    }
+
+    private fun applyState(file: File, slot: Int) {
+        status.text = if (engine.nativeLoadState(file.absolutePath))
+            "Loaded state slot $slot" else "Could not load slot $slot (core/state may be incompatible)."
+    }
+
+    private fun showControllerPairing() {
+        try {
+            if (controllerServer == null) {
+                controllerServer = LocalControllerServer { port, button, down ->
+                    if (coreStarted) engine.nativeSetButton(port, button, down)
+                }.also { it.start() }
+            }
+            val server = controllerServer!!
+            AlertDialog.Builder(this).setTitle("Local phone controllers")
+                .setMessage("Connect a phone running NAS Arcade to this same Wi-Fi network.\n\nTV address: ${server.address}\nPort: ${server.port}\nPairing PIN: ${server.pin}\n\nUp to three extra controllers can join. No cloud relay or video streaming is used.")
+                .setPositiveButton("Done", null).show()
+        } catch (e: Exception) { status.text = "Could not start local controller server: " + e.message }
     }
 
     private fun buttonId(code: Int): Int? = when (code) {
@@ -254,12 +380,12 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         val id = buttonId(keyCode) ?: return super.onKeyDown(keyCode, event)
-        if (coreStarted) engine.nativeSetButton(id, true)
+        if (coreStarted) engine.nativeSetButton(0, id, true)
         return true
     }
     override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
         val id = buttonId(keyCode) ?: return super.onKeyUp(keyCode, event)
-        if (coreStarted) engine.nativeSetButton(id, false)
+        if (coreStarted) engine.nativeSetButton(0, id, false)
         return true
     }
     override fun onResume() { super.onResume(); startCoreIfReady() }
