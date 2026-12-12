@@ -1,0 +1,123 @@
+package tv.nasarcade
+
+import android.app.AlertDialog
+import android.os.Bundle
+import android.view.Gravity
+import android.view.MotionEvent
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.io.PrintWriter
+import java.net.Socket
+import java.util.concurrent.Executors
+
+/** Touch controller client for a TV running NAS Arcade on the same LAN. */
+class ControllerActivity : AppCompatActivity() {
+    private val io = Executors.newSingleThreadExecutor()
+    @Volatile private var writer: PrintWriter? = null
+    @Volatile private var connected = false
+    private lateinit var status: TextView
+    private lateinit var controls: LinearLayout
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(18, 18, 18, 18)
+        }
+        status = TextView(this).apply { text = "Connect to NAS Arcade on your local Wi-Fi"; textSize = 18f }
+        val connect = Button(this).apply { text = "Connect to TV"; setOnClickListener { askConnection() } }
+        controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = android.view.View.GONE }
+        root.addView(status)
+        root.addView(connect)
+        root.addView(controls)
+        setContentView(root)
+    }
+
+    private fun askConnection() {
+        val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 8, 24, 8) }
+        val host = EditText(this).apply { hint = "TV IP address"; setSingleLine() }
+        val pin = EditText(this).apply { hint = "6-digit pairing PIN"; setSingleLine(); inputType = android.text.InputType.TYPE_CLASS_NUMBER }
+        layout.addView(host); layout.addView(pin)
+        AlertDialog.Builder(this).setTitle("Pair local controller").setView(layout)
+            .setPositiveButton("Connect") { _, _ -> connect(host.text.toString().trim(), pin.text.toString().trim()) }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun connect(host: String, pin: String) {
+        status.text = "Connecting…"
+        io.execute {
+            try {
+                val socket = Socket(host, LocalControllerServer.DEFAULT_PORT)
+                val out = PrintWriter(socket.getOutputStream(), true)
+                out.println("PIN $pin")
+                val response = BufferedReader(InputStreamReader(socket.getInputStream())).readLine()
+                if (response?.startsWith("OK ") != true) throw IllegalStateException(response ?: "No response")
+                writer = out
+                connected = true
+                runOnUiThread {
+                    status.text = "Connected as player " + response.substringAfter(' ')
+                    buildControls()
+                }
+                while (connected && !socket.isClosed) Thread.sleep(250)
+                socket.close()
+            } catch (e: Exception) {
+                connected = false
+                runOnUiThread { status.text = "Connection failed: " + (e.message ?: "check IP and PIN") }
+            }
+        }
+    }
+
+    private fun buildControls() {
+        controls.removeAllViews()
+        controls.visibility = android.view.View.VISIBLE
+        val dpad = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        val center = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun touchButton(label: String, id: Int, parent: LinearLayout) {
+            val b = Button(this).apply {
+                text = label
+                setOnTouchListener { _, event ->
+                    when (event.action) {
+                        MotionEvent.ACTION_DOWN -> send(id, true)
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> send(id, false)
+                    }
+                    true
+                }
+            }
+            parent.addView(b, LinearLayout.LayoutParams(0, 76, 1f))
+        }
+        touchButton("↑", 4, center)
+        val middle = LinearLayout(this)
+        touchButton("←", 6, middle); touchButton("→", 7, middle)
+        center.addView(middle); touchButton("↓", 5, center)
+        dpad.addView(center, LinearLayout.LayoutParams(0, -2, 1f))
+        val face = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+        val top = LinearLayout(this)
+        touchButton("Y", 1, top); touchButton("X", 9, top)
+        val bottom = LinearLayout(this)
+        touchButton("B", 0, bottom); touchButton("A", 8, bottom)
+        face.addView(top); face.addView(bottom)
+        dpad.addView(face, LinearLayout.LayoutParams(0, -2, 1f))
+        controls.addView(dpad)
+        val utility = LinearLayout(this)
+        touchButton("Select", 2, utility); touchButton("Start", 3, utility)
+        touchButton("L", 10, utility); touchButton("R", 11, utility)
+        controls.addView(utility)
+    }
+
+    private fun send(id: Int, down: Boolean) {
+        if (connected) io.execute { writer?.println("B $id " + if (down) "1" else "0") }
+    }
+
+    override fun onDestroy() {
+        connected = false
+        writer?.close()
+        io.shutdownNow()
+        super.onDestroy()
+    }
+}
