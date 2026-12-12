@@ -30,9 +30,11 @@ object CoreDownloader {
 
     fun download(context: android.content.Context, option: CoreOption): File {
         require(options.any { it == option }) { "Unknown core selection." }
+        val appIs64Bit = android.os.Process.is64Bit()
         val abi = Build.SUPPORTED_ABIS.firstOrNull {
-            it == "arm64-v8a" || it == "armeabi-v7a" || it == "x86_64" || it == "x86"
-        } ?: throw IllegalStateException("This Android device ABI is not supported by the Libretro buildbot.")
+            (it == "arm64-v8a" || it == "armeabi-v7a" || it == "x86_64") &&
+                it.endsWith("64") == appIs64Bit
+        } ?: throw IllegalStateException("This Android app ABI is not supported by the Libretro buildbot.")
         val archiveUrl = "https://buildbot.libretro.com/nightly/android/latest/" + abi + "/" + option.buildbotSlug + "_libretro_android.so.zip"
         val folder = File(context.filesDir, "cores").apply { mkdirs() }
         val target = File(folder, option.id + ".so")
