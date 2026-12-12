@@ -37,6 +37,9 @@ jobs:
         with:
           gradle-version: '8.2.1'
 
+      - name: Run unit tests
+        run: gradle --no-daemon :app:testDebugUnitTest
+
       - name: Build APK
         run: gradle --no-daemon :app:assembleDebug
 
