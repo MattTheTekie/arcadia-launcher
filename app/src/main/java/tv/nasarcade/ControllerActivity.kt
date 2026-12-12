@@ -160,6 +160,59 @@ class ControllerActivity : AppCompatActivity() {
         }
     }
 
+    private fun sendAnalog(stick: Int, axis: Int, value: Float) {
+        val adjusted = if (kotlin.math.abs(value) < 0.15f) 0f else value.coerceIn(-1f, 1f)
+        if (!connected) return
+        synchronized(writerLock) {
+            writer?.println("A $stick $axis " + (adjusted * 32767f).toInt())
+        }
+    }
+
+    private fun gamepadButton(code: Int): Int? = when (code) {
+        android.view.KeyEvent.KEYCODE_BUTTON_A -> 8
+        android.view.KeyEvent.KEYCODE_BUTTON_B -> 0
+        android.view.KeyEvent.KEYCODE_BUTTON_X -> 9
+        android.view.KeyEvent.KEYCODE_BUTTON_Y -> 1
+        android.view.KeyEvent.KEYCODE_BUTTON_START -> 3
+        android.view.KeyEvent.KEYCODE_BUTTON_SELECT -> 2
+        android.view.KeyEvent.KEYCODE_BUTTON_L1 -> 10
+        android.view.KeyEvent.KEYCODE_BUTTON_R1 -> 11
+        android.view.KeyEvent.KEYCODE_BUTTON_L2 -> 12
+        android.view.KeyEvent.KEYCODE_BUTTON_R2 -> 13
+        android.view.KeyEvent.KEYCODE_BUTTON_THUMBL -> 14
+        android.view.KeyEvent.KEYCODE_BUTTON_THUMBR -> 15
+        android.view.KeyEvent.KEYCODE_DPAD_UP -> 4
+        android.view.KeyEvent.KEYCODE_DPAD_DOWN -> 5
+        android.view.KeyEvent.KEYCODE_DPAD_LEFT -> 6
+        android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> 7
+        else -> null
+    }
+
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
+        val id = gamepadButton(keyCode) ?: return super.onKeyDown(keyCode, event)
+        send(id, true)
+        return true
+    }
+
+    override fun onKeyUp(keyCode: Int, event: android.view.KeyEvent?): Boolean {
+        val id = gamepadButton(keyCode) ?: return super.onKeyUp(keyCode, event)
+        send(id, false)
+        return true
+    }
+
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        if (event.action == MotionEvent.ACTION_MOVE &&
+            (event.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK) ||
+             event.isFromSource(android.view.InputDevice.SOURCE_GAMEPAD))) {
+            sendAnalog(0, 0, event.getAxisValue(MotionEvent.AXIS_X))
+            sendAnalog(0, 1, event.getAxisValue(MotionEvent.AXIS_Y))
+            sendAnalog(1, 0, event.getAxisValue(MotionEvent.AXIS_Z))
+            sendAnalog(1, 1, event.getAxisValue(MotionEvent.AXIS_RZ))
+            return true
+        }
+        return super.onGenericMotionEvent(event)
+    }
+
     override fun onDestroy() {
         closeConnection()
         io.shutdownNow()
