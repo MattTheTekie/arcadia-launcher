@@ -9,6 +9,7 @@
 #include <fstream>
 #include <string>
 #include <vector>
+#include <mutex>
 #include "libretro.h"
 
 #define LOG_TAG "NasArcadeLibretro"
@@ -22,6 +23,7 @@ retro_pixel_format pixelFormat = RETRO_PIXEL_FORMAT_0RGB1555;
 std::vector<uint8_t> lastFrame;
 unsigned frameWidth = 0, frameHeight = 0;
 bool buttons[RETRO_DEVICE_ID_JOYPAD_R3 + 1] = {};
+std::mutex coreMutex;
 
 #define CORE_FN(ret, name, args) using name##_t = ret (*) args; name##_t p_##name = nullptr
 CORE_FN(void, retro_init, (void));
@@ -138,7 +140,7 @@ Java_tv_nasarcade_LibretroEngine_nativeStart(JNIEnv* env, jobject, jstring coreP
     windowHandle=ANativeWindow_fromSurface(env,surface);
     if (!windowHandle) return env->NewStringUTF("Could not attach video surface.");
     coreHandle=dlopen(core.c_str(),RTLD_NOW|RTLD_LOCAL);
-    if (!coreHandle) return env->NewStringUTF(dlerror() ? dlerror() : "Unable to load core.");
+    if (!coreHandle) { const char* err=dlerror(); return env->NewStringUTF(err ? err : "Unable to load core."); }
     bool ok =
         loadSymbol(p_retro_api_version,"retro_api_version") &&
         loadSymbol(p_retro_init,"retro_init") && loadSymbol(p_retro_deinit,"retro_deinit") &&
@@ -172,11 +174,22 @@ Java_tv_nasarcade_LibretroEngine_nativeStart(JNIEnv* env, jobject, jstring coreP
         p_retro_deinit(); dlclose(coreHandle); coreHandle=nullptr;
         return env->NewStringUTF("This core rejected the ROM.");
     }
+    // Restore the SRAM snapshot downloaded from the NAS, when exposed by the core.
+    if (p_retro_get_memory_data && p_retro_get_memory_size) {
+        void* memory=p_retro_get_memory_data(RETRO_MEMORY_SAVE_RAM);
+        size_t capacity=p_retro_get_memory_size(RETRO_MEMORY_SAVE_RAM);
+        std::ifstream saveIn(sram,std::ios::binary);
+        if (memory && capacity && saveIn) {
+            std::vector<char> saved((std::istreambuf_iterator<char>(saveIn)),{});
+            memcpy(memory,saved.data(),std::min(capacity,saved.size()));
+        }
+    }
     return nullptr;
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_tv_nasarcade_LibretroEngine_nativeRunFrame(JNIEnv*, jobject) {
+    std::lock_guard<std::mutex> lock(coreMutex);
     if (p_retro_run) p_retro_run();
 }
 
@@ -187,6 +200,7 @@ Java_tv_nasarcade_LibretroEngine_nativeSetButton(JNIEnv*, jobject, jint id, jboo
 
 extern "C" JNIEXPORT void JNICALL
 Java_tv_nasarcade_LibretroEngine_nativeStop(JNIEnv* env, jobject, jstring saveFile) {
+    std::lock_guard<std::mutex> lock(coreMutex);
     if (coreHandle) {
         const char* p=env->GetStringUTFChars(saveFile,nullptr);
         saveSram(p); env->ReleaseStringUTFChars(saveFile,p);
