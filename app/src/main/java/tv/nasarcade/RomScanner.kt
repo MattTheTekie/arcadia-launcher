@@ -49,6 +49,7 @@ object RomScanner {
     /** RomM may store archives or nonstandard filenames; use its platform slug as a fallback. */
     fun fromRomM(entry: RomMEntry): Game? {
         val extension = entry.fileName.substringAfterLast('.', "").lowercase()
+        if (extension == "cue") return null
         val platform = entry.platform.lowercase().replace('_', '-').trim()
         val info = systems[extension] ?: rommPlatforms[platform] ?: return null
         return Game(
