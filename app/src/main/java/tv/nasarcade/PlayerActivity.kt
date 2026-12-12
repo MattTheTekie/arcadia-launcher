@@ -494,9 +494,14 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         }
         try {
             if (controllerServer == null) {
-                controllerServer = LocalControllerServer { port, button, down ->
-                    if (coreStarted) engine.nativeSetButton(port, button, down)
-                }.also { it.start() }
+                controllerServer = LocalControllerServer(
+                    onButton = { port, button, down ->
+                        if (coreStarted) engine.nativeSetButton(port, button, down)
+                    },
+                    onAnalog = { port, stick, axis, value ->
+                        if (coreStarted) engine.nativeSetAnalog(port, stick, axis, value)
+                    }
+                ).also { it.start() }
             }
             val server = controllerServer!!
             AlertDialog.Builder(this).setTitle("Local phone controllers")
