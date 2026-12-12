@@ -23,7 +23,6 @@ object RomScanner {
         "iso" to SystemInfo("PlayStation", "pcsx_rearmed"),
         "chd" to SystemInfo("PlayStation", "pcsx_rearmed"),
         "pbp" to SystemInfo("PlayStation", "pcsx_rearmed"),
-        "cue" to SystemInfo("PlayStation", "pcsx_rearmed"),
         "nds" to SystemInfo("Nintendo DS", "melonds")
     )
 
@@ -63,7 +62,7 @@ object RomScanner {
     )
 
     private fun folderSystem(path: String): SystemInfo? =
-        path.replace('\\\\', '/').split('/')
+        path.replace('\\', '/').split('/')
             .dropLast(1)
             .asReversed()
             .firstNotNullOfOrNull { segment ->
@@ -99,7 +98,6 @@ object RomScanner {
         // Folder layout wins over ambiguous extensions; extension remains a fallback.
         val info = folderSystem(path) ?: systems[extension] ?: return@mapNotNull null
         if (extension !in systems.keys) return@mapNotNull null
-        if (extension == "cue" && info.core != "pcsx_rearmed") return@mapNotNull null
         Game(fileName.substringBeforeLast('.'), info.label, path, info.core)
     }.distinctBy { it.remoteRomPath.lowercase() }
         .sortedBy { it.title.lowercase() }
