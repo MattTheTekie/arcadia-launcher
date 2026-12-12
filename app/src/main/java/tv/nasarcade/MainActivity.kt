@@ -40,6 +40,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        ArcadeAudio.startMusic()
         showBootSequence()
         status = findViewById(R.id.status)
         heroTitle = findViewById(R.id.heroTitle)
@@ -142,7 +143,7 @@ class MainActivity : AppCompatActivity() {
         host.addView(overlay, FrameLayout.LayoutParams(-1, -1))
         overlay.animate().alpha(1f).setDuration(450).start()
         logo.scaleX = 0.75f; logo.scaleY = 0.75f; logo.animate().scaleX(1f).scaleY(1f).setDuration(850).start()
-        Handler(Looper.getMainLooper()).postDelayed({ overlay.animate().alpha(0f).setDuration(350).withEndAction { host.removeView(overlay); bootComplete = true; ArcadeAudio.startMusic() }.start() }, 2400)
+        Handler(Looper.getMainLooper()).postDelayed({ overlay.animate().alpha(0f).setDuration(350).withEndAction { host.removeView(overlay); bootComplete = true }.start() }, 2400)
     }
     private fun bindShelf(id: Int, shelfAdapter: GameAdapter) {
         findViewById<RecyclerView>(id).apply {
@@ -251,7 +252,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    override fun onResume() { super.onResume(); if (bootComplete) ArcadeAudio.startMusic() }
+    override fun onResume() { super.onResume(); ArcadeAudio.startMusic() }
 
     override fun onPause() { ArcadeAudio.stopMusic(); super.onPause() }
 
