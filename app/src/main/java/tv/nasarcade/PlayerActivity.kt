@@ -174,9 +174,14 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                 io.execute {
                     try {
                         val downloaded = CoreDownloader.download(this, selected)
+                        coreId = selected.id
+                        coreFile = downloaded
+                        if (rommId == null) {
+                            stateRemotePath(0)?.let { remote ->
+                                smb.downloadToCacheIfExists(remote, autoStateFile())
+                            }
+                        }
                         runOnUiThread {
-                            coreId = selected.id
-                            coreFile = downloaded
                             status.text = selected.title + " installed. Starting " + romTitle + "…"
                             downloadButton.isEnabled = true
                             installButton.isEnabled = false
