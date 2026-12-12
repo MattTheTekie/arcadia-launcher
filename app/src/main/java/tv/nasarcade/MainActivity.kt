@@ -49,6 +49,21 @@ class MainActivity : AppCompatActivity() {
         searchField = findViewById(R.id.searchField)
         categoryRow = findViewById(R.id.consoleCategories)
         val mainScroll = findViewById<android.widget.ScrollView>(R.id.mainScroll)
+        fun iconButton(id: Int, drawableId: Int) {
+            findViewById<Button>(id).apply {
+                setCompoundDrawablesWithIntrinsicBounds(null, getDrawable(drawableId), null, null)
+                compoundDrawablePadding = 5
+                gravity = Gravity.CENTER
+            }
+        }
+        iconButton(R.id.navHome, R.drawable.ic_nav_home)
+        iconButton(R.id.navLibrary, R.drawable.ic_nav_games)
+        iconButton(R.id.navSystems, R.drawable.ic_nav_systems)
+        iconButton(R.id.navSettings, R.drawable.ic_nav_settings)
+        iconButton(R.id.connectButton, R.drawable.ic_action_smb)
+        iconButton(R.id.rommButton, R.drawable.ic_action_romm)
+        iconButton(R.id.scanButton, R.drawable.ic_action_refresh)
+        iconButton(R.id.controllerButton, R.drawable.ic_action_controller)
         findViewById<Button>(R.id.navHome).setOnClickListener { ArcadeAudio.uiSound(true); mainScroll.smoothScrollTo(0, 0) }
         findViewById<Button>(R.id.navLibrary).setOnClickListener {
             ArcadeAudio.uiSound(true)
