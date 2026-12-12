@@ -37,7 +37,6 @@ object RomMSettingsActivity {
             hint = "RomM Client API Token (rmm_...)"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             setSingleLine()
-            setSingleLine()
             setText(savedToken)
             setPadding(16, 12, 16, 12)
         }
