@@ -56,21 +56,24 @@ class ControllerActivity : AppCompatActivity() {
             status.text = "Enter the TV IP address and its six-digit pairing PIN."
             return
         }
-        closeConnection()
         status.text = "Connecting…"
         io.execute {
+            closeConnection()
+            var candidate: Socket? = null
             try {
                 val socket = Socket(host, LocalControllerServer.DEFAULT_PORT).apply {
                     tcpNoDelay = true
                     keepAlive = true
                     soTimeout = 10000
                 }
+                candidate = socket
                 val out = PrintWriter(socket.getOutputStream(), true)
                 out.println("PIN $pin")
                 val response = BufferedReader(InputStreamReader(socket.getInputStream())).readLine()
                 if (response?.startsWith("OK ") != true) throw IllegalStateException(response ?: "No response")
                 writer = out
                 controllerSocket = socket
+                candidate = null
                 connected = true
                 runOnUiThread {
                     status.text = "Connected as player " + response.substringAfter(' ')
@@ -78,6 +81,7 @@ class ControllerActivity : AppCompatActivity() {
                 }
             } catch (e: Exception) {
                 connected = false
+                try { candidate?.close() } catch (_: Exception) { }
                 try { controllerSocket?.close() } catch (_: Exception) { }
                 controllerSocket = null
                 writer = null
