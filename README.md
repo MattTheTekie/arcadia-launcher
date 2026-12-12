@@ -1,6 +1,6 @@
 # NAS Arcade
 
-Android TV game-library frontend for ROMs hosted on an SMB share. Minimum Android version: 7.1 (API 25).
+Android TV game-library frontend for ROMs hosted on an SMB share. Version 0.3.0 • Minimum Android version: 7.1 (API 25).
 
 ## What is implemented
 
