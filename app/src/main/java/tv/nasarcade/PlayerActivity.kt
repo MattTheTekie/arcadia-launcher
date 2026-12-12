@@ -43,6 +43,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private var rommId: Long? = null
     private var rommFileName: String? = null
     private var romKey = ""
+    private var rommSyncNotice: String? = null
     private var scanlineStrength = 0
     private var controllerServer: LocalControllerServer? = null
 
@@ -161,6 +162,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                         coreId, rommLocalSaveFiles()
                     )
                 }.fold({ it }, { "RomM save sync unavailable: " + (it.message ?: "permission or server error") }) else null
+                rommSyncNotice = rommSyncMessage?.takeIf { it.startsWith("RomM save sync unavailable:") }
                 stagedRom = rom
                 runOnUiThread {
                     status.text = "ROM ready • " + romTitle + (rommSyncMessage?.let { "\n" + it } ?: "")
@@ -201,10 +203,19 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                                 smb.downloadToCacheIfExists(remote, autoStateFile())
                             }
                         }.exceptionOrNull() else null
+                        val rommStateSync = if (rommId != null) runCatching {
+                            RomMSaveSync(this).sync(
+                                RomMEntry(rommId!!, romTitle, "", requireNotNull(rommFileName)),
+                                coreId, rommLocalSaveFiles()
+                            )
+                        }.fold({ it }, { "RomM state refresh failed: " + (it.message ?: "unknown error") }) else null
+                        rommSyncNotice = rommStateSync?.takeIf { it.startsWith("RomM state refresh failed:") }
                         runOnUiThread {
-                            status.text = if (stateSyncError == null)
-                                selected.title + " installed. Starting " + romTitle + "…"
-                            else selected.title + " installed; NAS state refresh failed: " + stateSyncError.message
+                            status.text = when {
+                                stateSyncError != null -> selected.title + " installed; NAS state refresh failed: " + stateSyncError.message
+                                rommStateSync != null -> selected.title + " installed; " + rommStateSync
+                                else -> selected.title + " installed. Starting " + romTitle + "…"
+                            }
                             downloadButton.isEnabled = true
                             installButton.isEnabled = false
                             startCoreIfReady()
@@ -321,7 +332,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             loadStateButton.isEnabled = true
             downloadButton.isEnabled = false
             installButton.isEnabled = false
-            status.text = romTitle + " • Running"
+            status.text = romTitle + " • Running" + (rommSyncNotice?.let { "\n" + it } ?: "")
             Thread({
                 var next = SystemClock.elapsedRealtime()
                 val frameIntervalMs = engine.nativeFrameIntervalMillis().coerceIn(5L, 100L)
@@ -378,7 +389,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
 
     private fun rommLocalSaveFiles(): List<RomMSaveSync.LocalSave> {
         val files = mutableListOf<RomMSaveSync.LocalSave>()
-        saveFile?.let { files += RomMSaveSync.LocalSave("default", it) }
+        saveFile?.let { files += RomMSaveSync.LocalSave("autosave", it) }
         files += RomMSaveSync.LocalSave("state-auto", autoStateFile(), coreId)
         for (slot in 1..5) files += RomMSaveSync.LocalSave("state-" + slot, slotStateFile(slot), coreId)
         return files
