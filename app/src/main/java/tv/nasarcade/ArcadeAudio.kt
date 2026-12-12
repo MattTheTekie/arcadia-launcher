@@ -1,0 +1,69 @@
+package tv.nasarcade
+
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioTrack
+import android.media.ToneGenerator
+import kotlin.math.PI
+import kotlin.math.sin
+
+object ArcadeAudio {
+    private const val RATE = 22050
+    @Volatile private var playing = false
+    private var worker: Thread? = null
+    private var track: AudioTrack? = null
+    private var tones: ToneGenerator? = null
+
+    @Synchronized fun startMusic() {
+        if (playing) return
+        val minimum = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
+        if (minimum <= 0) return
+        val audio = AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+            .setAudioFormat(AudioFormat.Builder().setSampleRate(RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+            .setBufferSizeInBytes(maxOf(minimum, RATE / 2))
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .build()
+        track = audio
+        playing = true
+        audio.play()
+        worker = Thread {
+            val melody = intArrayOf(659, 784, 988, 784, 587, 659, 784, 523, 659, 784, 880, 784, 659, 587, 523, 587)
+            val samplesPerNote = RATE / 5
+            val samples = ShortArray(samplesPerNote)
+            var noteIndex = 0
+            while (playing) {
+                val frequency = melody[noteIndex++ % melody.size]
+                for (i in samples.indices) {
+                    val phase = (i * frequency * 2.0 * PI / RATE) % (2.0 * PI)
+                    val envelope = minOf(1.0, i / 180.0, (samples.size - i) / 180.0)
+                    val square = if (sin(phase) >= 0) 1.0 else -1.0
+                    samples[i] = (square * envelope * 2600.0).toInt().toShort()
+                }
+                if (playing) audio.write(samples, 0, samples.size)
+            }
+        }.apply { name = "NASArcadeChiptune"; isDaemon = true; start() }
+    }
+
+    @Synchronized fun stopMusic() {
+        playing = false
+        worker?.interrupt()
+        worker = null
+        runCatching { track?.pause(); track?.flush(); track?.release() }
+        track = null
+    }
+
+    @Synchronized fun uiSound(important: Boolean = false) {
+        runCatching {
+            if (tones == null) tones = ToneGenerator(AudioManager.STREAM_MUSIC, 35)
+            tones?.startTone(if (important) ToneGenerator.TONE_PROP_ACK else ToneGenerator.TONE_PROP_BEEP, if (important) 110 else 55)
+        }
+    }
+
+    @Synchronized fun release() {
+        stopMusic()
+        runCatching { tones?.release() }
+        tones = null
+    }
+}
