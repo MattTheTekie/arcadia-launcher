@@ -4,19 +4,19 @@
 <TextView android:layout_width="72dp" android:layout_height="72dp" android:gravity="center" android:text="NA" android:textColor="#071014" android:textSize="26sp" android:textStyle="bold" android:fontFamily="monospace" android:background="@drawable/bg_logo_badge"/>
 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="ARCADE" android:textColor="#35D0D2" android:textSize="11sp" android:textStyle="bold" android:fontFamily="monospace" android:letterSpacing="0.16" android:layout_marginTop="8dp"/>
 <View android:layout_width="54dp" android:layout_height="1dp" android:background="#30394A" android:layout_marginTop="22dp" android:layout_marginBottom="16dp"/>
-<Button android:id="@+id/navHome" style="@style/RetroNavButton" android:text="⌂&#10;HOME"/>
-<Button android:id="@+id/navLibrary" style="@style/RetroNavButton" android:text="▤&#10;GAMES"/>
-<Button android:id="@+id/navSystems" style="@style/RetroNavButton" android:text="▦&#10;SYSTEMS"/>
+<Button android:id="@+id/navHome" style="@style/RetroNavButton" android:text="HOME"/>
+<Button android:id="@+id/navLibrary" style="@style/RetroNavButton" android:text="GAMES"/>
+<Button android:id="@+id/navSystems" style="@style/RetroNavButton" android:text="SYSTEMS"/>
 <View android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1"/>
-<Button android:id="@+id/navSettings" style="@style/RetroNavButton" android:text="⚙&#10;SETUP"/>
+<Button android:id="@+id/navSettings" style="@style/RetroNavButton" android:text="SETUP"/>
 </LinearLayout>
 <ScrollView android:id="@+id/mainScroll" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:background="#080A0F" android:fillViewport="true">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="vertical" android:paddingStart="20dp" android:paddingEnd="20dp"
         android:paddingTop="10dp" android:paddingBottom="10dp">
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="NAS ARCADE" android:textColor="#F5F6FA" android:textSize="26sp"
-            android:textStyle="bold" android:fontFamily="sans-serif" android:letterSpacing="0.04"/>
+            android:text="NAS ARCADE" android:textColor="#F5F6FA" android:textSize="18sp"
+            android:textStyle="bold" android:fontFamily="@font/press_start_2p" android:letterSpacing="0.04"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:text="YOUR COLLECTION, IN ONE PLACE" android:textColor="#858B99"
             android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.12"
