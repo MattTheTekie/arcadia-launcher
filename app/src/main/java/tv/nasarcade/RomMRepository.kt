@@ -84,7 +84,12 @@ class RomMRepository(private val context: Context) {
             }
             if (!entry.fileName.substringAfterLast('.', "").equals("zip", ignoreCase = true))
                 return destination
-            return extractRomArchive(destination)
+            return try {
+                extractRomArchive(destination)
+            } catch (e: Exception) {
+                destination.delete()
+                throw e
+            }
         } finally { connection.disconnect() }
     }
 
@@ -130,6 +135,7 @@ class RomMRepository(private val context: Context) {
             val selected = playable.firstOrNull { it.extension.equals("m3u", true) }
                 ?: playable.firstOrNull { it.extension.equals("cue", true) }
                 ?: playable.firstOrNull()
+                ?: extracted.singleOrNull()
                 ?: throw IllegalArgumentException("ZIP archive contains no supported ROM file.")
             archive.delete()
             return selected
