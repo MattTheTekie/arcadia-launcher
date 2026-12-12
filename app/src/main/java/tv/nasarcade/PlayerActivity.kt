@@ -33,6 +33,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private lateinit var controllerButton: Button
     private lateinit var biosButton: Button
     private var stagedRom: File? = null
+    private var stagedRomDirectory: File? = null
     private var saveFile: File? = null
     private var saveRemotePath: String? = null
     private var coreFile: File? = null
@@ -152,9 +153,10 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             try {
                 val rom = File(cacheDir, "nas_arcade_" + System.currentTimeMillis() + ".rom")
                 val id = rommId
+                var playableRom = rom
                 if (id != null) {
                     val fileName = requireNotNull(rommFileName)
-                    RomMRepository(this).download(RomMEntry(id, romTitle, "", fileName), rom)
+                    playableRom = RomMRepository(this).download(RomMEntry(id, romTitle, "", fileName), rom)
                 } else {
                     smb.downloadToCache(romPath, rom)
                     val remoteSave = smb.downloadToCacheIfExists(saveRemotePath!!, saveFile!!)
@@ -169,7 +171,8 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                     )
                 }.fold({ it }, { "RomM save sync unavailable: " + (it.message ?: "permission or server error") }) else null
                 rommSyncNotice = rommSyncMessage?.takeIf { it.startsWith("RomM save sync unavailable:") }
-                stagedRom = rom
+                stagedRom = playableRom
+                stagedRomDirectory = playableRom.parentFile?.takeIf { it.name == rom.name + ".contents" }
                 runOnUiThread {
                     status.text = "ROM ready • " + romTitle + (rommSyncMessage?.let { "\n" + it } ?: "")
                     installButton.isEnabled = !coreFile!!.exists()
@@ -552,7 +555,13 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     }
     override fun onResume() { super.onResume(); startCoreIfReady() }
     override fun onPause() { stopCore(); super.onPause() }
-    override fun onDestroy() { stopCore(); stagedRom?.delete(); io.shutdown(); super.onDestroy() }
+    override fun onDestroy() {
+        stopCore()
+        stagedRom?.delete()
+        stagedRomDirectory?.deleteRecursively()
+        io.shutdown()
+        super.onDestroy()
+    }
 
     companion object { private const val REQUEST_CORE = 4102; private const val REQUEST_BIOS = 4103 }
 }
