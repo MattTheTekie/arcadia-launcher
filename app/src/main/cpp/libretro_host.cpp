@@ -32,6 +32,8 @@ jobject engineObject = nullptr;
 jmethodID audioSamplesMethod = nullptr;
 jmethodID audioInitMethod = nullptr;
 jmethodID audioStopMethod = nullptr;
+bool coreInitialized = false;
+bool gameLoaded = false;
 
 #define CORE_FN(ret, name, args) using name##_t = ret (*) args; name##_t p_##name = nullptr
 CORE_FN(void, retro_init, (void));
@@ -154,12 +156,34 @@ void saveSram(const std::string& path) {
     std::ofstream out(path, std::ios::binary | std::ios::trunc);
     if (out) out.write(static_cast<const char*>(memory), static_cast<std::streamsize>(size));
 }
+
+void releaseSession(JNIEnv* env) {
+    if (coreHandle) {
+        if (gameLoaded && p_retro_unload_game) p_retro_unload_game();
+        if (coreInitialized && p_retro_deinit) p_retro_deinit();
+        dlclose(coreHandle);
+        coreHandle = nullptr;
+    }
+    coreInitialized = false;
+    gameLoaded = false;
+    if (windowHandle) { ANativeWindow_release(windowHandle); windowHandle = nullptr; }
+    if (engineObject) { env->DeleteGlobalRef(engineObject); engineObject = nullptr; }
+    audioSamplesMethod = nullptr;
+    audioInitMethod = nullptr;
+    audioStopMethod = nullptr;
+    javaVm = nullptr;
+    p_retro_run = nullptr;
+    p_retro_unload_game = nullptr;
+    p_retro_deinit = nullptr;
+    p_retro_get_memory_data = nullptr;
+    p_retro_get_memory_size = nullptr;
 }
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_tv_nasarcade_LibretroEngine_nativeStart(JNIEnv* env, jobject thiz, jstring corePath,
                                              jstring romPath, jstring sramPath, jobject surface,
                                              jstring systemPath, jstring savePath) {
+    std::lock_guard<std::mutex> lock(coreMutex);
     const char* c=env->GetStringUTFChars(corePath,nullptr);
     const char* r=env->GetStringUTFChars(romPath,nullptr);
     const char* s=env->GetStringUTFChars(sramPath,nullptr);
@@ -178,9 +202,17 @@ Java_tv_nasarcade_LibretroEngine_nativeStart(JNIEnv* env, jobject thiz, jstring 
     audioStopMethod=env->GetMethodID(engineClass,"onAudioStop","()V");
     env->DeleteLocalRef(engineClass);
     windowHandle=ANativeWindow_fromSurface(env,surface);
-    if (!windowHandle) return env->NewStringUTF("Could not attach video surface.");
+    if (!windowHandle) {
+        releaseSession(env);
+        return env->NewStringUTF("Could not attach video surface.");
+    }
     coreHandle=dlopen(core.c_str(),RTLD_NOW|RTLD_LOCAL);
-    if (!coreHandle) { const char* err=dlerror(); return env->NewStringUTF(err ? err : "Unable to load core."); }
+    if (!coreHandle) {
+        const char* err=dlerror();
+        const std::string message = err ? err : "Unable to load core.";
+        releaseSession(env);
+        return env->NewStringUTF(message.c_str());
+    }
     bool ok =
         loadSymbol(p_retro_api_version,"retro_api_version") &&
         loadSymbol(p_retro_init,"retro_init") && loadSymbol(p_retro_deinit,"retro_deinit") &&
@@ -197,24 +229,33 @@ Java_tv_nasarcade_LibretroEngine_nativeStart(JNIEnv* env, jobject thiz, jstring 
         loadSymbol(p_retro_unload_game,"retro_unload_game") &&
         loadSymbol(p_retro_get_memory_data,"retro_get_memory_data") &&
         loadSymbol(p_retro_get_memory_size,"retro_get_memory_size");
-    if (!ok) { dlclose(coreHandle); coreHandle=nullptr; return env->NewStringUTF("Core is missing required libretro API functions."); }
+    if (!ok) {
+        releaseSession(env);
+        return env->NewStringUTF("Core is missing required libretro API functions.");
+    }
     if (p_retro_api_version()!=RETRO_API_VERSION) {
-        dlclose(coreHandle); coreHandle=nullptr; return env->NewStringUTF("Unsupported libretro API version.");
+        releaseSession(env);
+        return env->NewStringUTF("Unsupported libretro API version.");
     }
     p_retro_set_environment(environment_cb);
     p_retro_set_video_refresh(video_cb); p_retro_set_audio_sample(audio_cb);
     p_retro_set_audio_sample_batch(audio_batch_cb); p_retro_set_input_poll(input_poll_cb);
     p_retro_set_input_state(input_state_cb);
     p_retro_init();
+    coreInitialized = true;
 
     std::ifstream in(rom,std::ios::binary);
-    if (!in) { p_retro_deinit(); dlclose(coreHandle); coreHandle=nullptr; return env->NewStringUTF("Cannot open staged ROM."); }
+    if (!in) {
+        releaseSession(env);
+        return env->NewStringUTF("Cannot open staged ROM.");
+    }
     std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)),{});
     retro_game_info game{}; game.path=rom.c_str(); game.data=bytes.data(); game.size=bytes.size(); game.meta=nullptr;
     if (!p_retro_load_game(&game)) {
-        p_retro_deinit(); dlclose(coreHandle); coreHandle=nullptr;
+        releaseSession(env);
         return env->NewStringUTF("This core rejected the ROM.");
     }
+    gameLoaded = true;
     retro_system_av_info avInfo{};
     p_retro_get_system_av_info(&avInfo);
     if (avInfo.timing.fps > 1.0 && avInfo.timing.fps < 1000.0) {
@@ -259,12 +300,6 @@ Java_tv_nasarcade_LibretroEngine_nativeStop(JNIEnv* env, jobject, jstring saveFi
     if (coreHandle) {
         const char* p=env->GetStringUTFChars(saveFile,nullptr);
         saveSram(p); env->ReleaseStringUTFChars(saveFile,p);
-        if (p_retro_unload_game) p_retro_unload_game();
-        if (p_retro_deinit) p_retro_deinit();
-        dlclose(coreHandle); coreHandle=nullptr;
     }
-    if (windowHandle) { ANativeWindow_release(windowHandle); windowHandle=nullptr; }
-    p_retro_run=nullptr; p_retro_get_memory_data=nullptr; p_retro_get_memory_size=nullptr;
-    if (engineObject) { env->DeleteGlobalRef(engineObject); engineObject=nullptr; }
-    audioSamplesMethod=nullptr; audioInitMethod=nullptr; audioStopMethod=nullptr; javaVm=nullptr;
+    releaseSession(env);
 }
