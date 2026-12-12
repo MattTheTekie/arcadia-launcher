@@ -389,7 +389,7 @@ bool environment_cb(unsigned cmd, void* data) {
         case RETRO_ENVIRONMENT_SET_VARIABLES: {
             if (!data) return false;
             auto* variables = static_cast<retro_variable*>(data);
-            for (size_t i = 0; variables[i].key; ++i) {
+            for (size_t i = 0; variables[i].key && i < 4096; ++i) {
                 const std::string key(variables[i].key);
                 if (coreOptions.find(key) == coreOptions.end())
                     coreOptions[key] = optionDefault(variables[i].value);
@@ -399,15 +399,17 @@ bool environment_cb(unsigned cmd, void* data) {
         case RETRO_ENVIRONMENT_GET_VARIABLE: {
             if (!data) return false;
             auto* variable = static_cast<retro_variable*>(data);
-            if (!variable->key) return false;
+            if (!variable->key) { variable->value = nullptr; return false; }
             const auto found = coreOptions.find(variable->key);
-            if (found == coreOptions.end()) return false;
+            if (found == coreOptions.end()) { variable->value = nullptr; return false; }
             variable->value = found->second.c_str();
             return true;
         }
         case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
             if (!data) return false;
             *static_cast<bool*>(data) = false;
+            return true;
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY:
             return true;
         case RETRO_ENVIRONMENT_SET_VARIABLE: {
             if (!data) return false;
