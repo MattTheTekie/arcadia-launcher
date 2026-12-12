@@ -127,6 +127,9 @@ bool initGlRenderer(ANativeWindow* window) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    // nativeStart runs on Android's UI thread; release the context so the
+    // dedicated emulation thread can acquire it for frame rendering.
+    eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     return true;
 }
 
@@ -172,7 +175,11 @@ bool renderGlFrame(unsigned width, unsigned height) {
     glEnableVertexAttribArray(0); glEnableVertexAttribArray(1);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     glDisableVertexAttribArray(0); glDisableVertexAttribArray(1);
-    return eglSwapBuffers(eglDisplay, eglSurface) == EGL_TRUE;
+    const EGLBoolean swapped = eglSwapBuffers(eglDisplay, eglSurface);
+    // Leave the context unbound between frames so nativeStop can destroy it
+    // safely from the lifecycle thread after it has acquired coreMutex.
+    eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    return swapped == EGL_TRUE;
 }
 
 void drawFrame(const void* data, unsigned width, unsigned height, size_t pitch) {
