@@ -31,6 +31,11 @@ object RomMSettingsActivity {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             setSingleLine()
             setText(savedUrl)
+            setBackgroundResource(R.drawable.bg_input)
+            setTextColor(android.graphics.Color.rgb(245, 246, 250))
+            setHintTextColor(android.graphics.Color.rgb(133, 139, 153))
+            textSize = 15f
+            minHeight = (54 * resources.displayMetrics.density).toInt()
             setPadding(16, 12, 16, 12)
         }
         val token = EditText(context).apply {
@@ -38,6 +43,11 @@ object RomMSettingsActivity {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             setSingleLine()
             setText(savedToken)
+            setBackgroundResource(R.drawable.bg_input)
+            setTextColor(android.graphics.Color.rgb(245, 246, 250))
+            setHintTextColor(android.graphics.Color.rgb(133, 139, 153))
+            textSize = 15f
+            minHeight = (54 * resources.displayMetrics.density).toInt()
             setPadding(16, 12, 16, 12)
         }
         fields.addView(url, LinearLayout.LayoutParams(-1, 54).apply { bottomMargin = 10 })
