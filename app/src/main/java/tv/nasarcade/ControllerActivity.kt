@@ -130,6 +130,10 @@ class ControllerActivity : AppCompatActivity() {
         touchButton("Select", 2, utility); touchButton("Start", 3, utility)
         touchButton("L", 10, utility); touchButton("R", 11, utility)
         controls.addView(utility)
+        val extra = LinearLayout(this)
+        touchButton("L2", 12, extra); touchButton("R2", 13, extra)
+        touchButton("L3", 14, extra); touchButton("R3", 15, extra)
+        controls.addView(extra)
     }
 
     private fun closeConnection() {
