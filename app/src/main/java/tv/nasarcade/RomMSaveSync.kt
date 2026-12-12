@@ -128,7 +128,6 @@ class RomMSaveSync(private val context: Context) {
         val safe = remoteName.substringAfterLast('/').substringAfterLast('\\')
             .takeIf { it.isNotBlank() && it != "null" }
         val folder = File(context.filesDir, "romm-sync").apply { mkdirs() }
-        val suffix = slot.substringAfterLast(':').substringAfterLast('-')
         val name = safe ?: ("romm-" + slot.replace(Regex("[^A-Za-z0-9_-]"), "_") + ".save")
         return File(folder, name)
     }
@@ -167,7 +166,7 @@ class RomMSaveSync(private val context: Context) {
             require(connection.responseCode in 200..299) {
                 "RomM save upload failed (HTTP " + connection.responseCode + ")."
             }
-            connection.inputStream.use { it.copyTo(java.io.OutputStream.nullOutputStream()) }
+            connection.inputStream.close()
         } finally { connection.disconnect() }
     }
 
