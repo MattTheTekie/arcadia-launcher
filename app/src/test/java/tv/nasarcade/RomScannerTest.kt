@@ -1,6 +1,7 @@
 package tv.nasarcade
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RomScannerTest {
@@ -11,8 +12,10 @@ class RomScannerTest {
             "ROMs/readme.txt"
         ))
         assertEquals(2, games.size)
-        assertEquals("Super Mario World", games[0].title)
-        assertEquals("snes9x", games[0].coreId)
-        assertEquals("mgba", games[1].coreId)
+        val snes = games.first { it.title == "Super Mario World" }
+        val gba = games.first { it.title == "Pokemon" }
+        assertEquals("snes9x", snes.coreId)
+        assertEquals("mgba", gba.coreId)
+        assertTrue(games.all { it.remoteRomPath.startsWith("ROMs/") })
     }
 }
