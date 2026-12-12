@@ -26,6 +26,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private lateinit var surface: SurfaceView
     private lateinit var status: TextView
     private lateinit var installButton: Button
+    private lateinit var startButton: Button
     private lateinit var downloadButton: Button
     private lateinit var saveStateButton: Button
     private lateinit var loadStateButton: Button
@@ -40,6 +41,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private var surfaceReady = false
     private var coreStarted = false
     private var coreStarting = false
+    private var startRequested = false
     private var romTitle = "Game"
     private var coreId = ""
     private var rommId: Long? = null
@@ -92,6 +94,23 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             isEnabled = false
             setOnClickListener { chooseCore() }
         }
+        startButton = Button(this).apply {
+            text = "Start Game"
+            isEnabled = false
+            setOnClickListener {
+                if (stagedRom == null) {
+                    status.text = "Waiting for ROM download to finish…"
+                } else if (coreFile?.exists() != true) {
+                    status.text = "Download or import the required Libretro core first."
+                } else if (!surfaceReady) {
+                    status.text = "Waiting for the video surface…"
+                } else {
+                    startRequested = true
+                    refreshStartButton()
+                    startCoreIfReady()
+                }
+            }
+        }
         saveStateButton = Button(this).apply {
             text = "Save State"; isEnabled = false
             setOnClickListener { chooseStateSlot(save = true) }
@@ -140,6 +159,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             isFocusableInTouchMode = true
         }
         root.addView(status, LinearLayout.LayoutParams(-1, -2))
+        root.addView(startButton, LinearLayout.LayoutParams(-1, -2))
         root.addView(downloadButton, LinearLayout.LayoutParams(-1, -2))
         root.addView(installButton, LinearLayout.LayoutParams(-1, -2))
         root.addView(saveStateButton, LinearLayout.LayoutParams(-1, -2))
@@ -178,8 +198,9 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                     status.text = "ROM ready • " + romTitle + (rommSyncMessage?.let { "\n" + it } ?: "")
                     installButton.isEnabled = !coreFile!!.exists()
                     downloadButton.isEnabled = true
-                    if (coreFile!!.exists()) startCoreIfReady()
-                    else status.text = romTitle + " is staged. Download or import the " + coreId + " libretro core to start."
+                    if (coreFile!!.exists()) status.text = romTitle + " is ready. Press Start Game when you are ready."
+                    else status.text = romTitle + " is ready. Download or import the " + coreId + " core, then press Start Game."
+                    refreshStartButton()
                 }
             } catch (e: Exception) {
                 runOnUiThread { status.text = "Could not download ROM:\n" + e.message }
@@ -228,7 +249,8 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                             }
                             downloadButton.isEnabled = true
                             installButton.isEnabled = false
-                            startCoreIfReady()
+                            status.text = selected.title + " installed. Press Start Game when ready."
+                            refreshStartButton()
                         }
                     } catch (e: Exception) {
                         runOnUiThread {
@@ -319,8 +341,8 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                 rommSyncNotice = rommSyncMessage?.takeIf { it.startsWith("RomM save sync failed:") }
                 runOnUiThread {
                     installButton.isEnabled = false
-                    status.text = "Core installed. " + (rommSyncMessage ?: "Starting " + romTitle + "…")
-                    startCoreIfReady()
+                    status.text = "Core installed. Press Start Game when ready. " + (rommSyncMessage ?: "")
+                    refreshStartButton()
                 }
             } catch (e: Exception) {
                 runOnUiThread { status.text = "Core install failed: " + e.message }
@@ -328,12 +350,18 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         }
     }
 
-    override fun surfaceCreated(holder: SurfaceHolder) { surfaceReady = true; startCoreIfReady() }
+    override fun surfaceCreated(holder: SurfaceHolder) { surfaceReady = true; refreshStartButton() }
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
     override fun surfaceDestroyed(holder: SurfaceHolder) { surfaceReady = false; stopCore() }
 
+    private fun refreshStartButton() {
+        if (!::startButton.isInitialized) return
+        startButton.isEnabled = stagedRom != null && coreFile?.exists() == true && surfaceReady &&
+            !coreStarted && !coreStarting && !startRequested
+    }
+
     private fun startCoreIfReady() {
-        if (!surfaceReady || coreStarted || coreStarting || stagedRom == null || coreFile?.exists() != true) return
+        if (!startRequested || !surfaceReady || coreStarted || coreStarting || stagedRom == null || coreFile?.exists() != true) return
         coreStarting = true
         status.text = "Loading " + romTitle + " into " + coreId + "…"
         downloadButton.isEnabled = false
@@ -359,8 +387,10 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                 val error = result.getOrElse { it.message ?: it.javaClass.simpleName }
                 if (error != null) {
                     status.text = "Could not start " + romTitle + ": " + error
+                    startRequested = false
                     downloadButton.isEnabled = true
                     installButton.isEnabled = !coreFile!!.exists()
+                    refreshStartButton()
                     return@runOnUiThread
                 }
                 if (!surfaceReady || isFinishing) {
@@ -369,6 +399,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                     return@runOnUiThread
                 }
 
+                startRequested = false
                 coreStarted = true
                 running.set(true)
                 engine.nativeSetCrtScanlines(scanlineStrength)
@@ -407,7 +438,9 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         saveStateButton.isEnabled = false
         loadStateButton.isEnabled = false
         coreStarted = false
+        startRequested = false
         if (!isFinishing && ::downloadButton.isInitialized) {
+            refreshStartButton()
             downloadButton.isEnabled = stagedRom != null
             installButton.isEnabled = coreFile?.exists() != true
         }
