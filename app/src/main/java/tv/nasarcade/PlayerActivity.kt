@@ -8,6 +8,7 @@ import android.provider.OpenableColumns
 import android.view.KeyEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.view.ViewGroup
 import android.app.AlertDialog
 import android.widget.Button
 import android.widget.LinearLayout
@@ -178,7 +179,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         }
         val controlsScroll = ScrollView(this).apply {
             isFillViewport = false
-            addView(controls, ScrollView.LayoutParams(-1, -2))
+            addView(controls, ViewGroup.LayoutParams(-1, -2))
         }
         root.addView(status, LinearLayout.LayoutParams(-1, -2))
         root.addView(surface, LinearLayout.LayoutParams(-1, 0, 1f))
