@@ -1,29 +1,53 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:orientation="vertical" android:padding="36dp"
-    android:background="@color/background" android:layout_width="match_parent"
-    android:layout_height="match_parent">
-    <TextView android:text="NAS ARCADE" android:textColor="@color/text_primary"
-        android:textSize="30sp" android:textStyle="bold"
-        android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-    <TextView android:id="@+id/status" android:text="Connect to your game library"
-        android:textColor="@color/text_secondary" android:textSize="16sp"
-        android:layout_marginTop="8dp" android:layout_width="wrap_content"
-        android:layout_height="wrap_content"/>
-    <LinearLayout android:orientation="horizontal" android:layout_marginTop="28dp"
-        android:layout_width="match_parent" android:layout_height="wrap_content">
-        <Button android:id="@+id/connectButton" android:text="Connect SMB"
-            android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-        <Button android:id="@+id/settingsButton" android:text="Settings"
-            android:layout_marginStart="16dp" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-        <Button android:id="@+id/scanButton" android:text="Scan ROMs"
-            android:layout_marginStart="16dp" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-        <Button android:id="@+id/rommButton" android:text="RomM"
-            android:layout_marginStart="12dp" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-        <Button android:id="@+id/controllerButton" android:text="Phone Controller"
-            android:layout_marginStart="12dp" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+    android:orientation="horizontal" android:background="@color/background"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:orientation="vertical" android:background="@color/sidebar"
+        android:paddingStart="22dp" android:paddingEnd="18dp" android:paddingTop="28dp"
+        android:paddingBottom="20dp" android:layout_width="220dp" android:layout_height="match_parent">
+        <TextView android:text="NAS ARCADE" android:textColor="@color/text_primary"
+            android:textSize="22sp" android:textStyle="bold" android:letterSpacing="0.08"
+            android:layout_marginBottom="26dp" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        <Button android:id="@+id/searchButton" android:text="⌕   Search" style="@style/NavButton"/>
+        <Button android:id="@+id/collectionButton" android:text="My Collection" style="@style/NavButton"/>
+        <Button android:id="@+id/playlistsButton" android:text="Playlists" style="@style/NavButton"/>
+        <Button android:id="@+id/mediaButton" android:text="Media" style="@style/NavButton"/>
+        <Button android:id="@+id/systemButton" android:text="System" style="@style/NavButton"/>
+        <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
+        <Button android:id="@+id/connectButton" android:text="Connect SMB" style="@style/UtilityButton"/>
+        <Button android:id="@+id/rommButton" android:text="RomM" style="@style/UtilityButton"/>
+        <Button android:id="@+id/scanButton" android:text="Scan Library" style="@style/UtilityButton"/>
+        <Button android:id="@+id/controllerButton" android:text="Phone Controller" style="@style/UtilityButton"/>
+        <Button android:id="@+id/settingsButton" android:text="Settings" style="@style/UtilityButton"/>
     </LinearLayout>
-    <androidx.recyclerview.widget.RecyclerView android:id="@+id/gameList"
-        android:layout_marginTop="24dp" android:clipToPadding="false"
-        android:paddingBottom="24dp" android:layout_width="match_parent"
-        android:layout_height="0dp" android:layout_weight="1"/>
+    <ScrollView android:fillViewport="true" android:clipToPadding="false"
+        android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+        <LinearLayout android:orientation="vertical" android:paddingStart="28dp"
+            android:paddingEnd="28dp" android:paddingTop="26dp" android:paddingBottom="28dp"
+            android:layout_width="match_parent" android:layout_height="wrap_content">
+            <TextView android:id="@+id/heroTitle" android:text="WELCOME TO YOUR COLLECTION"
+                android:textColor="@color/text_primary" android:textSize="30sp"
+                android:textStyle="bold" android:maxLines="1" android:ellipsize="end"
+                android:layout_width="match_parent" android:layout_height="wrap_content"/>
+            <TextView android:id="@+id/heroMeta" android:text="LOCAL GAME LIBRARY"
+                android:textColor="@color/accent" android:textSize="13sp"
+                android:textStyle="bold" android:letterSpacing="0.12"
+                android:layout_marginTop="8dp" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+            <TextView android:id="@+id/heroDescription" android:text="Connect a library to begin playing."
+                android:textColor="@color/text_secondary" android:textSize="15sp"
+                android:layout_marginTop="8dp" android:layout_marginBottom="20dp"
+                android:layout_width="match_parent" android:layout_height="wrap_content"/>
+            <TextView android:text="MY COLLECTION" style="@style/ShelfHeading"/>
+            <androidx.recyclerview.widget.RecyclerView android:id="@+id/gameList"
+                android:clipToPadding="false" android:paddingBottom="8dp"
+                android:layout_width="match_parent" android:layout_height="174dp"/>
+            <TextView android:text="RECENTLY ADDED" style="@style/ShelfHeading"
+                android:layout_marginTop="18dp"/>
+            <androidx.recyclerview.widget.RecyclerView android:id="@+id/recentList"
+                android:clipToPadding="false" android:paddingBottom="8dp"
+                android:layout_width="match_parent" android:layout_height="174dp"/>
+            <TextView android:id="@+id/status" android:text="Connect SMB or RomM, then scan your local library."
+                android:textColor="@color/text_secondary" android:textSize="13sp"
+                android:layout_marginTop="16dp" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        </LinearLayout>
+    </ScrollView>
 </LinearLayout>
