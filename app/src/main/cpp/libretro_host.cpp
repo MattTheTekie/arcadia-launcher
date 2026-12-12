@@ -22,11 +22,12 @@ void* coreHandle = nullptr;
 ANativeWindow* windowHandle = nullptr;
 std::string systemDir, saveDir;
 std::atomic<jlong> frameIntervalMillis{16};
+std::atomic<int> crtScanlineStrength{0};
 retro_pixel_format pixelFormat = RETRO_PIXEL_FORMAT_0RGB1555;
 std::vector<uint8_t> lastFrame;
 std::vector<int16_t> pendingAudioSamples;
 unsigned frameWidth = 0, frameHeight = 0;
-std::atomic<bool> buttons[RETRO_DEVICE_ID_JOYPAD_R3 + 1] = {};
+std::atomic<bool> buttons[4][RETRO_DEVICE_ID_JOYPAD_R3 + 1] = {};
 std::mutex coreMutex;
 JavaVM* javaVm = nullptr;
 jobject engineObject = nullptr;
@@ -53,6 +54,9 @@ CORE_FN(void, retro_unload_game, (void));
 CORE_FN(void, retro_run, (void));
 CORE_FN(void*, retro_get_memory_data, (unsigned));
 CORE_FN(size_t, retro_get_memory_size, (unsigned));
+CORE_FN(size_t, retro_serialize_size, (void));
+CORE_FN(bool, retro_serialize, (void*, size_t));
+CORE_FN(bool, retro_unserialize, (const void*, size_t));
 #undef CORE_FN
 
 void drawFrame(const void* data, unsigned width, unsigned height, size_t pitch) {
@@ -76,6 +80,13 @@ void drawFrame(const void* data, unsigned width, unsigned height, size_t pitch) 
                 r=((px>>10)&31)*255/31; g=((px>>5)&31)*255/31; b=(px&31)*255/31;
             }
             const size_t i=(static_cast<size_t>(y)*width+x)*4;
+            const int strength = crtScanlineStrength.load();
+            if ((y & 1U) != 0U && strength > 0) {
+                const int factor = 100 - (strength * 45 / 100);
+                r = static_cast<uint8_t>(r * factor / 100);
+                g = static_cast<uint8_t>(g * factor / 100);
+                b = static_cast<uint8_t>(b * factor / 100);
+            }
             lastFrame[i]=r; lastFrame[i+1]=g; lastFrame[i+2]=b; lastFrame[i+3]=255;
         }
     }
@@ -126,8 +137,8 @@ size_t audio_batch_cb(const int16_t* samples, size_t frames) {
 }
 void input_poll_cb() {}
 int16_t input_state_cb(unsigned port, unsigned device, unsigned index, unsigned id) {
-    if (port || device != RETRO_DEVICE_JOYPAD || index || id > RETRO_DEVICE_ID_JOYPAD_R3) return 0;
-    return buttons[id].load() ? 1 : 0;
+    if (port >= 4 || device != RETRO_DEVICE_JOYPAD || index || id > RETRO_DEVICE_ID_JOYPAD_R3) return 0;
+    return buttons[port][id].load() ? 1 : 0;
 }
 
 bool environment_cb(unsigned cmd, void* data) {
@@ -196,6 +207,9 @@ void releaseSession(JNIEnv* env) {
     p_retro_run = nullptr;
     p_retro_get_memory_data = nullptr;
     p_retro_get_memory_size = nullptr;
+    p_retro_serialize_size = nullptr;
+    p_retro_serialize = nullptr;
+    p_retro_unserialize = nullptr;
     frameIntervalMillis.store(16);
     pendingAudioSamples.clear();
 }
@@ -310,8 +324,56 @@ Java_tv_nasarcade_LibretroEngine_nativeFrameIntervalMillis(JNIEnv*, jobject) {
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_tv_nasarcade_LibretroEngine_nativeSetButton(JNIEnv*, jobject, jint id, jboolean down) {
-    if (id>=0 && id<=RETRO_DEVICE_ID_JOYPAD_R3) buttons[id].store(down == JNI_TRUE);
+Java_tv_nasarcade_LibretroEngine_nativeSetButton(JNIEnv*, jobject, jint port, jint id, jboolean down) {
+    if (port>=0 && port<4 && id>=0 && id<=RETRO_DEVICE_ID_JOYPAD_R3)
+        buttons[port][id].store(down == JNI_TRUE);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_tv_nasarcade_LibretroEngine_nativeSetCrtScanlines(JNIEnv*, jobject, jint strength) {
+    crtScanlineStrength.store(std::max(0, std::min(100, static_cast<int>(strength))));
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_tv_nasarcade_LibretroEngine_nativeSaveState(JNIEnv* env, jobject, jstring path) {
+    std::lock_guard<std::mutex> lock(coreMutex);
+    if (!coreHandle || !p_retro_serialize_size || !p_retro_serialize) return JNI_FALSE;
+    const size_t size = p_retro_serialize_size();
+    if (!size || size > 128 * 1024 * 1024) return JNI_FALSE;
+    std::vector<uint8_t> state(size);
+    if (!p_retro_serialize(state.data(), state.size())) return JNI_FALSE;
+    const char* raw = env->GetStringUTFChars(path, nullptr);
+    if (!raw) return JNI_FALSE;
+    const std::string target(raw);
+    env->ReleaseStringUTFChars(path, raw);
+    const std::string temporary = target + ".tmp";
+    {
+        std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
+        if (!out) return JNI_FALSE;
+        out.write(reinterpret_cast<const char*>(state.data()), static_cast<std::streamsize>(state.size()));
+        if (!out.good()) { out.close(); std::remove(temporary.c_str()); return JNI_FALSE; }
+    }
+    if (std::rename(temporary.c_str(), target.c_str()) != 0) {
+        std::remove(temporary.c_str());
+        return JNI_FALSE;
+    }
+    return JNI_TRUE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_tv_nasarcade_LibretroEngine_nativeLoadState(JNIEnv* env, jobject, jstring path) {
+    std::lock_guard<std::mutex> lock(coreMutex);
+    if (!coreHandle || !p_retro_serialize_size || !p_retro_unserialize) return JNI_FALSE;
+    const size_t expected = p_retro_serialize_size();
+    if (!expected || expected > 128 * 1024 * 1024) return JNI_FALSE;
+    const char* raw = env->GetStringUTFChars(path, nullptr);
+    if (!raw) return JNI_FALSE;
+    std::ifstream in(raw, std::ios::binary);
+    env->ReleaseStringUTFChars(path, raw);
+    if (!in) return JNI_FALSE;
+    std::vector<uint8_t> state((std::istreambuf_iterator<char>(in)), {});
+    if (state.size() != expected) return JNI_FALSE;
+    return p_retro_unserialize(state.data(), state.size()) ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT void JNICALL
