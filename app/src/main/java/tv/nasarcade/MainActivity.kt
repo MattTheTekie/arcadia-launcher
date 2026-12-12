@@ -7,6 +7,7 @@ import android.text.TextWatcher
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -23,6 +24,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var heroDescription: TextView
     private lateinit var heroArtwork: ImageView
     private lateinit var searchField: EditText
+    private lateinit var categoryRow: LinearLayout
+    private var selectedSystem: String? = null
     private var allGames: List<Game> = emptyList()
     private val io = Executors.newSingleThreadExecutor()
     private val database by lazy { GameDatabase(this) }
@@ -36,6 +39,8 @@ class MainActivity : AppCompatActivity() {
         heroDescription = findViewById(R.id.heroDescription)
         heroArtwork = findViewById(R.id.heroArtwork)
         searchField = findViewById(R.id.searchField)
+        categoryRow = findViewById(R.id.consoleCategories)
+        window.decorView.systemUiVisibility = (android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
 
         val openGame: (Game) -> Unit = { game ->
             database.recordPlay(game.remoteRomPath)
@@ -100,10 +105,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun filterLibrary(rawQuery: String) {
         val query = rawQuery.trim()
-        val matches = if (query.isEmpty()) allGames else allGames.filter { game ->
-            game.title.contains(query, true) ||
-                game.system.contains(query, true) ||
-                game.coreId.contains(query, true)
+        val matches = allGames.filter { game ->
+            (selectedSystem == null || game.system.equals(selectedSystem, true)) &&
+                (query.isEmpty() || game.title.contains(query, true) ||
+                    game.system.contains(query, true) || game.coreId.contains(query, true))
         }
         featuredAdapter.submit(matches)
         continueAdapter.submit(database.recentlyPlayed().filter { it in matches }.ifEmpty { matches.take(12) })
@@ -114,6 +119,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateShelves(games: List<Game>) {
+        rebuildConsoleCategories()
         featuredAdapter.submit(games)
         val recent = runCatching { database.recentlyPlayed() }.getOrDefault(emptyList())
         continueAdapter.submit(recent.ifEmpty { games.take(12) })
@@ -121,6 +127,25 @@ class MainActivity : AppCompatActivity() {
         games.firstOrNull()?.let { showSelected(it) }
     }
 
+    private fun rebuildConsoleCategories() {
+        if (!::categoryRow.isInitialized) return
+        val systems = allGames.map { it.system.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
+        categoryRow.removeAllViews()
+        (listOf<String?>(null) + systems).forEach { system ->
+            val button = Button(this).apply {
+                text = system ?: "All consoles"
+                isAllCaps = false
+                minHeight = 0
+                minimumHeight = 0
+                setPadding(18, 4, 18, 4)
+                textSize = 12f
+                setTextColor(android.graphics.Color.WHITE)
+                setBackgroundTintList(android.content.res.ColorStateList.valueOf(if (selectedSystem.equals(system, true)) android.graphics.Color.rgb(35, 151, 158) else android.graphics.Color.rgb(39, 45, 57)))
+                setOnClickListener { selectedSystem = system; rebuildConsoleCategories(); filterLibrary(searchField.text.toString()) }
+            }
+            categoryRow.addView(button, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, (36 * resources.displayMetrics.density).toInt()).apply { marginEnd = (8 * resources.displayMetrics.density).toInt() })
+        }
+    }
     private fun scanLibrary() {
         status.text = "Refreshing connected libraries…"
         io.execute {
@@ -146,6 +171,7 @@ class MainActivity : AppCompatActivity() {
             val cached = runCatching { database.allGames() }.getOrDefault(allGames)
             runOnUiThread {
                 allGames = cached
+                rebuildConsoleCategories()
                 filterLibrary(searchField.text.toString())
                 status.text = when {
                     errors.isNotEmpty() && allGames.isNotEmpty() ->
