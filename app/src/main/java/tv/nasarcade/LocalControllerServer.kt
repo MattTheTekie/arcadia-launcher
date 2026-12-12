@@ -15,6 +15,7 @@ class LocalControllerServer(
 ) : AutoCloseable {
     private val alive = AtomicBoolean(false)
     private val clients = ConcurrentHashMap<Int, Thread>()
+    private val sockets = ConcurrentHashMap<Int, java.net.Socket>()
     private var server: ServerSocket? = null
     val pin: String = (100000 + SecureRandom().nextInt(900000)).toString()
     val port: Int get() = server?.localPort ?: DEFAULT_PORT
@@ -59,6 +60,7 @@ class LocalControllerServer(
                 client.soTimeout = 0
                 val thread = Thread.currentThread()
                 clients[assigned] = thread
+                sockets[assigned] = client
                 client.getOutputStream().write("OK $assigned\n".toByteArray())
                 while (alive.get()) {
                     val line = reader.readLine() ?: break
@@ -73,6 +75,7 @@ class LocalControllerServer(
         } finally {
             if (assigned > 0) {
                 clients.remove(assigned)
+                sockets.remove(assigned)
                 for (button in 0..RETRO_BUTTON_MAX) onButton(assigned, button, false)
             }
         }
@@ -81,6 +84,8 @@ class LocalControllerServer(
     override fun close() {
         alive.set(false)
         try { server?.close() } catch (_: Exception) { }
+        sockets.values.forEach { try { it.close() } catch (_: Exception) { } }
+        sockets.clear()
         clients.clear()
     }
 
