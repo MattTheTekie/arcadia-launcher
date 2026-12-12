@@ -14,14 +14,14 @@ data class RomMEntry(val id: Long, val title: String, val platform: String, val 
 class RomMRepository(private val context: Context) {
     private val prefs = context.getSharedPreferences("romm", Context.MODE_PRIVATE)
     private val baseUrl get() = (prefs.getString("url", "") ?: "").trim().trimEnd('/')
-    private val token get() = prefs.getString("token", "") ?: ""
+    private val token get() = RomMTokenStore.get(context)
 
     fun configured(): Boolean = baseUrl.isNotBlank() && token.isNotBlank()
 
     fun saveSettings(url: String, apiToken: String) {
         require(url.startsWith("http://") || url.startsWith("https://")) { "Enter a valid RomM URL." }
-        prefs.edit().putString("url", url.trim().trimEnd('/'))
-            .putString("token", apiToken.trim()).apply()
+        prefs.edit().putString("url", url.trim().trimEnd('/')).apply()
+        RomMTokenStore.put(context, apiToken.trim())
     }
 
     fun settings(): Pair<String, String> = (prefs.getString("url", "") ?: "") to token
