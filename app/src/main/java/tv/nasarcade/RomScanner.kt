@@ -50,7 +50,6 @@ object RomScanner {
         "pbp" to SystemInfo("PlayStation", "pcsx_rearmed"),
         "chd" to SystemInfo("PlayStation", "pcsx_rearmed"),
         "iso" to SystemInfo("PlayStation", "pcsx_rearmed"),
-        "cue" to SystemInfo("PlayStation", "pcsx_rearmed"),
         "gdi" to SystemInfo("Sega Dreamcast", "flycast"),
         "cdi" to SystemInfo("Sega Dreamcast", "flycast")
     )
@@ -130,6 +129,8 @@ object RomScanner {
 
     fun fromRomM(entry: RomMEntry): Game? {
         val extension = entry.fileName.substringAfterLast('.', "").lowercase()
+        // A CUE sheet references companion track files; downloading it alone is not playable.
+        if (extension == "cue") return null
         val platform = entry.platform.lowercase().replace('_', '-').trim()
         val info = systems[extension] ?: rommPlatforms[platform] ?: return null
         return Game(entry.title, info.label, "romm://\${entry.id}/\${entry.fileName}",
