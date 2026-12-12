@@ -29,11 +29,8 @@ object CoreDownloader {
 
     fun download(context: android.content.Context, option: CoreOption): File {
         require(options.any { it == option }) { "Unknown core selection." }
-        val appIs64Bit = android.os.Process.is64Bit()
-        val abi = Build.SUPPORTED_ABIS.firstOrNull {
-            (it == "arm64-v8a" || it == "armeabi-v7a" || it == "x86_64") &&
-                it.endsWith("64") == appIs64Bit
-        } ?: throw IllegalStateException("This Android app ABI is not supported by the Libretro buildbot.")
+        val abi = selectAbi(Build.SUPPORTED_ABIS.toList(), android.os.Process.is64Bit())
+            ?: throw IllegalStateException("This Android app ABI is not supported by the Libretro buildbot.")
         val archiveUrl = "https://buildbot.libretro.com/nightly/android/latest/" + abi + "/" + option.buildbotSlug + "_libretro_android.so.zip"
         val folder = File(context.filesDir, "cores").apply { mkdirs() }
         val target = File(folder, option.id + ".so")
@@ -87,7 +84,9 @@ object CoreDownloader {
                     zip.closeEntry()
                 }
             }
-            if (!found || !isElf(extracted)) throw IllegalStateException("The archive did not contain a valid Android core.")
+            if (!found || !isElfForAbi(extracted, abi)) {
+                throw IllegalStateException("The archive did not contain a valid core for " + abi + ".")
+            }
             if (target.exists() && !target.delete()) throw IllegalStateException("Could not replace the previous core.")
             if (!extracted.renameTo(target)) throw IllegalStateException("Could not install the downloaded core.")
             return target
@@ -98,9 +97,37 @@ object CoreDownloader {
         }
     }
 
-    private fun isElf(file: File): Boolean {
+    internal fun selectAbi(supportedAbis: List<String>, appIs64Bit: Boolean): String? =
+        supportedAbis.firstOrNull { abi ->
+            when (abi) {
+                "arm64-v8a", "x86_64" -> appIs64Bit
+                "armeabi-v7a" -> !appIs64Bit
+                else -> false
+            }
+        }
+
+    private fun isElfForAbi(file: File, abi: String): Boolean {
         if (!file.isFile || file.length() < 64L) return false
-        return file.inputStream().use { it.read() == 0x7f && it.read() == 0x45 && it.read() == 0x4c && it.read() == 0x46 }
+        return file.inputStream().use { input ->
+            val header = ByteArray(20)
+            var offset = 0
+            while (offset < header.size) {
+                val count = input.read(header, offset, header.size - offset)
+                if (count < 0) return@use false
+                offset += count
+            }
+            if (header[0] != 0x7f.toByte() || header[1] != 'E'.code.toByte() ||
+                header[2] != 'L'.code.toByte() || header[3] != 'F'.code.toByte()) return@use false
+            val expectedClass = if (abi == "arm64-v8a" || abi == "x86_64") 2 else 1
+            val machine = (header[18].toInt() and 0xff) or ((header[19].toInt() and 0xff) shl 8)
+            val expectedMachine = when (abi) {
+                "arm64-v8a" -> 183
+                "armeabi-v7a" -> 40
+                "x86_64" -> 62
+                else -> return@use false
+            }
+            (header[4].toInt() and 0xff) == expectedClass && machine == expectedMachine
+        }
     }
     private const val MAX_ARCHIVE_BYTES = 150L * 1024L * 1024L
     private const val MAX_CORE_BYTES = 300L * 1024L * 1024L
