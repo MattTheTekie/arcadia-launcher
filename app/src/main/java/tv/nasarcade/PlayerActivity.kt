@@ -444,7 +444,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                 smb.ensureRemoteDirectories(remote.substringBeforeLast('/', ""))
                 smb.uploadFromCache(file, remote)
             }.onFailure { e -> runOnUiThread { status.text = "State saved locally; NAS sync failed: " + e.message } }
-
+        }
     }
 
     private fun loadStateSlot(slot: Int) {
@@ -453,7 +453,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         val remote = stateRemotePath(slot)
         if (rommId != null) {
             if (file.exists()) applyState(file, slot)
-            else status.text = "No saved state in slot $slot. RomM states are refreshed when the game starts."
+            else status.text = "No local state in slot $slot. RomM snapshot state sync is not available yet."
         } else if (remote != null) {
             status.text = "Checking NAS for state slot $slot…"
             io.execute {
