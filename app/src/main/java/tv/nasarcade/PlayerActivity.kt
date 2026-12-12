@@ -26,6 +26,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private lateinit var smb: SmbRepository
     private lateinit var engine: LibretroEngine
     private lateinit var surface: SurfaceView
+    private lateinit var controlsScroll: ScrollView
     private lateinit var status: TextView
     private lateinit var installButton: Button
     private lateinit var startButton: Button
@@ -177,7 +178,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             addView(controllerButton, LinearLayout.LayoutParams(-1, -2))
             addView(biosButton, LinearLayout.LayoutParams(-1, -2))
         }
-        val controlsScroll = ScrollView(this).apply {
+        controlsScroll = ScrollView(this).apply {
             isFillViewport = false
             isVerticalScrollBarEnabled = true
             addView(controls, ViewGroup.LayoutParams(-1, -2))
@@ -190,6 +191,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         root.addView(controlsScroll, LinearLayout.LayoutParams(-1, controlsHeight))
         root.addView(surface, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
+        window.decorView.systemUiVisibility = (android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
 
         io.execute {
             try {
@@ -442,6 +444,11 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                 startRequested = false
                 coreStarted = true
                 running.set(true)
+                // Gameplay takes the entire display; controls return when the
+                // game stops or the Activity is paused.
+                status.visibility = android.view.View.GONE
+                controlsScroll.visibility = android.view.View.GONE
+                surface.layoutParams = LinearLayout.LayoutParams(-1, -1, 1f)
                 engine.nativeSetCrtScanlines(scanlineStrength)
                 engine.nativeLoadState(autoStateFile().absolutePath)
                 saveStateButton.isEnabled = true
@@ -479,6 +486,9 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         loadStateButton.isEnabled = false
         coreStarted = false
         startRequested = false
+        if (::status.isInitialized) status.visibility = android.view.View.VISIBLE
+        if (::controlsScroll.isInitialized) controlsScroll.visibility = android.view.View.VISIBLE
+        if (::surface.isInitialized) surface.layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
         if (!isFinishing && ::downloadButton.isInitialized) {
             refreshStartButton()
             downloadButton.isEnabled = stagedRom != null
