@@ -32,14 +32,14 @@ object SmbSettingsActivity {
         )
         val domain = field("Domain (optional)", prefs.getString("domain", "") ?: "")
         val romFolder = field("ROM folder path on share", prefs.getString("romFolder", "ROMs") ?: "ROMs")
-        fun persistSettings() {
+        fun persistSettings(notify: Boolean = true) {
             prefs.edit().putString("host", host.text.toString().trim())
                 .putString("share", share.text.toString().trim())
                 .putString("username", username.text.toString())
                 .putString("domain", domain.text.toString())
                 .putString("romFolder", romFolder.text.toString().trim().trim('/')).apply()
             SmbCredentialStore.put(context, password.text.toString())
-            onSaved()
+            if (notify) onSaved()
         }
 
         val dialog = AlertDialog.Builder(context).setTitle("SMB connection").setView(layout)
@@ -52,7 +52,7 @@ object SmbSettingsActivity {
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { button ->
-                persistSettings()
+                persistSettings(notify = false)
                 button.isEnabled = false
                 Toast.makeText(context, "Testing SMB connection…", Toast.LENGTH_SHORT).show()
                 Thread({
