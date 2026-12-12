@@ -26,6 +26,12 @@ class RomMRepository(private val context: Context) {
 
     fun settings(): Pair<String, String> = (prefs.getString("url", "") ?: "") to token
 
+    fun testConnection(): Boolean {
+        require(configured()) { "Configure the RomM server URL and Client API Token first." }
+        request("/api/roms?limit=1&with_provider_metadata=false")
+        return true
+    }
+
     fun scan(): List<RomMEntry> {
         require(configured()) { "Configure the RomM server URL and Client API Token first." }
         val entries = mutableListOf<RomMEntry>()
