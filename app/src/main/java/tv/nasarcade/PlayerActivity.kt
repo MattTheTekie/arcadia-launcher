@@ -45,6 +45,10 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         File(filesDir, "cores").mkdirs()
         saveFile = File(filesDir, "saves/" + baseName + ".srm")
         coreFile = File(filesDir, "cores/" + coreId + ".so")
+        if (coreId == "fceumm") {
+            val bundledCore = File(applicationInfo.nativeLibraryDir, "libfceumm_libretro.so")
+            if (bundledCore.isFile && !coreFile!!.exists()) bundledCore.copyTo(coreFile!!, overwrite = true)
+        }
         saveRemotePath = romPath.substringBeforeLast('/', "") + "/Saves/" + baseName + ".srm"
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
