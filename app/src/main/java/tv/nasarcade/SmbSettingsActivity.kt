@@ -59,7 +59,9 @@ object SmbSettingsActivity {
                     val result = runCatching { SmbRepository(context).testConnection() }
                     Handler(Looper.getMainLooper()).post {
                         button.isEnabled = true
-                        val message = if (result.getOrDefault(false))
+                        val connected = result.getOrDefault(false)
+                        if (connected) onSaved()
+                        val message = if (connected)
                             "SMB connection successful."
                         else "SMB connection failed: " + (result.exceptionOrNull()?.message ?: "Unable to access share.")
                         Toast.makeText(context, message, Toast.LENGTH_LONG).show()
