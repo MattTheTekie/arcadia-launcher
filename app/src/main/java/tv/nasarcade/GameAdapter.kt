@@ -28,10 +28,10 @@ class GameAdapter(
         holder.system.text = game.system.uppercase()
         holder.placeholder.text = game.title.take(1).uppercase()
         ArtworkLoader.load(holder.itemView.context, game, holder.art, ArtworkLoader.Kind.SNAP, holder.placeholder)
-        holder.itemView.setOnClickListener { onClick(game) }
+        holder.itemView.setOnClickListener { ArcadeAudio.uiSound(true); onClick(game) }
         holder.itemView.setOnFocusChangeListener { _, focused ->
             holder.itemView.isSelected = focused
-            if (focused) onFocus(game)
+            if (focused) { ArcadeAudio.uiSound(false); onFocus(game) }
         }
     }
     fun submit(items: List<Game>) { games = items; notifyDataSetChanged() }
