@@ -33,7 +33,8 @@
     </style>
     <style name="UtilityButton" parent="Widget.AppCompat.Button.Borderless">
         <item name="android:textColor">#D7DAE2</item>
-        <item name="android:textSize">12sp</item>
+        <item name="android:textSize">8sp</item>
+        <item name="android:fontFamily">@font/press_start_2p</item>
         <item name="android:gravity">center</item>
         <item name="android:background">@drawable/bg_button</item>
         <item name="android:layout_width">match_parent</item>
@@ -42,7 +43,8 @@
     </style>
     <style name="ShelfHeading">
         <item name="android:textColor">@color/text_secondary</item>
-        <item name="android:textSize">14sp</item>
+        <item name="android:textSize">10sp</item>
+        <item name="android:fontFamily">@font/press_start_2p</item>
         <item name="android:textStyle">bold</item>
         <item name="android:letterSpacing">0.06</item>
         <item name="android:layout_width">match_parent</item>
