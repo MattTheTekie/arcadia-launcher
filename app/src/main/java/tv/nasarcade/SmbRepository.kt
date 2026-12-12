@@ -87,7 +87,7 @@ class SmbRepository(private val context: Context) {
         val temporary = remote + ".nasarcade-uploading"
         try {
             val handle = share.openFile(
-                temporary, EnumSet.of(AccessMask.GENERIC_WRITE), null,
+                temporary, EnumSet.of(AccessMask.GENERIC_WRITE, AccessMask.DELETE), null,
                 SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OVERWRITE_IF, null
             )
             handle.use {
