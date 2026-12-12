@@ -2,25 +2,54 @@ plugins {
     id 'com.android.application'
     id 'org.jetbrains.kotlin.android'
 }
+
 android {
     namespace 'tv.nasarcade'
     compileSdk 34
+    ndkVersion '27.2.12479018'
+
     defaultConfig {
         applicationId 'tv.nasarcade'
         minSdk 25
         targetSdk 28
-        versionCode 1
-        versionName '0.1.0'
+        versionCode 2
+        versionName '0.2.0'
+        externalNativeBuild {
+            cmake {
+                cppFlags '-std=c++17 -Wall -Wextra'
+                abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64'
+            }
+        }
     }
+
+    externalNativeBuild {
+        cmake { path file('src/main/cpp/CMakeLists.txt'); version '3.22.1' }
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
     kotlinOptions { jvmTarget = '1.8' }
 }
+
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.6.1'
     implementation 'androidx.recyclerview:recyclerview:1.3.2'
     implementation 'com.hierynomus:smbj:0.13.0'
     testImplementation 'junit:junit:4.13.2'
 }
+
+// Fetch the official MIT-licensed libretro API header at build time.
+tasks.register('fetchLibretroHeader') {
+    outputs.file(layout.projectDirectory.file('src/main/cpp/include/libretro.h'))
+    doLast {
+        def target = layout.projectDirectory.file('src/main/cpp/include/libretro.h').asFile
+        target.parentFile.mkdirs()
+        if (!target.exists() || target.length() < 10000L) {
+            new URL('https://raw.githubusercontent.com/libretro/RetroArch/master/libretro-common/include/libretro.h')
+                .withInputStream { input -> target.withOutputStream { output -> output << input } }
+        }
+    }
+}
+tasks.named('preBuild').configure { dependsOn tasks.named('fetchLibretroHeader') }
