@@ -196,6 +196,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         if (coreStarted) engine.nativeSetButton(id, false)
         return true
     }
+    override fun onResume() { super.onResume(); startCoreIfReady() }
     override fun onPause() { stopCore(); super.onPause() }
     override fun onDestroy() { stopCore(); stagedRom?.delete(); io.shutdown(); super.onDestroy() }
 
