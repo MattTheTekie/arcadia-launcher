@@ -1,31 +1,44 @@
 # NAS Arcade
 
-Android TV launcher project for browsing a ROM library hosted on an SMB share. Minimum Android version: 7.1 (API 25).
+Android TV game-library frontend for ROMs hosted on an SMB share. Minimum Android version: 7.1 (API 25).
 
-## Current implementation status
+## What is implemented
 
-This repository contains the Android TV UI shell, SMB connection settings, SMB file transfer code, temporary ROM staging, and a GitHub Actions debug-APK build. **It is not yet a complete emulator product.** No RetroArch/libretro frontend or emulator core is bundled, the game catalog is currently demo data, and end-to-end gameplay/save synchronization has not been validated on hardware. The player screen deliberately reports this limitation instead of pretending to run a game.
+- Android TV library UI and SMB connection settings.
+- Recursive SMB ROM discovery and system/core-ID mapping.
+- SMB ROM staging in the app cache for seekable core access; the staged ROM is deleted when the player closes.
+- Native libretro API host built with the Android NDK: dynamic core loading, video-frame presentation to an Android Surface, joypad input, save-RAM restore, and save-RAM export.
+- SMB save-file download before play and upload when the player exits.
+- Android Keystore AES-GCM encryption for the SMB password.
+- CI builds the arm64 FCEUmm NES libretro core from pinned upstream source and packages it in the APK. NES games mapped to FCEUmm can use that bundled core without manual installation.
+- For other systems, use Install libretro core (.so) in the player to import a compatible core shared library. It must match the Android device ABI and selected core ID (for example, snes9x.so for core ID snes9x).
 
-## Build
+## Build and APK
 
-GitHub Actions runs on pushes and pull requests. Open **Actions → Build Android APK** and download the `nas-arcade-debug-apk` artifact after a successful run.
+GitHub Actions builds the app and runs unit tests on pushes and pull requests. The workflow also builds FCEUmm from upstream source commit fb919fb6fa881aaa6279b765d480220579e5c606, packages the arm64 core, and uploads the APK artifact.
 
-Local requirements: JDK 17, Android SDK 34, Gradle 8.2.1. Run:
+Open Actions → Build Android APK and download nas-arcade-debug-apk after a successful run. Local requirements: JDK 17, Android SDK 34, NDK 27.2.12479018, CMake 3.22.1, and Gradle 8.2.1.
 
-```bash
-gradle --no-daemon :app:assembleDebug
-```
+Run :app:testDebugUnitTest and :app:assembleDebug with Gradle.
 
-APK: `app/build/outputs/apk/debug/app-debug.apk`.
+APK: app/build/outputs/apk/debug/app-debug.apk.
 
-## SMB behavior
+## SMB and save behavior
 
-ROM files are staged in the app cache (not permanent app storage) because common emulator cores require seekable local files. Cache is temporary and Android may clear it. The current save-sync code is a prototype and needs remote directory creation, atomic uploads, periodic checkpoints, conflict handling, and core-specific save mapping before it is safe for real sessions.
+ROMs are staged in app cache because the current host passes a seekable local file to libretro cores. This is temporary staging, not true SMB random-access streaming. Android may clear the cache.
 
-## Emulator integration still required
+Save RAM files are downloaded to app-private storage before the core starts. On stop, the host copies the core's RETRO_MEMORY_SAVE_RAM region to the local save file, then NAS Arcade creates the remote Saves directory if needed and uploads the save. This is a basic SRAM sync path, not a complete save-state system: it does not yet support libretro serialization states, autosave checkpoints, conflict resolution, atomic remote replacement, or multi-device locking. A successful CI build does not substitute for testing with real NAS hardware and ROMs.
 
-To deliver actual built-in RetroArch/libretro gameplay, this app needs a native libretro host (environment/video/audio/input/disk-control/save-RAM callbacks) and compatible core libraries for each ABI. RetroArch is a GPL application, not a drop-in Android SDK; any upstream-derived code and cores must be integrated with their licenses and corresponding source-distribution obligations. BIOS files and game ROMs are not included.
+## Current emulator limitations
 
-## Security notes
+This is a libretro frontend host, not the full RetroArch application. The host currently implements a minimal environment callback set, software video presentation, joypad input, and save-RAM handling. Audio output, advanced libretro environment interfaces/options, disk control, shader/rendering pipelines, analog input, and performance tuning are not yet complete. The bundled FCEUmm core is arm64 only. Other cores must be supplied by the user and must be compatible with the selected ABI and core ID. The project has not yet been validated end-to-end on an Android TV device.
 
-Prototype SMB credentials are stored in ordinary SharedPreferences; replace with Android Keystore-backed encryption before release. Use SMB2/SMB3 on a trusted LAN or VPN. Never expose SMB directly to the public internet.
+BIOS files and game ROMs are not included.
+
+## Licensing
+
+The libretro API header is MIT-licensed. The bundled FCEUmm core is GPL-licensed; its upstream source is available at https://github.com/libretro/libretro-fceumm and the exact source revision is pinned in the workflow. Its license text is packaged at app/src/main/assets/licenses/FCEUMM-COPYING.txt. Check each additional core's license and source-distribution requirements before bundling it.
+
+## Security
+
+SMB passwords are encrypted with AES-GCM using a non-exportable Android Keystore key. Use SMB2/SMB3 on a trusted LAN or VPN. Never expose SMB directly to the public internet.
