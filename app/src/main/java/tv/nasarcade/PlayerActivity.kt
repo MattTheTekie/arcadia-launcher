@@ -13,6 +13,7 @@ import android.view.ViewGroup
 import android.view.View
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.app.AlertDialog
@@ -120,10 +121,8 @@ chooseCore() }
         startButton = Button(this).apply {
             text = "▶  PLAY GAME"
             isEnabled = false
-            textSize = 19f
-            minHeight = (58 * resources.displayMetrics.density).toInt()
-            setTextColor(Color.WHITE)
-            backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(20, 145, 137))
+            textSize = 16f
+            minHeight = (50 * resources.displayMetrics.density).toInt()
             setOnClickListener {
                 ArcadeAudio.uiSound(true)
 if (stagedRom == null) {
@@ -264,6 +263,7 @@ val opening = controlsScroll.visibility != View.VISIBLE
         playerFrame.addView(root, FrameLayout.LayoutParams(-1, -1))
         gameMenu = buildGameMenu().apply { visibility = View.GONE; alpha = 0f }
         playerFrame.addView(gameMenu, FrameLayout.LayoutParams(-1, -1))
+        styleButtonsRecursively(root)
         setContentView(playerFrame)
         window.decorView.systemUiVisibility = (android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
 
@@ -740,11 +740,9 @@ val opening = controlsScroll.visibility != View.VISIBLE
             val button = Button(this).apply {
                 text = label
                 isAllCaps = false
-                textSize = 15f
-                setTextColor(Color.WHITE)
-                backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(31, 68, 83))
-                setOnClickListener { ArcadeAudio.uiSound(true)
-ArcadeAudio.uiSound(true); action() }
+                textSize = 14f
+                setOnClickListener { ArcadeAudio.uiSound(true); action() }
+                stylePlayerButton(this)
             }
             content.addView(button, LinearLayout.LayoutParams(-1, 52).apply {
                 topMargin = 5
@@ -765,6 +763,41 @@ ArcadeAudio.uiSound(true); action() }
             -2
         ))
         return panel
+    }
+
+    /** Apply one consistent focusable button style across the player UI. */
+    private fun styleButtonsRecursively(view: View) {
+        if (view is Button) stylePlayerButton(view, view === startButton)
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) styleButtonsRecursively(view.getChildAt(index))
+        }
+    }
+
+    private fun stylePlayerButton(button: Button, primary: Boolean = false) {
+        val density = resources.displayMetrics.density
+        fun shape(fill: Int, stroke: Int, strokeWidth: Int = 0) = GradientDrawable().apply {
+            setColor(fill)
+            cornerRadius = 9f * density
+            if (strokeWidth > 0) setStroke((strokeWidth * density).toInt(), stroke)
+        }
+        val normalFill = if (primary) Color.rgb(20, 105, 101) else Color.rgb(27, 32, 43)
+        val selector = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), shape(Color.rgb(38, 52, 61), Color.rgb(34, 199, 207), 2))
+            addState(intArrayOf(android.R.attr.state_pressed), shape(Color.rgb(38, 48, 59), Color.rgb(34, 199, 207), 1))
+            addState(intArrayOf(-android.R.attr.state_enabled), shape(Color.rgb(22, 26, 35), Color.TRANSPARENT))
+            addState(intArrayOf(), shape(normalFill, Color.TRANSPARENT))
+        }
+        button.background = selector
+        button.backgroundTintList = null
+        button.stateListAnimator = null
+        button.isAllCaps = false
+        button.setTextColor(if (button.isEnabled) Color.rgb(235, 241, 247) else Color.rgb(115, 125, 139))
+        button.textSize = if (primary) 16f else 13f
+        button.minWidth = 0
+        button.minimumWidth = 0
+        button.minHeight = (42 * density).toInt()
+        button.minimumHeight = (42 * density).toInt()
+        button.setPadding((14 * density).toInt(), (8 * density).toInt(), (14 * density).toInt(), (8 * density).toInt())
     }
 
     private fun showGameMenu() {
