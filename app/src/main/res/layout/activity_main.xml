@@ -16,7 +16,7 @@
             android:layout_height="wrap_content" android:text="Loading your library…"
             android:textColor="#B3B8C4" android:textSize="12sp" android:layout_marginTop="10dp"/>
         <EditText android:id="@+id/searchField" style="@style/ArcadeEditText"
-            android:layout_width="match_parent" android:layout_height="52dp"
+            android:layout_width="match_parent" android:layout_height="44dp"
             android:layout_marginTop="8dp" android:hint="Search games or systems" android:layout_height="44dp"
             android:drawableStart="@android:drawable/ic_menu_search"
             android:drawablePadding="10dp" android:imeOptions="actionSearch"
