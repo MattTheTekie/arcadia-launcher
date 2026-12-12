@@ -12,7 +12,7 @@ import java.util.EnumSet
 
 /**
  * SMB transfer layer. ROM and save payloads are staged only in cacheDir.
- * This is a prototype: remote directory creation and atomic save commits remain TODO.
+ * The current player does not yet provide a libretro runtime or true streaming.
  */
 class SmbRepository(private val context: Context) {
     private fun <T> withShare(block: (DiskShare) -> T): T {
@@ -37,13 +37,14 @@ class SmbRepository(private val context: Context) {
     }
 
     fun downloadToCache(remotePath: String, cacheFile: File): File = withShare { share ->
-        val remote = remotePath.replace("/", "\\").trimStart('\\')
+        val remote = normalizeRemotePath(remotePath)
         val handle = share.openFile(
             remote, EnumSet.of(AccessMask.GENERIC_READ), null,
             SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null
         )
         handle.use {
             it.inputStream.use { source ->
+                cacheFile.parentFile?.mkdirs()
                 cacheFile.outputStream().use { target -> source.copyTo(target) }
             }
         }
@@ -51,7 +52,7 @@ class SmbRepository(private val context: Context) {
     }
 
     fun uploadFromCache(cacheFile: File, remotePath: String) = withShare { share ->
-        val remote = remotePath.replace("/", "\\").trimStart('\\')
+        val remote = normalizeRemotePath(remotePath)
         val handle = share.openFile(
             remote, EnumSet.of(AccessMask.GENERIC_WRITE), null,
             SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OVERWRITE_IF, null
@@ -63,9 +64,41 @@ class SmbRepository(private val context: Context) {
         }
     }
 
-    fun listRomFiles(folder: String): List<String> = withShare { share ->
-        val path = folder.replace("/", "\\").trimEnd('\\')
-        share.list(path).filter { it.fileName != "." && it.fileName != ".." }
-            .map { if (path.isBlank()) it.fileName else "$path/${it.fileName}" }
+    /**
+     * Recursively lists files under the ROM root. SMB directory attributes use
+     * FILE_ATTRIBUTE_DIRECTORY (0x10). A depth limit protects against unusual
+     * or extremely deep NAS directory trees.
+     */
+    fun listRomFiles(folder: String, maxDepth: Int = 12): List<String> = withShare { share ->
+        require(maxDepth >= 0) { "maxDepth must not be negative." }
+        val results = mutableListOf<String>()
+        val visited = mutableSetOf<String>()
+
+        fun walk(directory: String, depth: Int) {
+            if (depth > maxDepth) return
+            val normalized = normalizeRemotePath(directory)
+            if (!visited.add(normalized.lowercase())) return
+
+            share.list(normalized).forEach { entry ->
+                val name = entry.fileName
+                if (name == "." || name == ".." || name.isBlank()) return@forEach
+                val child = if (normalized.isBlank()) name else "$normalized/$name"
+                if ((entry.fileAttributes and DIRECTORY_ATTRIBUTE) != 0) {
+                    if (depth < maxDepth) walk(child, depth + 1)
+                } else {
+                    results += child
+                }
+            }
+        }
+
+        walk(folder, 0)
+        results.sortedBy { it.lowercase() }
+    }
+
+    private fun normalizeRemotePath(path: String): String =
+        path.replace('\\', '/').trim('/').replace('/', '\\')
+
+    private companion object {
+        const val DIRECTORY_ATTRIBUTE = 0x10
     }
 }
