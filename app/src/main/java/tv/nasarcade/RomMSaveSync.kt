@@ -45,6 +45,7 @@ class RomMSaveSync(private val context: Context) {
             .put("saves", saves)
             .put("rom_ids", JSONArray().put(rom.id))
             .put("restore_unlisted", true)
+            .put("cores", JSONArray().put(coreId))
             .put("emulators", JSONObject.NULL)
         val negotiated = try {
             jsonRequest("POST", "/api/sync/negotiate", body.toString())
@@ -126,7 +127,7 @@ class RomMSaveSync(private val context: Context) {
             .put("client", "nas-arcade")
             .put("client_version", "0.3.0")
             .put("hostname", hostname)
-            .put("sync_mode", "push_pull")
+            .put("sync_mode", "api")
             .put("capabilities", JSONObject().put("remote_install", false))
             .put("allow_existing", true)
         val response = jsonRequest("POST", "/api/devices", request.toString())
