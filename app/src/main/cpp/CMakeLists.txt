@@ -1,0 +1,10 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(nasarcade_libretro LANGUAGES C CXX)
+
+add_library(nasarcade_libretro SHARED libretro_host.cpp)
+target_include_directories(nasarcade_libretro PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_compile_features(nasarcade_libretro PRIVATE cxx_std_17)
+target_compile_options(nasarcade_libretro PRIVATE -Wall -Wextra -Wno-unused-parameter)
+find_library(log-lib log)
+find_library(android-lib android)
+target_link_libraries(nasarcade_libretro ${log-lib} ${android-lib} dl)
