@@ -57,8 +57,8 @@
         <item name="android:layout_marginBottom">8dp</item>
         <item name="android:gravity">center</item>
         <item name="android:textColor">#C9D2E3</item>
-        <item name="android:textSize">10sp</item>
-        <item name="android:fontFamily">monospace</item>
+        <item name="android:textSize">8sp</item>
+        <item name="android:fontFamily">@font/press_start_2p</item>
         <item name="android:textStyle">bold</item>
         <item name="android:background">@drawable/bg_button</item>
         <item name="android:stateListAnimator">@null</item>
