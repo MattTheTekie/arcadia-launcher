@@ -4,6 +4,8 @@ import android.content.Context
 import android.text.InputType
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.view.ViewGroup
 import android.widget.Toast
 import android.os.Handler
 import android.os.Looper
@@ -16,23 +18,31 @@ object RomMSettingsActivity {
     fun show(context: Context, onSaved: () -> Unit = {}) {
         val repository = RomMRepository(context)
         val (savedUrl, savedToken) = repository.settings()
-        val layout = LinearLayout(context).apply {
+        val fields = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(32, 8, 32, 8)
+            setPadding(20, 12, 20, 12)
+        }
+        val layout = ScrollView(context).apply {
+            isFillViewport = true
+            addView(fields, ViewGroup.LayoutParams(-1, -2))
         }
         val url = EditText(context).apply {
-            hint = "RomM base URL (e.g. http://romm.local:3000)"
+            hint = "RomM server URL"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             setSingleLine()
             setText(savedUrl)
+            setPadding(16, 12, 16, 12)
         }
         val token = EditText(context).apply {
             hint = "RomM Client API Token (rmm_...)"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             setSingleLine()
+            setSingleLine()
             setText(savedToken)
+            setPadding(16, 12, 16, 12)
         }
-        layout.addView(url)
-        layout.addView(token)
+        fields.addView(url, LinearLayout.LayoutParams(-1, 54).apply { bottomMargin = 10 })
+        fields.addView(token, LinearLayout.LayoutParams(-1, 54))
         AlertDialog.Builder(context).setTitle("RomM library connection").setView(layout)
             .setPositiveButton("Save & Test") { _, _ ->
                 try {
