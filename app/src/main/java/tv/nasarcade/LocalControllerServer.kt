@@ -16,6 +16,7 @@ class LocalControllerServer(
     private val alive = AtomicBoolean(false)
     private val clients = ConcurrentHashMap<Int, Thread>()
     private val sockets = ConcurrentHashMap<Int, java.net.Socket>()
+    private val failedPins = ConcurrentHashMap<String, Pair<Int, Long>>()
     private var server: ServerSocket? = null
     val pin: String = (100000 + SecureRandom().nextInt(900000)).toString()
     val port: Int get() = server?.localPort ?: DEFAULT_PORT
@@ -49,10 +50,20 @@ class LocalControllerServer(
                 client.soTimeout = 10000
                 val reader = BufferedReader(InputStreamReader(client.getInputStream(), Charsets.UTF_8))
                 val first = reader.readLine() ?: return
+                val peer = client.inetAddress.hostAddress ?: "unknown"
+                val now = System.currentTimeMillis()
+                val previous = failedPins[peer]
+                val attempts = if (previous == null || now - previous.second > 60_000L) 0 else previous.first
+                if (attempts >= 6) {
+                    client.getOutputStream().write("RATE_LIMITED\n".toByteArray())
+                    return
+                }
                 if (first != "PIN $pin") {
+                    failedPins[peer] = (attempts + 1) to now
                     client.getOutputStream().write("DENIED\n".toByteArray())
                     return
                 }
+                failedPins.remove(peer)
                 assigned = synchronized(clients) {
                     (1..3).firstOrNull { !clients.containsKey(it) }?.also {
                         clients[it] = Thread.currentThread()
@@ -100,7 +111,16 @@ class LocalControllerServer(
                 .filter { it.isUp && !it.isLoopback }
                 .flatMap { it.inetAddresses.toList() }
                 .filterIsInstance<Inet4Address>()
-                .firstOrNull { !it.isLoopbackAddress }?.hostAddress ?: "Find TV IP in network settings"
+                .filter { !it.isLoopbackAddress }
+                .sortedBy { address ->
+                    val value = address.hostAddress ?: ""
+                    when {
+                        value.startsWith("192.168.") || value.startsWith("10.") -> 0
+                        value.startsWith("172.") && value.split(".").getOrNull(1)?.toIntOrNull() in 16..31 -> 0
+                        else -> 1
+                    }
+                }
+                .firstOrNull()?.hostAddress ?: "Find TV IP in network settings"
         } catch (_: Exception) { "Find TV IP in network settings" }
     }
 }
