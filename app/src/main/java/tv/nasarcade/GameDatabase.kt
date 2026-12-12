@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 
 /** Persistent, indexed catalog of games discovered from SMB and RomM. */
 class GameDatabase(context: Context) :
-    SQLiteOpenHelper(context, "nas_arcade_library.db", null, 1) {
+    SQLiteOpenHelper(context, "nas_arcade_library.db", null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
@@ -19,7 +19,9 @@ class GameDatabase(context: Context) :
                 romm_id INTEGER,
                 romm_file_name TEXT,
                 source TEXT NOT NULL DEFAULT 'smb',
-                scanned_at INTEGER NOT NULL
+                scanned_at INTEGER NOT NULL,
+                last_played INTEGER NOT NULL DEFAULT 0,
+                play_count INTEGER NOT NULL DEFAULT 0
             )
         """.trimIndent())
         db.execSQL("CREATE INDEX games_title_idx ON games(title COLLATE NOCASE)")
@@ -27,7 +29,41 @@ class GameDatabase(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Version 1 is the initial on-device catalog schema.
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE games ADD COLUMN last_played INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE games ADD COLUMN play_count INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
+    /** Persist play history alongside the game catalog. */
+    @Synchronized
+    fun recordPlay(remotePath: String) {
+        val values = ContentValues().apply { put("last_played", System.currentTimeMillis()) }
+        writableDatabase.update("games", values, "remote_path = ?", arrayOf(remotePath))
+        writableDatabase.execSQL(
+            "UPDATE games SET play_count = play_count + 1 WHERE remote_path = ?",
+            arrayOf(remotePath)
+        )
+    }
+
+    @Synchronized
+    fun recentlyPlayed(limit: Int = 30): List<Game> {
+        val result = mutableListOf<Game>()
+        readableDatabase.query(
+            "games",
+            arrayOf("title", "system", "remote_path", "core_id", "romm_id", "romm_file_name"),
+            "last_played > 0", null, null, null, "last_played DESC",
+            limit.coerceIn(1, 100).toString()
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                val rommIndex = cursor.getColumnIndexOrThrow("romm_id")
+                val fileIndex = cursor.getColumnIndexOrThrow("romm_file_name")
+                result += Game(cursor.getString(0), cursor.getString(1), cursor.getString(2),
+                    cursor.getString(3), if (cursor.isNull(rommIndex)) null else cursor.getLong(rommIndex),
+                    if (cursor.isNull(fileIndex)) null else cursor.getString(fileIndex))
+            }
+        }
+        return result
     }
 
     /** Replace one source after a successful scan without touching other sources. */
