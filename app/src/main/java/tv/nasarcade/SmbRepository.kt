@@ -48,12 +48,7 @@ class SmbRepository(private val context: Context) {
             remote, EnumSet.of(AccessMask.GENERIC_READ), null,
             SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null
         )
-        handle.use {
-            it.inputStream.use { source ->
-                cacheFile.parentFile?.mkdirs()
-                cacheFile.outputStream().use { target -> source.copyTo(target) }
-            }
-        }
+        copyHandleToAtomicCache(handle, cacheFile)
         cacheFile
     }
 
@@ -72,6 +67,24 @@ class SmbRepository(private val context: Context) {
             }
         }
         cacheFile
+    }
+
+    private fun copyHandleToAtomicCache(handle: com.hierynomus.smbj.share.File, cacheFile: File) {
+        val parent = cacheFile.parentFile
+        parent?.mkdirs()
+        val temporary = File(parent, cacheFile.name + ".part")
+        try {
+            handle.use {
+                it.inputStream.use { source ->
+                    temporary.outputStream().use { target -> source.copyTo(target) }
+                }
+            }
+            if (cacheFile.exists() && !cacheFile.delete()) throw IllegalStateException("Cannot replace local cache file.")
+            if (!temporary.renameTo(cacheFile)) throw IllegalStateException("Cannot finalize downloaded cache file.")
+        } catch (e: Exception) {
+            temporary.delete()
+            throw e
+        }
     }
 
     fun uploadFromCache(cacheFile: File, remotePath: String) = withShare { share ->
