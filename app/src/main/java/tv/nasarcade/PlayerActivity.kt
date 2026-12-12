@@ -463,6 +463,24 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         else -> null
     }
 
+    override fun onGenericMotionEvent(event: android.view.MotionEvent): Boolean {
+        if (coreStarted && event.action == android.view.MotionEvent.ACTION_MOVE &&
+            (event.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK) ||
+             event.isFromSource(android.view.InputDevice.SOURCE_GAMEPAD))) {
+            fun axis(axis: Int): Int {
+                val raw = event.getAxisValue(axis)
+                val dead = if (kotlin.math.abs(raw) < 0.15f) 0f else raw
+                return (dead.coerceIn(-1f, 1f) * 32767f).toInt()
+            }
+            engine.nativeSetAnalog(0, 0, 0, axis(android.view.MotionEvent.AXIS_X))
+            engine.nativeSetAnalog(0, 0, 1, axis(android.view.MotionEvent.AXIS_Y))
+            engine.nativeSetAnalog(0, 1, 0, axis(android.view.MotionEvent.AXIS_Z))
+            engine.nativeSetAnalog(0, 1, 1, axis(android.view.MotionEvent.AXIS_RZ))
+            return true
+        }
+        return super.onGenericMotionEvent(event)
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         val id = buttonId(keyCode) ?: return super.onKeyDown(keyCode, event)
         if (coreStarted) engine.nativeSetButton(0, id, true)
