@@ -20,7 +20,20 @@ object CoreDownloader {
         CoreOption("genesis_plus_gx", "Mega Drive / Master System — Genesis Plus GX", "genesis_plus_gx"),
         CoreOption("picodrive", "Sega 32X / Sega CD — PicoDrive", "picodrive"),
         CoreOption("pcsx_rearmed", "PlayStation — PCSX ReARMed", "pcsx_rearmed"),
-        CoreOption("melonds", "Nintendo DS — melonDS", "melonds")
+        CoreOption("melonds", "Nintendo DS — melonDS", "melonds"),
+        CoreOption("mupen64plus_next", "Nintendo 64 — Mupen64Plus-Next", "mupen64plus_next"),
+        CoreOption("mednafen_vb", "Nintendo Virtual Boy — Beetle VB", "mednafen_vb"),
+        CoreOption("stella", "Atari 2600 — Stella", "stella"),
+        CoreOption("atari800", "Atari 5200 — Atari800", "atari800"),
+        CoreOption("prosystem", "Atari 7800 — ProSystem", "prosystem"),
+        CoreOption("handy", "Atari Lynx — Handy", "handy"),
+        CoreOption("virtualjaguar", "Atari Jaguar — Virtual Jaguar", "virtualjaguar"),
+        CoreOption("beetle_pce_fast", "PC Engine — Beetle PCE Fast", "mednafen_pce_fast"),
+        CoreOption("vice_x64", "Commodore 64 — VICE x64", "vice_x64"),
+        CoreOption("puae", "Amiga — PUAE", "puae"),
+        CoreOption("fuse", "ZX Spectrum — Fuse", "fuse"),
+        CoreOption("flycast", "Dreamcast — Flycast", "flycast"),
+        CoreOption("ppsspp", "PlayStation Portable — PPSSPP", "ppsspp")
     )
 
     fun all(): List<CoreOption> = options
