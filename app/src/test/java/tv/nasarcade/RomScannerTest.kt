@@ -22,7 +22,7 @@ class RomScannerTest {
             "NES/Mario.nes"
         ))
         assertEquals(listOf("Mario", "Zelda"), games.map { it.title })
-        assertEquals("SNES/Zelda.sfc", games.last().path)
+        assertEquals("SNES/Zelda.sfc", games.last().remoteRomPath)
     }
 
     @Test fun ignoresUnknownFilesAndDuplicatePaths() {
