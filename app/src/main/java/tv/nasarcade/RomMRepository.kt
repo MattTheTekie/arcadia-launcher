@@ -7,6 +7,7 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.zip.ZipInputStream
 
 data class RomMEntry(val id: Long, val title: String, val platform: String, val fileName: String)
 
@@ -77,8 +78,61 @@ class RomMRepository(private val context: Context) {
                 temporary.delete()
                 throw e
             }
-            return destination
+            if (!entry.fileName.substringAfterLast('.', "").equals("zip", ignoreCase = true))
+                return destination
+            return extractRomArchive(destination)
         } finally { connection.disconnect() }
+    }
+
+    private fun extractRomArchive(archive: File): File {
+        val outputDir = File(archive.parentFile, archive.name + ".contents")
+        outputDir.deleteRecursively()
+        require(outputDir.mkdirs()) { "Cannot create ROM archive staging directory." }
+        var totalBytes = 0L
+        var entries = 0
+        val extracted = mutableListOf<File>()
+        try {
+            ZipInputStream(archive.inputStream().buffered()).use { zip ->
+                while (true) {
+                    val item = zip.nextEntry ?: break
+                    entries++
+                    require(entries <= 4096) { "ROM archive contains too many entries." }
+                    val target = File(outputDir, item.name).canonicalFile
+                    val root = outputDir.canonicalPath + File.separator
+                    require(target.path.startsWith(root)) { "ROM archive contains an unsafe path." }
+                    if (item.isDirectory) {
+                        target.mkdirs()
+                    } else {
+                        target.parentFile?.mkdirs()
+                        target.outputStream().use { output ->
+                            val buffer = ByteArray(32768)
+                            while (true) {
+                                val count = zip.read(buffer)
+                                if (count < 0) break
+                                totalBytes += count
+                                require(totalBytes <= 512L * 1024L * 1024L) { "Expanded ROM archive exceeds 512 MiB." }
+                                output.write(buffer, 0, count)
+                            }
+                        }
+                        extracted += target
+                    }
+                    zip.closeEntry()
+                }
+            }
+            val playable = extracted.filter { file ->
+                file.extension.lowercase() in setOf("m3u", "cue", "iso", "chd", "pbp", "nes", "fds",
+                    "sfc", "smc", "gb", "gbc", "gba", "gen", "md", "sms", "gg", "nds")
+            }
+            val selected = playable.firstOrNull { it.extension.equals("m3u", true) }
+                ?: playable.firstOrNull { it.extension.equals("cue", true) }
+                ?: playable.firstOrNull()
+                ?: throw IllegalArgumentException("ZIP archive contains no supported ROM file.")
+            archive.delete()
+            return selected
+        } catch (e: Exception) {
+            outputDir.deleteRecursively()
+            throw e
+        }
     }
 
     private fun request(path: String): Any {
