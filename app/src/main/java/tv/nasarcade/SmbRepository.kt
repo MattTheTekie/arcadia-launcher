@@ -15,6 +15,12 @@ import java.util.EnumSet
  * The current player does not yet provide a libretro runtime or true streaming.
  */
 class SmbRepository(private val context: Context) {
+    /** Opens the configured share and lists its root to verify authentication and access. */
+    fun testConnection(): Boolean = withShare { share ->
+        share.list("")
+        true
+    }
+
     private fun <T> withShare(block: (DiskShare) -> T): T {
         val p = context.getSharedPreferences("smb", Context.MODE_PRIVATE)
         val host = p.getString("host", "")!!.trim()
