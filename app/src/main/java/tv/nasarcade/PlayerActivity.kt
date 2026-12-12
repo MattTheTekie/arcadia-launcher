@@ -164,7 +164,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                     val remoteState = stateRemotePath(0)
                     if (remoteState != null) smb.downloadToCacheIfExists(remoteState, autoStateFile())
                 }
-                val rommSyncMessage = if (id != null) runCatching {
+                val rommSyncMessage = if (id != null && coreFile?.exists() == true) runCatching {
                     RomMSaveSync(this).sync(
                         RomMEntry(id, romTitle, "", requireNotNull(rommFileName)),
                         coreId, rommLocalSaveFiles()
@@ -309,9 +309,16 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                     requireNotNull(input) { "Could not read selected core." }
                     coreFile!!.outputStream().use { output -> input.copyTo(output) }
                 }
+                val rommSyncMessage = if (rommId != null) runCatching {
+                    RomMSaveSync(this).sync(
+                        RomMEntry(rommId!!, romTitle, "", requireNotNull(rommFileName)),
+                        coreId, rommLocalSaveFiles()
+                    )
+                }.fold({ it }, { "RomM state refresh failed: " + (it.message ?: "unknown error") }) else null
+                rommSyncNotice = rommSyncMessage?.takeIf { it.startsWith("RomM state refresh failed:") }
                 runOnUiThread {
                     installButton.isEnabled = false
-                    status.text = "Core installed. Starting " + romTitle + "…"
+                    status.text = "Core installed. " + (rommSyncMessage ?: "Starting " + romTitle + "…")
                     startCoreIfReady()
                 }
             } catch (e: Exception) {
@@ -437,14 +444,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                 smb.ensureRemoteDirectories(remote.substringBeforeLast('/', ""))
                 smb.uploadFromCache(file, remote)
             }.onFailure { e -> runOnUiThread { status.text = "State saved locally; NAS sync failed: " + e.message } }
-        } else if (rommId != null) io.execute {
-            runCatching {
-                RomMSaveSync(this).sync(
-                    RomMEntry(rommId!!, romTitle, "", requireNotNull(rommFileName)),
-                    coreId, rommLocalSaveFiles()
-                )
-            }.onFailure { e -> runOnUiThread { status.text = "State saved locally; RomM sync failed: " + e.message } }
-        }
+
     }
 
     private fun loadStateSlot(slot: Int) {
@@ -452,20 +452,8 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         val file = slotStateFile(slot)
         val remote = stateRemotePath(slot)
         if (rommId != null) {
-            status.text = "Checking RomM for state slot $slot…"
-            io.execute {
-                val result = runCatching {
-                    RomMSaveSync(this).sync(
-                        RomMEntry(rommId!!, romTitle, "", requireNotNull(rommFileName)),
-                        coreId, rommLocalSaveFiles()
-                    )
-                }
-                runOnUiThread {
-                    if (result.isFailure) status.text = "RomM state sync failed: " + result.exceptionOrNull()?.message
-                    else if (file.exists()) applyState(file, slot)
-                    else status.text = "No saved state in slot $slot."
-                }
-            }
+            if (file.exists()) applyState(file, slot)
+            else status.text = "No saved state in slot $slot. RomM states are refreshed when the game starts."
         } else if (remote != null) {
             status.text = "Checking NAS for state slot $slot…"
             io.execute {
