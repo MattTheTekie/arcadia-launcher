@@ -665,6 +665,14 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             setPadding(8, 12, 8, 18)
         }
         content.addView(heading)
+        val hint = TextView(this).apply {
+            text = "PRESS START + SELECT OR BACK TO OPEN THIS MENU"
+            textSize = 10f
+            setTextColor(Color.rgb(150, 174, 190))
+            gravity = Gravity.CENTER
+            setPadding(8, 0, 8, 14)
+        }
+        content.addView(hint)
         fun menuButton(label: String, action: () -> Unit) {
             val button = Button(this).apply {
                 text = label
@@ -704,7 +712,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         gameMenu.scaleY = 0.94f
         gameMenu.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start()
         ArcadeAudio.uiSound(true)
-        gameMenu.getChildAt(0)?.requestFocus()
+        (gameMenu.getChildAt(0) as? LinearLayout)?.getChildAt(3)?.requestFocus()
     }
 
     private fun hideGameMenu() {
