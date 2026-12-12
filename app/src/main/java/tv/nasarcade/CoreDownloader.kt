@@ -87,8 +87,16 @@ object CoreDownloader {
             if (!found || !isElfForAbi(extracted, abi)) {
                 throw IllegalStateException("The archive did not contain a valid core for " + abi + ".")
             }
-            if (target.exists() && !target.delete()) throw IllegalStateException("Could not replace the previous core.")
-            if (!extracted.renameTo(target)) throw IllegalStateException("Could not install the downloaded core.")
+            val backup = File(folder, option.id + ".so.previous")
+            backup.delete()
+            val hadPrevious = target.exists()
+            if (hadPrevious && !target.renameTo(backup))
+                throw IllegalStateException("Could not preserve the previously installed core.")
+            if (!extracted.renameTo(target)) {
+                if (hadPrevious) backup.renameTo(target)
+                throw IllegalStateException("Could not install the downloaded core.")
+            }
+            backup.delete()
             return target
         } finally {
             connection?.disconnect()
