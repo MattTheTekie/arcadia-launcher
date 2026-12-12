@@ -374,6 +374,13 @@ void releaseSession(JNIEnv* env) {
     p_retro_unserialize = nullptr;
     frameIntervalMillis.store(16);
     pendingAudioSamples.clear();
+    pixelFormat = RETRO_PIXEL_FORMAT_0RGB1555;
+    for (int port = 0; port < 4; ++port) {
+        for (int button = 0; button <= RETRO_DEVICE_ID_JOYPAD_R3; ++button)
+            buttons[port][button].store(false);
+        for (int stick = 0; stick < 2; ++stick)
+            for (int axis = 0; axis < 2; ++axis) analogAxes[port][stick][axis].store(0);
+    }
 }
 
 } // namespace
@@ -395,6 +402,7 @@ Java_tv_nasarcade_LibretroEngine_nativeStart(JNIEnv* env, jobject thiz, jstring 
 
     env->GetJavaVM(&javaVm);
     engineObject=env->NewGlobalRef(thiz);
+    pixelFormat = RETRO_PIXEL_FORMAT_0RGB1555;
     jclass engineClass=env->GetObjectClass(thiz);
     audioSamplesMethod=env->GetMethodID(engineClass,"onAudioSamples","([S)V");
     audioInitMethod=env->GetMethodID(engineClass,"onAudioInit","(D)V");
@@ -454,7 +462,19 @@ Java_tv_nasarcade_LibretroEngine_nativeStart(JNIEnv* env, jobject thiz, jstring 
         releaseSession(env);
         return env->NewStringUTF("Cannot open staged ROM.");
     }
-    std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)),{});
+    in.seekg(0, std::ios::end);
+    const std::streamoff romSize = in.tellg();
+    if (romSize <= 0 || romSize > 512LL * 1024LL * 1024LL) {
+        releaseSession(env);
+        return env->NewStringUTF("ROM is empty or exceeds the 512 MiB staging limit.");
+    }
+    in.seekg(0, std::ios::beg);
+    std::vector<uint8_t> bytes(static_cast<size_t>(romSize));
+    in.read(reinterpret_cast<char*>(bytes.data()), romSize);
+    if (!in) {
+        releaseSession(env);
+        return env->NewStringUTF("Could not read the complete staged ROM.");
+    }
     retro_game_info game{}; game.path=rom.c_str(); game.data=bytes.data(); game.size=bytes.size(); game.meta=nullptr;
     if (!p_retro_load_game(&game)) {
         releaseSession(env);
@@ -547,8 +567,13 @@ Java_tv_nasarcade_LibretroEngine_nativeLoadState(JNIEnv* env, jobject, jstring p
     std::ifstream in(raw, std::ios::binary);
     env->ReleaseStringUTFChars(path, raw);
     if (!in) return JNI_FALSE;
-    std::vector<uint8_t> state((std::istreambuf_iterator<char>(in)), {});
-    if (state.size() != expected) return JNI_FALSE;
+    in.seekg(0, std::ios::end);
+    const std::streamoff fileSize = in.tellg();
+    if (fileSize < 0 || static_cast<size_t>(fileSize) != expected) return JNI_FALSE;
+    in.seekg(0, std::ios::beg);
+    std::vector<uint8_t> state(expected);
+    in.read(reinterpret_cast<char*>(state.data()), static_cast<std::streamsize>(expected));
+    if (!in) return JNI_FALSE;
     return p_retro_unserialize(state.data(), state.size()) ? JNI_TRUE : JNI_FALSE;
 }
 
@@ -559,7 +584,7 @@ Java_tv_nasarcade_LibretroEngine_nativeStop(JNIEnv* env, jobject, jstring saveFi
     if (engineObject && audioStopMethod) env->CallVoidMethod(engineObject,audioStopMethod);
     if (coreHandle) {
         const char* p=env->GetStringUTFChars(saveFile,nullptr);
-        saveSram(p); env->ReleaseStringUTFChars(saveFile,p);
+        if (p) { saveSram(p); env->ReleaseStringUTFChars(saveFile,p); }
     }
     releaseSession(env);
 }
