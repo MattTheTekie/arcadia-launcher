@@ -21,6 +21,7 @@ namespace {
 void* coreHandle = nullptr;
 ANativeWindow* windowHandle = nullptr;
 std::string systemDir, saveDir;
+std::atomic<jlong> frameIntervalMillis{16};
 retro_pixel_format pixelFormat = RETRO_PIXEL_FORMAT_0RGB1555;
 std::vector<uint8_t> lastFrame;
 unsigned frameWidth = 0, frameHeight = 0;
@@ -216,6 +217,11 @@ Java_tv_nasarcade_LibretroEngine_nativeStart(JNIEnv* env, jobject thiz, jstring 
     }
     retro_system_av_info avInfo{};
     p_retro_get_system_av_info(&avInfo);
+    if (avInfo.timing.fps > 1.0 && avInfo.timing.fps < 1000.0) {
+        frameIntervalMillis.store(static_cast<jlong>(1000.0 / avInfo.timing.fps + 0.5));
+    } else {
+        frameIntervalMillis.store(16);
+    }
     if (audioInitMethod && engineObject) env->CallVoidMethod(engineObject,audioInitMethod,static_cast<jdouble>(avInfo.timing.sample_rate));
     // Restore the SRAM snapshot downloaded from the NAS, when exposed by the core.
     if (p_retro_get_memory_data && p_retro_get_memory_size) {
@@ -234,6 +240,11 @@ extern "C" JNIEXPORT void JNICALL
 Java_tv_nasarcade_LibretroEngine_nativeRunFrame(JNIEnv*, jobject) {
     std::lock_guard<std::mutex> lock(coreMutex);
     if (p_retro_run) p_retro_run();
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_tv_nasarcade_LibretroEngine_nativeFrameIntervalMillis(JNIEnv*, jobject) {
+    return frameIntervalMillis.load();
 }
 
 extern "C" JNIEXPORT void JNICALL
