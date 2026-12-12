@@ -179,11 +179,16 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         }
         val controlsScroll = ScrollView(this).apply {
             isFillViewport = false
+            isVerticalScrollBarEnabled = true
             addView(controls, ViewGroup.LayoutParams(-1, -2))
         }
         root.addView(status, LinearLayout.LayoutParams(-1, -2))
+        // Keep controls bounded so they cannot measure the video surface down
+        // to zero height on short phone displays or when accessibility scaling
+        // makes the button labels taller.
+        val controlsHeight = (180f * resources.displayMetrics.density).toInt()
+        root.addView(controlsScroll, LinearLayout.LayoutParams(-1, controlsHeight))
         root.addView(surface, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(controlsScroll, LinearLayout.LayoutParams(-1, -2))
         setContentView(root)
 
         io.execute {
@@ -389,7 +394,14 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     }
 
     private fun startCoreIfReady() {
-        if (!startRequested || !surfaceReady || coreStarted || coreStarting || stagedRom == null || coreFile?.exists() != true) return
+        // Surface callbacks can arrive before/after the Start button depending
+        // on Activity recreation. Trust the Surface validity as well as the
+        // callback flag so a ready SurfaceView cannot leave the game waiting.
+        if (!surfaceReady && ::surface.isInitialized && surface.holder.surface.isValid &&
+            surface.width > 0 && surface.height > 0) {
+            surfaceReady = true
+        }
+        if (!startRequested || !surfaceReady || coreStarted || coreStarting || stagedRom == null || coreFile?.isFile != true) return
         coreStarting = true
         status.text = "Loading " + romTitle + " into " + coreId + "…"
         downloadButton.isEnabled = false
