@@ -30,6 +30,34 @@ class GameDatabase(context: Context) :
         // Version 1 is the initial on-device catalog schema.
     }
 
+    /** Replace one source after a successful scan without touching other sources. */
+    @Synchronized
+    fun replaceSource(source: String, games: List<Game>) {
+        require(source == "smb" || source == "romm") { "Unknown library source: $source" }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("games", "source = ?", arrayOf(source))
+            val now = System.currentTimeMillis()
+            games.distinctBy { it.remoteRomPath }.forEach { game ->
+                val values = ContentValues().apply {
+                    put("remote_path", game.remoteRomPath)
+                    put("title", game.title)
+                    put("system", game.system)
+                    put("core_id", game.coreId)
+                    if (game.rommId == null) putNull("romm_id") else put("romm_id", game.rommId)
+                    if (game.rommFileName == null) putNull("romm_file_name") else put("romm_file_name", game.rommFileName)
+                    put("source", source)
+                    put("scanned_at", now)
+                }
+                db.insertOrThrow("games", null, values)
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     @Synchronized
     fun replaceAll(games: List<Game>) {
         val db = writableDatabase
