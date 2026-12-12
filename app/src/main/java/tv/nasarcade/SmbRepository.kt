@@ -64,7 +64,18 @@ class SmbRepository(private val context: Context) {
         }
     }
 
-    /**
+       /** Create each remote folder segment before writing a save file. */
+    fun ensureRemoteDirectories(folder: String) = withShare { share ->
+        val normalized = normalizeRemotePath(folder)
+        if (normalized.isBlank()) return@withShare
+        var current = ""
+        normalized.split('\\').filter { it.isNotBlank() }.forEach { segment ->
+            current = if (current.isEmpty()) segment else current + "\\" + segment
+            if (!share.folderExists(current)) share.mkdir(current)
+        }
+    }
+
+ /**
      * Recursively lists files under the ROM root. SMB directory attributes use
      * FILE_ATTRIBUTE_DIRECTORY (0x10). A depth limit protects against unusual
      * or extremely deep NAS directory trees.
