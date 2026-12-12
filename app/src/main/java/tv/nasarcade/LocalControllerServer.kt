@@ -80,16 +80,19 @@ class LocalControllerServer(
                 while (alive.get()) {
                     val line = reader.readLine() ?: break
                     val parts = line.split(' ')
-                    if (parts.size != 3 || parts[0] != "B") continue
-                    val button = parts[1].toIntOrNull() ?: continue
-                    val down = when (parts[2]) { "1" -> true; "0" -> false; else -> continue }
-                    if (button in 0..RETRO_BUTTON_MAX) onButton(assigned, button, down)
-                    else if (parts.size == 4 && parts[0] == "A") {
-                        val stick = parts[1].toIntOrNull() ?: continue
-                        val axis = parts[2].toIntOrNull() ?: continue
-                        val value = parts[3].toIntOrNull() ?: continue
-                        if (stick in 0..1 && axis in 0..1)
-                            onAnalog(assigned, stick, axis, value.coerceIn(-32767, 32767))
+                    when {
+                        parts.size == 3 && parts[0] == "B" -> {
+                            val button = parts[1].toIntOrNull() ?: continue
+                            val down = when (parts[2]) { "1" -> true; "0" -> false; else -> continue }
+                            if (button in 0..RETRO_BUTTON_MAX) onButton(assigned, button, down)
+                        }
+                        parts.size == 4 && parts[0] == "A" -> {
+                            val stick = parts[1].toIntOrNull() ?: continue
+                            val axis = parts[2].toIntOrNull() ?: continue
+                            val value = parts[3].toIntOrNull() ?: continue
+                            if (stick in 0..1 && axis in 0..1)
+                                onAnalog(assigned, stick, axis, value.coerceIn(-32767, 32767))
+                        }
                     }
                 }
             }
