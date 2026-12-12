@@ -28,7 +28,7 @@ class RomMSaveSync(private val context: Context) {
         localFiles: List<LocalSave>
     ): String {
         require(repository.configured()) { "RomM is not configured." }
-        val deviceId = ensureDevice()
+        var deviceId = ensureDevice()
         val localBySlot = localFiles.filter { it.file.isFile }.associateBy { it.slot }
         val saves = JSONArray()
         localBySlot.values.forEach { local ->
@@ -46,7 +46,15 @@ class RomMSaveSync(private val context: Context) {
             .put("rom_ids", JSONArray().put(rom.id))
             .put("restore_unlisted", true)
             .put("cores", JSONArray().put(coreId))
-        val negotiated = jsonRequest("POST", "/api/sync/negotiate", body.toString())
+        val negotiated = try {
+            jsonRequest("POST", "/api/sync/negotiate", body.toString())
+        } catch (e: Exception) {
+            if (e.message?.contains("HTTP 404") != true) throw e
+            prefs.edit().remove("device_id").apply()
+            deviceId = ensureDevice()
+            body.put("device_id", deviceId)
+            jsonRequest("POST", "/api/sync/negotiate", body.toString())
+        }
         val sessionId = negotiated.optLong("session_id", -1L)
         require(sessionId > 0L) { "RomM did not return a sync session." }
         val operations = negotiated.optJSONArray("operations") ?: JSONArray()
@@ -107,12 +115,17 @@ class RomMSaveSync(private val context: Context) {
     private fun ensureDevice(): String {
         val cached = prefs.getString("device_id", null)
         if (!cached.isNullOrBlank()) return cached
+        val hostname = prefs.getString("hostname", null) ?: run {
+            val created = "nas-arcade-" + UUID.randomUUID().toString().take(8)
+            prefs.edit().putString("hostname", created).apply()
+            created
+        }
         val request = JSONObject()
             .put("name", "NAS Arcade - " + Build.MODEL)
             .put("platform", "android_tv")
             .put("client", "nas-arcade")
             .put("client_version", "0.3.0")
-            .put("hostname", "nas-arcade-" + Build.MODEL.replace(Regex("[^A-Za-z0-9-]"), "-"))
+            .put("hostname", hostname)
             .put("sync_mode", "api")
             .put("capabilities", JSONObject().put("remote_install", false))
             .put("allow_existing", true)
