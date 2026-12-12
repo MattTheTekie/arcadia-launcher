@@ -11,8 +11,8 @@ import java.io.File
 import java.util.EnumSet
 
 /**
- * SMB transfer layer. ROM and save payloads are staged only in cacheDir.
- * The current player does not yet provide a libretro runtime or true streaming.
+ * SMB transfer layer. ROMs are staged in cacheDir; SRAM and serialized states live
+ * in app-private filesDir storage and are synchronized to the share when requested.
  */
 class SmbRepository(private val context: Context) {
     /** Opens the configured share and lists its root to verify authentication and access. */
