@@ -33,6 +33,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private lateinit var engine: LibretroEngine
     private lateinit var surface: SurfaceView
     private lateinit var controlsScroll: ScrollView
+    private lateinit var setupToggle: Button
     private lateinit var status: TextView
     private lateinit var installButton: Button
     private lateinit var startButton: Button
@@ -234,7 +235,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             addView(controls, ViewGroup.LayoutParams(-1, -2))
             visibility = View.GONE
         }
-        val setupToggle = Button(this).apply {
+        setupToggle = Button(this).apply {
             text = "GAME SETUP & OPTIONS  ▾"
             isAllCaps = false
             textSize = 12f
@@ -511,6 +512,8 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                 // Gameplay takes the entire display; controls return when the
                 // game stops or the Activity is paused.
                 status.visibility = android.view.View.GONE
+                startButton.visibility = android.view.View.GONE
+                setupToggle.visibility = android.view.View.GONE
                 controlsScroll.visibility = android.view.View.GONE
                 surface.layoutParams = LinearLayout.LayoutParams(-1, -1, 1f)
                 engine.nativeSetCrtScanlines(scanlineStrength)
@@ -556,6 +559,8 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         coreStarted = false
         startRequested = false
         if (::status.isInitialized) status.visibility = android.view.View.VISIBLE
+        if (::startButton.isInitialized) startButton.visibility = android.view.View.VISIBLE
+        if (::setupToggle.isInitialized) setupToggle.visibility = android.view.View.VISIBLE
         if (::controlsScroll.isInitialized) controlsScroll.visibility = android.view.View.GONE
         if (::surface.isInitialized) surface.layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
         if (!isFinishing && ::downloadButton.isInitialized) {
