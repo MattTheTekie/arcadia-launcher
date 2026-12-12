@@ -4,7 +4,7 @@
     android:background="#080A0F" android:fillViewport="true">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="vertical" android:paddingStart="20dp" android:paddingEnd="20dp"
-        android:paddingTop="22dp" android:paddingBottom="28dp">
+        android:paddingTop="10dp" android:paddingBottom="10dp">
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:text="NAS ARCADE" android:textColor="#F5F6FA" android:textSize="26sp"
             android:textStyle="bold" android:fontFamily="sans-serif" android:letterSpacing="0.04"/>
@@ -17,12 +17,15 @@
             android:textColor="#B3B8C4" android:textSize="12sp" android:layout_marginTop="10dp"/>
         <EditText android:id="@+id/searchField" style="@style/ArcadeEditText"
             android:layout_width="match_parent" android:layout_height="52dp"
-            android:layout_marginTop="16dp" android:hint="Search games or systems"
+            android:layout_marginTop="8dp" android:hint="Search games or systems" android:layout_height="44dp"
             android:drawableStart="@android:drawable/ic_menu_search"
             android:drawablePadding="10dp" android:imeOptions="actionSearch"
             android:inputType="text" android:importantForAutofill="no"/>
-        <FrameLayout android:layout_width="match_parent" android:layout_height="190dp"
-            android:layout_marginTop="16dp" android:background="#171C26">
+        <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:scrollbars="none">
+            <LinearLayout android:id="@+id/consoleCategories" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal"/>
+        </HorizontalScrollView>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="142dp"
+            android:layout_marginTop="8dp" android:background="#171C26">
             <ImageView android:id="@+id/heroArtwork" android:layout_width="match_parent"
                 android:layout_height="match_parent" android:scaleType="centerCrop" android:alpha="0.72"/>
             <View android:layout_width="match_parent" android:layout_height="match_parent"
@@ -45,11 +48,11 @@
             </LinearLayout>
         </FrameLayout>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="YOUR GAMES" style="@style/ShelfHeading" android:layout_marginTop="20dp"/>
+            android:text="YOUR GAMES" style="@style/ShelfHeading" android:layout_marginTop="10dp"/>
         <androidx.recyclerview.widget.RecyclerView android:id="@+id/featuredList"
-            android:layout_width="match_parent" android:layout_height="154dp" android:clipToPadding="false"/>
+            android:layout_width="match_parent" android:layout_height="112dp" android:clipToPadding="false"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="CONTINUE PLAYING" style="@style/ShelfHeading" android:layout_marginTop="14dp"/>
+            android:text="CONTINUE PLAYING" style="@style/ShelfHeading" android:layout_marginTop="6dp"/>
         <androidx.recyclerview.widget.RecyclerView android:id="@+id/continueList"
             android:layout_width="match_parent" android:layout_height="154dp" android:clipToPadding="false"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
