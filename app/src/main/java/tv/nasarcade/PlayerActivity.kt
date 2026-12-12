@@ -108,12 +108,14 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         downloadButton = Button(this).apply {
             text = "Download required game core"
             isEnabled = false
-            setOnClickListener { chooseCoreDownload() }
+            setOnClickListener { ArcadeAudio.uiSound(true)
+chooseCoreDownload() }
         }
         installButton = Button(this).apply {
             text = "Import core file (.so)"
             isEnabled = false
-            setOnClickListener { chooseCore() }
+            setOnClickListener { ArcadeAudio.uiSound(true)
+chooseCore() }
         }
         startButton = Button(this).apply {
             text = "▶  PLAY GAME"
@@ -123,7 +125,8 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             setTextColor(Color.WHITE)
             backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(20, 145, 137))
             setOnClickListener {
-                if (stagedRom == null) {
+                ArcadeAudio.uiSound(true)
+if (stagedRom == null) {
                     status.text = "Your game is still being prepared. Please wait…"
                 } else {
                     startRequested = true
@@ -140,18 +143,21 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         }
         saveStateButton = Button(this).apply {
             text = "Save State"; isEnabled = false
-            setOnClickListener { chooseStateSlot(save = true) }
+            setOnClickListener { ArcadeAudio.uiSound(true)
+chooseStateSlot(save = true) }
         }
         loadStateButton = Button(this).apply {
             text = "Load State"; isEnabled = false
-            setOnClickListener { chooseStateSlot(save = false) }
+            setOnClickListener { ArcadeAudio.uiSound(true)
+chooseStateSlot(save = false) }
         }
         crtButton = Button(this).apply {
             text = "CRT Scanlines: " + when (scanlineStrength) {
                 0 -> "Off"; in 1..35 -> "Light"; in 36..70 -> "Medium"; else -> "Heavy"
             }
             setOnClickListener {
-                val labels = arrayOf("Off", "Light", "Medium", "Heavy")
+                ArcadeAudio.uiSound(true)
+val labels = arrayOf("Off", "Light", "Medium", "Heavy")
                 val values = intArrayOf(0, 25, 55, 85)
                 val selected = values.indexOf(scanlineStrength).coerceAtLeast(0)
                 AlertDialog.Builder(this@PlayerActivity).setTitle("CRT scanline shader")
@@ -167,12 +173,14 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         }
         controllerButton = Button(this).apply {
             text = "Pair Phone Controllers"
-            setOnClickListener { showControllerPairing() }
+            setOnClickListener { ArcadeAudio.uiSound(true)
+showControllerPairing() }
         }
         biosButton = Button(this).apply {
             text = "Import BIOS / Firmware"
             setOnClickListener {
-                val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                ArcadeAudio.uiSound(true)
+val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
                     type = "*/*"
                     putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
@@ -240,7 +248,8 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             isAllCaps = false
             textSize = 12f
             setOnClickListener {
-                val opening = controlsScroll.visibility != View.VISIBLE
+                ArcadeAudio.uiSound(true)
+val opening = controlsScroll.visibility != View.VISIBLE
                 controlsScroll.visibility = if (opening) View.VISIBLE else View.GONE
                 text = if (opening) "HIDE SETUP & OPTIONS  ▴" else "GAME SETUP & OPTIONS  ▾"
             }
@@ -734,7 +743,8 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                 textSize = 15f
                 setTextColor(Color.WHITE)
                 backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(31, 68, 83))
-                setOnClickListener { ArcadeAudio.uiSound(true); action() }
+                setOnClickListener { ArcadeAudio.uiSound(true)
+ArcadeAudio.uiSound(true); action() }
             }
             content.addView(button, LinearLayout.LayoutParams(-1, 52).apply {
                 topMargin = 5
