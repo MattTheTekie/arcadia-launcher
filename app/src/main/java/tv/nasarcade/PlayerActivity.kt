@@ -100,13 +100,16 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             setOnClickListener {
                 if (stagedRom == null) {
                     status.text = "Waiting for ROM download to finish…"
-                } else if (coreFile?.exists() != true) {
-                    status.text = "Download or import the required Libretro core first."
                 } else {
                     startRequested = true
-                    status.text = "Start requested. Waiting for video surface if needed…"
                     refreshStartButton()
-                    startCoreIfReady()
+                    if (coreFile?.isFile != true || coreFile?.length() == 0L) {
+                        status.text = "Choose a Libretro core to install before playing."
+                        chooseCoreDownload()
+                    } else {
+                        status.text = "Start requested. Waiting for video surface if needed…"
+                        startCoreIfReady()
+                    }
                 }
             }
         }
@@ -248,8 +251,10 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                             }
                             downloadButton.isEnabled = true
                             installButton.isEnabled = false
-                            status.text = selected.title + " installed. Press Start Game when ready."
+                            status.text = if (startRequested) "Core installed. Starting " + romTitle + "…"
+                                else selected.title + " installed. Press Start Game when ready."
                             refreshStartButton()
+                            if (startRequested) startCoreIfReady()
                         }
                     } catch (e: Exception) {
                         runOnUiThread {
@@ -260,7 +265,11 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                     }
                 }
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton("Cancel") { _, _ ->
+                startRequested = false
+                refreshStartButton()
+                status.text = romTitle + " is ready. Press Start Game when ready."
+            }
             .show()
     }
 
@@ -340,8 +349,10 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                 rommSyncNotice = rommSyncMessage?.takeIf { it.startsWith("RomM save sync failed:") }
                 runOnUiThread {
                     installButton.isEnabled = false
-                    status.text = "Core installed. Press Start Game when ready. " + (rommSyncMessage ?: "")
+                    status.text = if (startRequested) "Core installed. Starting " + romTitle + "…"
+                        else "Core installed. Press Start Game when ready. " + (rommSyncMessage ?: "")
                     refreshStartButton()
+                    if (startRequested) startCoreIfReady()
                 }
             } catch (e: Exception) {
                 runOnUiThread { status.text = "Core install failed: " + e.message }
@@ -360,7 +371,6 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private fun refreshStartButton() {
         if (!::startButton.isInitialized) return
         startButton.isEnabled = stagedRom?.isFile == true &&
-            coreFile?.let { it.isFile && it.length() > 0L } == true &&
             !coreStarted && !coreStarting && !startRequested
     }
 
