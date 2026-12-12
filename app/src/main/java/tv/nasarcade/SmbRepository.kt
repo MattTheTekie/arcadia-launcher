@@ -81,16 +81,25 @@ class SmbRepository(private val context: Context) {
         }
     }
 
+    /** Upload to a sibling temporary file, then atomically rename over the destination. */
     fun uploadFromCache(cacheFile: File, remotePath: String) = withShare { share ->
         val remote = normalizeRemotePath(remotePath)
-        val handle = share.openFile(
-            remote, EnumSet.of(AccessMask.GENERIC_WRITE), null,
-            SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OVERWRITE_IF, null
-        )
-        handle.use {
-            cacheFile.inputStream().use { source ->
-                it.outputStream.use { target -> source.copyTo(target) }
+        val temporary = remote + ".nasarcade-uploading"
+        try {
+            val handle = share.openFile(
+                temporary, EnumSet.of(AccessMask.GENERIC_WRITE), null,
+                SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OVERWRITE_IF, null
+            )
+            handle.use {
+                cacheFile.inputStream().use { source ->
+                    it.outputStream.use { target -> source.copyTo(target) }
+                }
+                it.flush()
+                it.rename(remote, true)
             }
+        } catch (e: Exception) {
+            runCatching { if (share.fileExists(temporary)) share.rm(temporary) }
+            throw e
         }
     }
 
