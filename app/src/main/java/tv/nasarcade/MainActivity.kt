@@ -64,14 +64,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 if (RomMRepository(this).configured()) {
                     val rommGames = RomMRepository(this).scan().mapNotNull { entry ->
-                        val detected = RomScanner.fromRemotePaths(listOf(entry.fileName)).firstOrNull()
-                            ?: return@mapNotNull null
-                        detected.copy(
-                            title = entry.title,
-                            remoteRomPath = "romm://${entry.id}/${entry.fileName}",
-                            rommId = entry.id,
-                            rommFileName = entry.fileName
-                        )
+                        RomScanner.fromRomM(entry)
                     }
                     games.addAll(rommGames)
                 }
