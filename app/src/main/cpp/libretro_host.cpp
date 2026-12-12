@@ -172,11 +172,23 @@ void releaseSession(JNIEnv* env) {
     audioInitMethod = nullptr;
     audioStopMethod = nullptr;
     javaVm = nullptr;
-    p_retro_run = nullptr;
-    p_retro_unload_game = nullptr;
+    p_retro_init = nullptr;
     p_retro_deinit = nullptr;
+    p_retro_api_version = nullptr;
+    p_retro_get_system_info = nullptr;
+    p_retro_get_system_av_info = nullptr;
+    p_retro_set_environment = nullptr;
+    p_retro_set_video_refresh = nullptr;
+    p_retro_set_audio_sample = nullptr;
+    p_retro_set_audio_sample_batch = nullptr;
+    p_retro_set_input_poll = nullptr;
+    p_retro_set_input_state = nullptr;
+    p_retro_load_game = nullptr;
+    p_retro_unload_game = nullptr;
+    p_retro_run = nullptr;
     p_retro_get_memory_data = nullptr;
     p_retro_get_memory_size = nullptr;
+    frameIntervalMillis.store(16);
 }
 
 extern "C" JNIEXPORT jstring JNICALL
