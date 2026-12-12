@@ -100,6 +100,10 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     }
 
     private fun chooseCoreDownload() {
+        if (coreStarted) {
+            status.text = "Stop the current game before changing its core."
+            return
+        }
         val choices = CoreDownloader.optionsFor(coreId)
         val labels = choices.map { option ->
             option.title + if (CoreDownloader.installed(this, option.id)) " (Installed)" else ""
@@ -136,6 +140,10 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     }
 
     private fun chooseCore() {
+        if (coreStarted) {
+            status.text = "Stop the current game before replacing its core."
+            return
+        }
         val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "application/octet-stream"
@@ -180,14 +188,18 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             if (error != null) { status.text = "Could not start core: " + error; return }
             coreStarted = true
             running.set(true)
+            downloadButton.isEnabled = false
+            installButton.isEnabled = false
             status.text = romTitle + " • Running"
             Thread({
                 var next = SystemClock.elapsedRealtime()
+                val frameIntervalMs = engine.nativeFrameIntervalMillis().coerceIn(5L, 100L)
                 while (running.get()) {
                     engine.nativeRunFrame()
-                    next += 16
+                    next += frameIntervalMs
                     val wait = next - SystemClock.elapsedRealtime()
                     if (wait > 0) SystemClock.sleep(wait)
+                    else if (wait < -250L) next = SystemClock.elapsedRealtime()
                 }
             }, "NAS-Arcade-Emulation").start()
             surface.requestFocus()
@@ -199,6 +211,10 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         running.set(false)
         try { engine.nativeStop(saveFile!!.absolutePath) } catch (_: Exception) { }
         coreStarted = false
+        if (!isFinishing && ::downloadButton.isInitialized) {
+            downloadButton.isEnabled = stagedRom != null
+            installButton.isEnabled = coreFile?.exists() != true
+        }
         io.execute {
             try {
                 val save = saveFile
