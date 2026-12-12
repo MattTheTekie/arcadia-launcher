@@ -87,10 +87,14 @@ class LocalControllerServer(
             }
         } catch (_: Exception) {
         } finally {
-            if (assigned > 0) {
-                clients.remove(assigned)
-                sockets.remove(assigned)
-                for (button in 0..RETRO_BUTTON_MAX) onButton(assigned, button, false)
+            if (assigned > 0) synchronized(clients) {
+                // Release the port before another client can reserve it, so an
+                // old disconnect cannot clear a newly connected player's keys.
+                if (clients[assigned] === Thread.currentThread()) {
+                    clients.remove(assigned)
+                    sockets.remove(assigned)
+                    for (button in 0..RETRO_BUTTON_MAX) onButton(assigned, button, false)
+                }
             }
         }
     }
@@ -98,9 +102,15 @@ class LocalControllerServer(
     override fun close() {
         alive.set(false)
         try { server?.close() } catch (_: Exception) { }
-        sockets.values.forEach { try { it.close() } catch (_: Exception) { } }
-        sockets.clear()
-        clients.clear()
+        synchronized(clients) {
+            sockets.values.forEach { try { it.close() } catch (_: Exception) { } }
+            val activePorts = clients.keys.toList()
+            sockets.clear()
+            clients.clear()
+            activePorts.forEach { port ->
+                for (button in 0..RETRO_BUTTON_MAX) onButton(port, button, false)
+            }
+        }
     }
 
     companion object {
