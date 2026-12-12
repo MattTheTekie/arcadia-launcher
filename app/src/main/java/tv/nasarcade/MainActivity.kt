@@ -105,8 +105,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun filterLibrary(rawQuery: String) {
         val query = rawQuery.trim()
+        val activeSystem = selectedSystem?.trim()?.lowercase()
         val matches = allGames.filter { game ->
-            (selectedSystem == null || game.system.equals(selectedSystem, true)) &&
+            (activeSystem == null || game.system.trim().lowercase() == activeSystem) &&
                 (query.isEmpty() || game.title.contains(query, true) ||
                     game.system.contains(query, true) || game.coreId.contains(query, true))
         }
@@ -129,11 +130,21 @@ class MainActivity : AppCompatActivity() {
 
     private fun rebuildConsoleCategories() {
         if (!::categoryRow.isInitialized) return
-        val systems = allGames.map { it.system.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
+        val systemCounts = allGames.asSequence()
+            .map { it.system.trim() }
+            .filter { it.isNotEmpty() }
+            .groupingBy { it.lowercase() }
+            .eachCount()
+        val systems = allGames.map { it.system.trim() }
+            .filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }
+            .sortedBy { it.lowercase() }
         categoryRow.removeAllViews()
         (listOf<String?>(null) + systems).forEach { system ->
+            val count = if (system == null) allGames.size
+                else systemCounts[system.lowercase()] ?: 0
             val button = Button(this).apply {
-                text = system ?: "All consoles"
+                text = if (system == null) "All ($count)" else "$system ($count)"
                 isAllCaps = false
                 minHeight = 0
                 minimumHeight = 0
