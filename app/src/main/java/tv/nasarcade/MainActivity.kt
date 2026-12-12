@@ -133,7 +133,7 @@ class MainActivity : AppCompatActivity() {
         val overlay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(android.graphics.Color.rgb(7, 10, 18)); alpha = 0f }
         val logo = ImageView(this).apply { setImageResource(R.drawable.ic_nas_arcade); scaleType = ImageView.ScaleType.FIT_CENTER }
         overlay.addView(logo, LinearLayout.LayoutParams(112, 112))
-        val title = TextView(this).apply { text = "NAS ARCADE"; setTextColor(android.graphics.Color.rgb(63, 232, 211)); textSize = 27f; typeface = Typeface.create("monospace", Typeface.BOLD); letterSpacing = 0.12f; gravity = Gravity.CENTER }
+        val title = TextView(this).apply { text = "NAS ARCADE"; setTextColor(android.graphics.Color.rgb(63, 232, 211)); textSize = 18f; typeface = if (android.os.Build.VERSION.SDK_INT >= 26) resources.getFont(R.font.press_start_2p) else Typeface.MONOSPACE; letterSpacing = 0.12f; gravity = Gravity.CENTER }
         overlay.addView(title, LinearLayout.LayoutParams(-2, -2).apply { topMargin = 20 })
         val subtitle = TextView(this).apply { text = "POWERING UP YOUR GAME ROOM"; setTextColor(android.graphics.Color.LTGRAY); textSize = 11f; typeface = Typeface.MONOSPACE; letterSpacing = 0.10f; gravity = Gravity.CENTER }
         overlay.addView(subtitle, LinearLayout.LayoutParams(-2, -2).apply { topMargin = 12 })
