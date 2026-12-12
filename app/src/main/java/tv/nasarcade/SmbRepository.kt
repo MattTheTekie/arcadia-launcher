@@ -22,7 +22,7 @@ class SmbRepository(private val context: Context) {
         require(host.isNotBlank() && shareName.isNotBlank()) { "Configure SMB host and share first." }
         val auth = AuthenticationContext(
             p.getString("username", "") ?: "",
-            (p.getString("password", "") ?: "").toCharArray(),
+            SmbCredentialStore.get(context).toCharArray(),
             p.getString("domain", "") ?: ""
         )
         SMBClient().use { client ->
