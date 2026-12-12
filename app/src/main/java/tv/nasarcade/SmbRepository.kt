@@ -99,6 +99,6 @@ class SmbRepository(private val context: Context) {
         path.replace('\\', '/').trim('/').replace('/', '\\')
 
     private companion object {
-        const val DIRECTORY_ATTRIBUTE = 0x10
+        const val DIRECTORY_ATTRIBUTE = 0x10L
     }
 }
