@@ -1,83 +1,74 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="#08090D" android:fillViewport="true">
+    android:background="#080A0F" android:fillViewport="true">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:paddingStart="18dp" android:paddingEnd="18dp"
+        android:orientation="vertical" android:paddingStart="20dp" android:paddingEnd="20dp"
         android:paddingTop="22dp" android:paddingBottom="28dp">
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="NAS ARCADE" android:textColor="#F5F5F7" android:textSize="25sp"
-            android:textStyle="bold" android:fontFamily="sans-serif-condensed"
-            android:letterSpacing="0.08"/>
+            android:text="NAS ARCADE" android:textColor="#F5F6FA" android:textSize="26sp"
+            android:textStyle="bold" android:fontFamily="sans-serif" android:letterSpacing="0.04"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="YOUR GAME LIBRARY" android:textColor="#777B86" android:textSize="11sp"
-            android:textStyle="bold" android:letterSpacing="0.16" android:layout_marginTop="5dp"/>
+            android:text="YOUR COLLECTION, IN ONE PLACE" android:textColor="#858B99"
+            android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.12"
+            android:layout_marginTop="4dp"/>
         <TextView android:id="@+id/status" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:text="Loading collection…"
-            android:textColor="#A5A8B1" android:textSize="12sp" android:layout_marginTop="8dp"/>
-        <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:scrollbars="none" android:layout_marginTop="12dp">
-            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:orientation="horizontal">
-                <Button android:id="@+id/searchButton" android:text="Search" style="@style/UtilityButton"/>
-                <Button android:id="@+id/collectionButton" android:text="Collection" style="@style/UtilityButton"/>
-                <Button android:id="@+id/systemButton" android:text="System" style="@style/UtilityButton"/>
-                <Button android:id="@+id/settingsButton" android:text="Settings" style="@style/UtilityButton"/>
-            </LinearLayout>
-        </HorizontalScrollView>
+            android:layout_height="wrap_content" android:text="Loading your library…"
+            android:textColor="#B3B8C4" android:textSize="12sp" android:layout_marginTop="10dp"/>
+        <EditText android:id="@+id/searchField" style="@style/ArcadeEditText"
+            android:layout_width="match_parent" android:layout_height="52dp"
+            android:layout_marginTop="16dp" android:hint="Search games or systems"
+            android:drawableStart="@android:drawable/ic_menu_search"
+            android:drawablePadding="10dp" android:imeOptions="actionSearch"
+            android:inputType="text" android:importantForAutofill="no"/>
         <FrameLayout android:layout_width="match_parent" android:layout_height="190dp"
-            android:layout_marginTop="12dp" android:background="#171A22">
+            android:layout_marginTop="16dp" android:background="#171C26">
             <ImageView android:id="@+id/heroArtwork" android:layout_width="match_parent"
                 android:layout_height="match_parent" android:scaleType="centerCrop" android:alpha="0.72"/>
             <View android:layout_width="match_parent" android:layout_height="match_parent"
                 android:background="@drawable/hero_scrim"/>
             <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
                 android:orientation="vertical" android:gravity="bottom" android:padding="18dp">
-                <TextView android:text="NOW SELECTED" android:textColor="#32D3D5"
-                    android:textSize="10sp" android:textStyle="bold" android:letterSpacing="0.16"
+                <TextView android:text="SELECTED GAME" android:textColor="#35D0D2"
+                    android:textSize="10sp" android:textStyle="bold" android:letterSpacing="0.12"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
                 <TextView android:id="@+id/heroTitle" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:text="SELECT A GAME"
+                    android:layout_height="wrap_content" android:text="Choose a game"
                     android:textColor="#FFFFFF" android:textSize="25sp" android:textStyle="bold"
-                    android:fontFamily="sans-serif-condensed" android:maxLines="1" android:ellipsize="end"
-                    android:layout_marginTop="5dp"/>
+                    android:maxLines="1" android:ellipsize="end" android:layout_marginTop="5dp"/>
                 <TextView android:id="@+id/heroMeta" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:text="PLATFORM • CORE"
-                    android:textColor="#D1D3D8" android:textSize="11sp" android:layout_marginTop="4dp"/>
+                    android:layout_height="wrap_content" android:text="SYSTEM • CORE"
+                    android:textColor="#D1D5DE" android:textSize="12sp" android:layout_marginTop="4dp"/>
                 <TextView android:id="@+id/heroDescription" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:text="Tap a game below to play"
-                    android:textColor="#C4C7CF" android:textSize="11sp" android:layout_marginTop="7dp"/>
+                    android:layout_height="wrap_content" android:text="Select a game to play"
+                    android:textColor="#C4C9D3" android:textSize="12sp" android:layout_marginTop="7dp"/>
             </LinearLayout>
         </FrameLayout>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="FEATURED" style="@style/ShelfHeading" android:layout_marginTop="20dp"/>
+            android:text="YOUR GAMES" style="@style/ShelfHeading" android:layout_marginTop="20dp"/>
         <androidx.recyclerview.widget.RecyclerView android:id="@+id/featuredList"
-            android:layout_width="match_parent" android:layout_height="154dp"
-            android:clipToPadding="false"/>
+            android:layout_width="match_parent" android:layout_height="154dp" android:clipToPadding="false"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:text="CONTINUE PLAYING" style="@style/ShelfHeading" android:layout_marginTop="14dp"/>
         <androidx.recyclerview.widget.RecyclerView android:id="@+id/continueList"
-            android:layout_width="match_parent" android:layout_height="154dp"
-            android:clipToPadding="false"/>
+            android:layout_width="match_parent" android:layout_height="154dp" android:clipToPadding="false"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:text="RECENTLY ADDED" style="@style/ShelfHeading" android:layout_marginTop="14dp"/>
         <androidx.recyclerview.widget.RecyclerView android:id="@+id/recentList"
-            android:layout_width="match_parent" android:layout_height="154dp"
-            android:clipToPadding="false"/>
+            android:layout_width="match_parent" android:layout_height="154dp" android:clipToPadding="false"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="LIBRARY SOURCES" android:textColor="#777B86" android:textSize="11sp"
-            android:textStyle="bold" android:letterSpacing="0.14" android:layout_marginTop="18dp"/>
+            android:text="LIBRARY" android:textColor="#858B99" android:textSize="11sp"
+            android:textStyle="bold" android:letterSpacing="0.12" android:layout_marginTop="18dp"/>
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="horizontal">
-            <Button android:id="@+id/connectButton" android:text="Connect SMB" style="@style/UtilityButton"/>
-            <Button android:id="@+id/rommButton" android:text="RomM" style="@style/UtilityButton"/>
-            <Button android:id="@+id/scanButton" android:text="Scan" style="@style/UtilityButton"/>
-        </LinearLayout>
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="horizontal">
-            <Button android:id="@+id/playlistsButton" android:text="Playlists" style="@style/UtilityButton"/>
-            <Button android:id="@+id/mediaButton" android:text="Media" style="@style/UtilityButton"/>
-            <Button android:id="@+id/controllerButton" android:text="Phone Controller" style="@style/UtilityButton"/>
+            android:orientation="horizontal" android:layout_marginTop="6dp">
+            <Button android:id="@+id/connectButton" android:text="SMB" style="@style/UtilityButton"
+                android:layout_width="0dp" android:layout_weight="1"/>
+            <Button android:id="@+id/rommButton" android:text="RomM" style="@style/UtilityButton"
+                android:layout_width="0dp" android:layout_weight="1"/>
+            <Button android:id="@+id/scanButton" android:text="Refresh" style="@style/UtilityButton"
+                android:layout_width="0dp" android:layout_weight="1"/>
+            <Button android:id="@+id/controllerButton" android:text="Controller" style="@style/UtilityButton"
+                android:layout_width="0dp" android:layout_weight="1"/>
         </LinearLayout>
     </LinearLayout>
 </ScrollView>
