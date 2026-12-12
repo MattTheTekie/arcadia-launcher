@@ -458,6 +458,8 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         KeyEvent.KEYCODE_BUTTON_R1 -> 11
         KeyEvent.KEYCODE_BUTTON_L2 -> 12
         KeyEvent.KEYCODE_BUTTON_R2 -> 13
+        KeyEvent.KEYCODE_BUTTON_THUMBL -> 14
+        KeyEvent.KEYCODE_BUTTON_THUMBR -> 15
         else -> null
     }
 
