@@ -15,6 +15,8 @@
 #include <vector>
 #include <mutex>
 #include <iterator>
+#include <unordered_map>
+#include <cstdarg>
 #include "libretro.h"
 
 #define LOG_TAG "NasArcadeLibretro"
@@ -24,6 +26,7 @@ namespace {
 void* coreHandle = nullptr;
 ANativeWindow* windowHandle = nullptr;
 std::string systemDir, saveDir;
+std::unordered_map<std::string, std::string> coreOptions;
 std::atomic<jlong> frameIntervalMillis{16};
 std::atomic<int> crtScanlineStrength{0};
 EGLDisplay eglDisplay = EGL_NO_DISPLAY;
@@ -295,10 +298,81 @@ int16_t input_state_cb(unsigned port, unsigned device, unsigned index, unsigned 
     return 0;
 }
 
+void coreLog(enum retro_log_level level, const char* format, ...) {
+    if (!format) return;
+    int priority = ANDROID_LOG_DEBUG;
+    if (level == RETRO_LOG_ERROR) priority = ANDROID_LOG_ERROR;
+    else if (level == RETRO_LOG_WARN) priority = ANDROID_LOG_WARN;
+    else if (level == RETRO_LOG_INFO) priority = ANDROID_LOG_INFO;
+    char message[1024];
+    va_list args;
+    va_start(args, format);
+    vsnprintf(message, sizeof(message), format, args);
+    va_end(args);
+    __android_log_print(priority, LOG_TAG, "%s", message);
+}
+
+std::string optionDefault(const char* raw) {
+    if (!raw) return {};
+    const std::string definition(raw);
+    const size_t separator = definition.find(';');
+    if (separator == std::string::npos) return {};
+    const size_t start = definition.find_first_not_of(" \\t", separator + 1);
+    if (start == std::string::npos) return {};
+    const size_t end = definition.find('|', start);
+    return definition.substr(start, end == std::string::npos ? std::string::npos : end - start);
+}
+
 bool environment_cb(unsigned cmd, void* data) {
     switch (cmd) {
         case RETRO_ENVIRONMENT_GET_CAN_DUPE:
+            if (!data) return false;
             *static_cast<bool*>(data)=true; return true;
+        case RETRO_ENVIRONMENT_GET_INPUT_DEVICE_CAPABILITIES:
+            if (!data) return false;
+            *static_cast<uint64_t*>(data) =
+                (1ULL << RETRO_DEVICE_JOYPAD) | (1ULL << RETRO_DEVICE_ANALOG);
+            return true;
+        case RETRO_ENVIRONMENT_GET_LANGUAGE:
+            if (!data) return false;
+            *static_cast<retro_language*>(data) = RETRO_LANGUAGE_ENGLISH;
+            return true;
+        case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
+            if (!data) return false;
+            static_cast<retro_log_callback*>(data)->log = coreLog;
+            return true;
+        case RETRO_ENVIRONMENT_SET_VARIABLES: {
+            if (!data) return false;
+            auto* variables = static_cast<retro_variable*>(data);
+            for (size_t i = 0; variables[i].key; ++i) {
+                const std::string key(variables[i].key);
+                if (coreOptions.find(key) == coreOptions.end())
+                    coreOptions[key] = optionDefault(variables[i].value);
+            }
+            return true;
+        }
+        case RETRO_ENVIRONMENT_GET_VARIABLE: {
+            if (!data) return false;
+            auto* variable = static_cast<retro_variable*>(data);
+            if (!variable->key) return false;
+            const auto found = coreOptions.find(variable->key);
+            if (found == coreOptions.end()) return false;
+            variable->value = found->second.c_str();
+            return true;
+        }
+        case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
+            if (!data) return false;
+            *static_cast<bool*>(data) = false;
+            return true;
+        case RETRO_ENVIRONMENT_SET_VARIABLE: {
+            if (!data) return false;
+            const auto* variable = static_cast<const retro_variable*>(data);
+            if (!variable->key || !variable->value) return false;
+            const auto found = coreOptions.find(variable->key);
+            if (found == coreOptions.end()) return false;
+            found->second = variable->value;
+            return true;
+        }
         case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT: {
             const auto requested=*static_cast<retro_pixel_format*>(data);
             if (requested != RETRO_PIXEL_FORMAT_0RGB1555 &&
@@ -374,6 +448,7 @@ void releaseSession(JNIEnv* env) {
     p_retro_unserialize = nullptr;
     frameIntervalMillis.store(16);
     pendingAudioSamples.clear();
+    coreOptions.clear();
     pixelFormat = RETRO_PIXEL_FORMAT_0RGB1555;
     for (int port = 0; port < 4; ++port) {
         for (int button = 0; button <= RETRO_DEVICE_ID_JOYPAD_R3; ++button)
