@@ -52,6 +52,11 @@ class ControllerActivity : AppCompatActivity() {
     }
 
     private fun connect(host: String, pin: String) {
+        if (host.isBlank() || !pin.matches(Regex("\\d{6}"))) {
+            status.text = "Enter the TV IP address and its six-digit pairing PIN."
+            return
+        }
+        closeConnection()
         status.text = "Connecting…"
         io.execute {
             try {
@@ -73,6 +78,9 @@ class ControllerActivity : AppCompatActivity() {
                 }
             } catch (e: Exception) {
                 connected = false
+                try { controllerSocket?.close() } catch (_: Exception) { }
+                controllerSocket = null
+                writer = null
                 runOnUiThread { status.text = "Connection failed: " + (e.message ?: "check IP and PIN") }
             }
         }
@@ -120,6 +128,16 @@ class ControllerActivity : AppCompatActivity() {
         controls.addView(utility)
     }
 
+    private fun closeConnection() {
+        connected = false
+        synchronized(writerLock) {
+            try { writer?.close() } catch (_: Exception) { }
+            writer = null
+            try { controllerSocket?.close() } catch (_: Exception) { }
+            controllerSocket = null
+        }
+    }
+
     private fun send(id: Int, down: Boolean) {
         if (!connected) return
         synchronized(writerLock) {
@@ -135,13 +153,7 @@ class ControllerActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        connected = false
-        synchronized(writerLock) {
-            writer?.close()
-            writer = null
-        }
-        try { controllerSocket?.close() } catch (_: Exception) { }
-        controllerSocket = null
+        closeConnection()
         io.shutdownNow()
         super.onDestroy()
     }
