@@ -29,7 +29,7 @@ class RomScannerTest {
         val games = RomScanner.fromRemotePaths(listOf(
             "ROMs/game.nes",
             "ROMs/game.nes",
-            "ROMs/readme.md"
+            "ROMs/readme.txt"
         ))
         assertEquals(1, games.size)
     }
