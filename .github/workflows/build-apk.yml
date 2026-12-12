@@ -40,6 +40,7 @@ jobs:
           mkdir -p app/src/main/jniLibs/arm64-v8a app/src/main/assets/licenses
           install -m 0644 fceumm-src/fceumm_libretro.so app/src/main/jniLibs/arm64-v8a/libfceumm_libretro.so
           install -m 0644 fceumm-src/Copying app/src/main/assets/licenses/FCEUMM-COPYING.txt
+          tar --exclude=.git -czf fceumm-source-arm64.tar.gz fceumm-src
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -49,6 +50,14 @@ jobs:
         run: gradle --no-daemon :app:testDebugUnitTest
       - name: Build APK
         run: gradle --no-daemon :app:assembleDebug
+      - name: Upload FCEUmm corresponding source
+        uses: actions/upload-artifact@v4
+        with:
+          name: fceumm-source-arm64
+          path: fceumm-source-arm64.tar.gz
+          if-no-files-found: error
+          retention-days: 90
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
