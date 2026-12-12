@@ -53,6 +53,8 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         engine = LibretroEngine()
         romTitle = intent.getStringExtra("title") ?: "Game"
         coreId = intent.getStringExtra("coreId") ?: ""
+        scanlineStrength = getSharedPreferences("video", MODE_PRIVATE)
+            .getInt("crt_scanlines", 0).coerceIn(0, 100)
         val romPath = intent.getStringExtra("romPath") ?: run { finish(); return }
         rommId = intent.getLongExtra("rommId", -1L).takeIf { it > 0L }
         rommFileName = intent.getStringExtra("rommFileName")
@@ -97,7 +99,9 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             setOnClickListener { chooseStateSlot(save = false) }
         }
         crtButton = Button(this).apply {
-            text = "CRT Scanlines: Off"
+            text = "CRT Scanlines: " + when (scanlineStrength) {
+                0 -> "Off"; in 1..35 -> "Light"; in 36..70 -> "Medium"; else -> "Heavy"
+            }
             setOnClickListener {
                 val labels = arrayOf("Off", "Light", "Medium", "Heavy")
                 val values = intArrayOf(0, 25, 55, 85)
@@ -105,6 +109,8 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                 AlertDialog.Builder(this@PlayerActivity).setTitle("CRT scanline shader")
                     .setSingleChoiceItems(labels, selected) { dialog, which ->
                         scanlineStrength = values[which]
+                        getSharedPreferences("video", MODE_PRIVATE).edit()
+                            .putInt("crt_scanlines", scanlineStrength).apply()
                         engine.nativeSetCrtScanlines(scanlineStrength)
                         text = "CRT Scanlines: " + labels[which]
                         dialog.dismiss()
