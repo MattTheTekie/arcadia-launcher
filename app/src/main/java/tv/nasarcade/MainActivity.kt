@@ -8,6 +8,12 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.FrameLayout
+import android.view.Gravity
+import android.view.View
+import android.graphics.Typeface
+import android.os.Handler
+import android.os.Looper
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -29,10 +35,12 @@ class MainActivity : AppCompatActivity() {
     private var allGames: List<Game> = emptyList()
     private val io = Executors.newSingleThreadExecutor()
     private val database by lazy { GameDatabase(this) }
+    private var bootComplete = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        showBootSequence()
         status = findViewById(R.id.status)
         heroTitle = findViewById(R.id.heroTitle)
         heroMeta = findViewById(R.id.heroMeta)
@@ -41,14 +49,17 @@ class MainActivity : AppCompatActivity() {
         searchField = findViewById(R.id.searchField)
         categoryRow = findViewById(R.id.consoleCategories)
         val mainScroll = findViewById<android.widget.ScrollView>(R.id.mainScroll)
-        findViewById<Button>(R.id.navHome).setOnClickListener { mainScroll.smoothScrollTo(0, 0) }
+        findViewById<Button>(R.id.navHome).setOnClickListener { ArcadeAudio.uiSound(true); mainScroll.smoothScrollTo(0, 0) }
         findViewById<Button>(R.id.navLibrary).setOnClickListener {
+            ArcadeAudio.uiSound(true)
             mainScroll.smoothScrollTo(0, findViewById<RecyclerView>(R.id.featuredList).top)
         }
         findViewById<Button>(R.id.navSystems).setOnClickListener {
+            ArcadeAudio.uiSound(true)
             mainScroll.smoothScrollTo(0, categoryRow.top)
         }
         findViewById<Button>(R.id.navSettings).setOnClickListener {
+            ArcadeAudio.uiSound(true)
             mainScroll.smoothScrollTo(0, findViewById<Button>(R.id.connectButton).top)
         }
         window.decorView.systemUiVisibility = (android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
@@ -79,13 +90,16 @@ class MainActivity : AppCompatActivity() {
             override fun afterTextChanged(s: Editable?) = Unit
         })
         findViewById<Button>(R.id.connectButton).setOnClickListener {
+            ArcadeAudio.uiSound(true)
             SmbSettingsActivity.show(this) { scanLibrary() }
         }
         findViewById<Button>(R.id.rommButton).setOnClickListener {
+            ArcadeAudio.uiSound(true)
             RomMSettingsActivity.show(this) { scanLibrary() }
         }
-        findViewById<Button>(R.id.scanButton).setOnClickListener { scanLibrary() }
+        findViewById<Button>(R.id.scanButton).setOnClickListener { ArcadeAudio.uiSound(true); scanLibrary() }
         findViewById<Button>(R.id.controllerButton).setOnClickListener {
+            ArcadeAudio.uiSound(true)
             startActivity(Intent(this, ControllerActivity::class.java))
         }
 
@@ -99,6 +113,22 @@ class MainActivity : AppCompatActivity() {
         scanLibrary()
     }
 
+    private fun showBootSequence() {
+        val host = findViewById<FrameLayout>(android.R.id.content)
+        val overlay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(android.graphics.Color.rgb(7, 10, 18)); alpha = 0f }
+        val logo = ImageView(this).apply { setImageResource(R.drawable.ic_nas_arcade); scaleType = ImageView.ScaleType.FIT_CENTER }
+        overlay.addView(logo, LinearLayout.LayoutParams(112, 112))
+        val title = TextView(this).apply { text = "NAS ARCADE"; setTextColor(android.graphics.Color.rgb(63, 232, 211)); textSize = 27f; typeface = Typeface.create("monospace", Typeface.BOLD); letterSpacing = 0.12f; gravity = Gravity.CENTER }
+        overlay.addView(title, LinearLayout.LayoutParams(-2, -2).apply { topMargin = 20 })
+        val subtitle = TextView(this).apply { text = "POWERING UP YOUR GAME ROOM"; setTextColor(android.graphics.Color.LTGRAY); textSize = 11f; typeface = Typeface.MONOSPACE; letterSpacing = 0.10f; gravity = Gravity.CENTER }
+        overlay.addView(subtitle, LinearLayout.LayoutParams(-2, -2).apply { topMargin = 12 })
+        val progress = View(this).apply { setBackgroundColor(android.graphics.Color.rgb(53, 208, 210)) }
+        overlay.addView(progress, LinearLayout.LayoutParams(180, 4).apply { topMargin = 28 })
+        host.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+        overlay.animate().alpha(1f).setDuration(450).start()
+        logo.scaleX = 0.75f; logo.scaleY = 0.75f; logo.animate().scaleX(1f).scaleY(1f).setDuration(850).start()
+        Handler(Looper.getMainLooper()).postDelayed({ overlay.animate().alpha(0f).setDuration(350).withEndAction { host.removeView(overlay); bootComplete = true; ArcadeAudio.startMusic() }.start() }, 2400)
+    }
     private fun bindShelf(id: Int, shelfAdapter: GameAdapter) {
         findViewById<RecyclerView>(id).apply {
             layoutManager = LinearLayoutManager(this@MainActivity, RecyclerView.HORIZONTAL, false)
@@ -163,7 +193,7 @@ class MainActivity : AppCompatActivity() {
                 textSize = 12f
                 setTextColor(android.graphics.Color.WHITE)
                 setBackgroundTintList(android.content.res.ColorStateList.valueOf(if (selectedSystem.equals(system, true)) android.graphics.Color.rgb(35, 151, 158) else android.graphics.Color.rgb(39, 45, 57)))
-                setOnClickListener { selectedSystem = system; rebuildConsoleCategories(); filterLibrary(searchField.text.toString()) }
+                setOnClickListener { ArcadeAudio.uiSound(true); selectedSystem = system; rebuildConsoleCategories(); filterLibrary(searchField.text.toString()) }
             }
             categoryRow.addView(button, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, (36 * resources.displayMetrics.density).toInt()).apply { marginEnd = (8 * resources.displayMetrics.density).toInt() })
         }
@@ -206,7 +236,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() { super.onResume(); if (bootComplete) ArcadeAudio.startMusic() }
+
+    override fun onPause() { ArcadeAudio.stopMusic(); super.onPause() }
+
     override fun onDestroy() {
+        ArcadeAudio.release()
         io.shutdown()
         super.onDestroy()
     }
