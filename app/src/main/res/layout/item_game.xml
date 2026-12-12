@@ -1,16 +1,7 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:orientation="vertical" android:focusable="true" android:focusableInTouchMode="true"
-    android:clickable="true" android:background="@drawable/game_card"
-    android:padding="14dp" android:layout_marginEnd="12dp"
-    android:layout_width="218dp" android:layout_height="146dp">
-    <TextView android:id="@+id/gameSystem" android:text="SYSTEM"
-        android:textColor="@color/accent" android:textSize="11sp"
-        android:textStyle="bold" android:letterSpacing="0.12"
-        android:layout_width="match_parent" android:layout_height="wrap_content"/>
-    <View android:layout_width="34dp" android:layout_height="3dp"
-        android:background="@color/accent" android:layout_marginTop="10dp"/>
-    <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
-    <TextView android:id="@+id/gameTitle" android:textColor="@color/text_primary"
-        android:textSize="17sp" android:textStyle="bold" android:maxLines="2"
-        android:ellipsize="end" android:layout_width="match_parent" android:layout_height="wrap_content"/>
-</LinearLayout>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:focusable="true" android:focusableInTouchMode="true" android:clickable="true" android:background="@drawable/game_card" android:layout_marginEnd="12dp" android:layout_width="248dp" android:layout_height="132dp">
+ <ImageView android:id="@+id/gameArtwork" android:scaleType="centerCrop" android:layout_width="match_parent" android:layout_height="match_parent"/>
+ <TextView android:id="@+id/artPlaceholder" android:text="?" android:textColor="@color/text_primary" android:textSize="46sp" android:textStyle="bold" android:gravity="center" android:background="@drawable/art_placeholder" android:layout_width="match_parent" android:layout_height="match_parent"/>
+ <View android:background="@drawable/card_scrim" android:layout_width="match_parent" android:layout_height="match_parent"/>
+ <TextView android:id="@+id/gameSystem" android:text="SNES" android:textColor="@color/text_primary" android:textSize="10sp" android:textStyle="bold" android:gravity="center" android:background="@drawable/platform_badge" android:paddingStart="8dp" android:paddingEnd="8dp" android:layout_gravity="top|end" android:layout_margin="8dp" android:layout_width="wrap_content" android:layout_height="22dp"/>
+ <TextView android:id="@+id/gameTitle" android:textColor="@color/text_primary" android:textSize="16sp" android:textStyle="bold" android:maxLines="2" android:ellipsize="end" android:shadowColor="#CC000000" android:shadowRadius="5" android:shadowDx="1" android:shadowDy="1" android:layout_gravity="bottom" android:padding="10dp" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+</FrameLayout>
