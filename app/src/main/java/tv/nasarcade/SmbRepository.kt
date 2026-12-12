@@ -94,7 +94,7 @@ class SmbRepository(private val context: Context) {
                 val name = entry.fileName
                 if (name == "." || name == ".." || name.isBlank()) return@forEach
                 val child = if (normalized.isBlank()) name else "$normalized/$name"
-                if ((entry.fileAttributes and DIRECTORY_ATTRIBUTE) != 0) {
+                if ((entry.fileAttributes and DIRECTORY_ATTRIBUTE) != 0L) {
                     if (depth < maxDepth) walk(child, depth + 1)
                 } else {
                     results += child
