@@ -11,6 +11,7 @@ import android.view.SurfaceView
 import android.app.AlertDialog
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import java.io.File
@@ -160,16 +161,28 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             isFocusable = true
             isFocusableInTouchMode = true
         }
+        // The video surface must be visible and measured before nativeStart().
+        // Previously all controls were placed before the weighted SurfaceView;
+        // on phones the controls could consume the available height and leave
+        // the surface at zero height, so surfaceCreated() never arrived.
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(startButton, LinearLayout.LayoutParams(-1, -2))
+            addView(downloadButton, LinearLayout.LayoutParams(-1, -2))
+            addView(installButton, LinearLayout.LayoutParams(-1, -2))
+            addView(saveStateButton, LinearLayout.LayoutParams(-1, -2))
+            addView(loadStateButton, LinearLayout.LayoutParams(-1, -2))
+            addView(crtButton, LinearLayout.LayoutParams(-1, -2))
+            addView(controllerButton, LinearLayout.LayoutParams(-1, -2))
+            addView(biosButton, LinearLayout.LayoutParams(-1, -2))
+        }
+        val controlsScroll = ScrollView(this).apply {
+            isFillViewport = false
+            addView(controls, ScrollView.LayoutParams(-1, -2))
+        }
         root.addView(status, LinearLayout.LayoutParams(-1, -2))
-        root.addView(startButton, LinearLayout.LayoutParams(-1, -2))
-        root.addView(downloadButton, LinearLayout.LayoutParams(-1, -2))
-        root.addView(installButton, LinearLayout.LayoutParams(-1, -2))
-        root.addView(saveStateButton, LinearLayout.LayoutParams(-1, -2))
-        root.addView(loadStateButton, LinearLayout.LayoutParams(-1, -2))
-        root.addView(crtButton, LinearLayout.LayoutParams(-1, -2))
-        root.addView(controllerButton, LinearLayout.LayoutParams(-1, -2))
-        root.addView(biosButton, LinearLayout.LayoutParams(-1, -2))
         root.addView(surface, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(controlsScroll, LinearLayout.LayoutParams(-1, -2))
         setContentView(root)
 
         io.execute {
