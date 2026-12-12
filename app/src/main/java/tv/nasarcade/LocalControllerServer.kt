@@ -53,14 +53,17 @@ class LocalControllerServer(
                     client.getOutputStream().write("DENIED\n".toByteArray())
                     return
                 }
-                assigned = (1..3).firstOrNull { !clients.containsKey(it) } ?: run {
+                assigned = synchronized(clients) {
+                    (1..3).firstOrNull { !clients.containsKey(it) }?.also {
+                        clients[it] = Thread.currentThread()
+                        sockets[it] = client
+                    } ?: -1
+                }
+                if (assigned < 0) {
                     client.getOutputStream().write("FULL\n".toByteArray())
                     return
                 }
                 client.soTimeout = 0
-                val thread = Thread.currentThread()
-                clients[assigned] = thread
-                sockets[assigned] = client
                 client.getOutputStream().write("OK $assigned\n".toByteArray())
                 while (alive.get()) {
                     val line = reader.readLine() ?: break
