@@ -38,6 +38,7 @@ std::vector<uint8_t> lastFrame;
 std::vector<int16_t> pendingAudioSamples;
 unsigned frameWidth = 0, frameHeight = 0;
 std::atomic<bool> buttons[4][RETRO_DEVICE_ID_JOYPAD_R3 + 1] = {};
+std::atomic<int16_t> analogAxes[4][2][2] = {};
 std::mutex coreMutex;
 JavaVM* javaVm = nullptr;
 jobject engineObject = nullptr;
@@ -269,8 +270,14 @@ size_t audio_batch_cb(const int16_t* samples, size_t frames) {
 }
 void input_poll_cb() {}
 int16_t input_state_cb(unsigned port, unsigned device, unsigned index, unsigned id) {
-    if (port >= 4 || device != RETRO_DEVICE_JOYPAD || index || id > RETRO_DEVICE_ID_JOYPAD_R3) return 0;
-    return buttons[port][id].load() ? 1 : 0;
+    if (port >= 4) return 0;
+    if (device == RETRO_DEVICE_JOYPAD) {
+        if (index || id > RETRO_DEVICE_ID_JOYPAD_R3) return 0;
+        return buttons[port][id].load() ? 1 : 0;
+    }
+    if (device == RETRO_DEVICE_ANALOG && index < 2 && id < 2)
+        return analogAxes[port][index][id].load();
+    return 0;
 }
 
 bool environment_cb(unsigned cmd, void* data) {
@@ -475,6 +482,12 @@ extern "C" JNIEXPORT void JNICALL
 Java_tv_nasarcade_LibretroEngine_nativeSetButton(JNIEnv*, jobject, jint port, jint id, jboolean down) {
     if (port>=0 && port<4 && id>=0 && id<=RETRO_DEVICE_ID_JOYPAD_R3)
         buttons[port][id].store(down == JNI_TRUE);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_tv_nasarcade_LibretroEngine_nativeSetAnalog(JNIEnv*, jobject, jint port, jint stick, jint axis, jint value) {
+    if (port >= 0 && port < 4 && stick >= 0 && stick < 2 && axis >= 0 && axis < 2)
+        analogAxes[port][stick][axis].store(static_cast<int16_t>(std::max(-32767, std::min(32767, static_cast<int>(value)))));
 }
 
 extern "C" JNIEXPORT void JNICALL
