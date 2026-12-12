@@ -22,7 +22,10 @@ class LibretroEngine {
     ): String?
     external fun nativeRunFrame()
     external fun nativeFrameIntervalMillis(): Long
-    external fun nativeSetButton(libretroButtonId: Int, down: Boolean)
+    external fun nativeSetButton(port: Int, libretroButtonId: Int, down: Boolean)
+    external fun nativeSetCrtScanlines(strength: Int)
+    external fun nativeSaveState(path: String): Boolean
+    external fun nativeLoadState(path: String): Boolean
     external fun nativeStop(saveFile: String)
 
     @Suppress("unused")
