@@ -40,7 +40,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        ArcadeAudio.startMusic()
+        ArcadeAudio.startMusic(this)
         showBootSequence()
         status = findViewById(R.id.status)
         heroTitle = findViewById(R.id.heroTitle)
@@ -252,7 +252,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    override fun onResume() { super.onResume(); ArcadeAudio.startMusic() }
+    override fun onResume() { super.onResume(); ArcadeAudio.startMusic(this) }
 
     override fun onPause() { ArcadeAudio.stopMusic(); super.onPause() }
 
