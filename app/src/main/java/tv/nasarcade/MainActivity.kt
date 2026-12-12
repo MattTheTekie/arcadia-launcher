@@ -2,13 +2,12 @@ package tv.nasarcade
 
 import android.content.Intent
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
-import android.text.Editable
-import android.text.TextWatcher
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -23,8 +22,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var heroMeta: TextView
     private lateinit var heroDescription: TextView
     private lateinit var heroArtwork: ImageView
+    private lateinit var searchField: EditText
     private var allGames: List<Game> = emptyList()
     private val io = Executors.newSingleThreadExecutor()
+    private val database by lazy { GameDatabase(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,11 +35,13 @@ class MainActivity : AppCompatActivity() {
         heroMeta = findViewById(R.id.heroMeta)
         heroDescription = findViewById(R.id.heroDescription)
         heroArtwork = findViewById(R.id.heroArtwork)
+        searchField = findViewById(R.id.searchField)
 
         val openGame: (Game) -> Unit = { game ->
-            rememberPlayed(game)
+            database.recordPlay(game.remoteRomPath)
             startActivity(Intent(this, PlayerActivity::class.java).apply {
-                putExtra("title", game.title); putExtra("romPath", game.remoteRomPath)
+                putExtra("title", game.title)
+                putExtra("romPath", game.remoteRomPath)
                 putExtra("coreId", game.coreId)
                 game.rommId?.let { putExtra("rommId", it) }
                 game.rommFileName?.let { putExtra("rommFileName", it) }
@@ -52,22 +55,30 @@ class MainActivity : AppCompatActivity() {
         bindShelf(R.id.continueList, continueAdapter)
         bindShelf(R.id.recentList, recentAdapter)
 
-        findViewById<Button>(R.id.searchButton).setOnClickListener { showSearch() }
-        findViewById<Button>(R.id.collectionButton).setOnClickListener { scanLibrary() }
-        findViewById<Button>(R.id.playlistsButton).setOnClickListener { status.text = "Playlists are coming soon." }
-        findViewById<Button>(R.id.mediaButton).setOnClickListener { status.text = "Media browsing is not configured." }
-        findViewById<Button>(R.id.systemButton).setOnClickListener { showSystemActions() }
-        findViewById<Button>(R.id.connectButton).setOnClickListener { SmbSettingsActivity.show(this) { scanLibrary() } }
-        findViewById<Button>(R.id.settingsButton).setOnClickListener { showSystemActions() }
+        searchField.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                filterLibrary(s?.toString().orEmpty())
+            }
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+        findViewById<Button>(R.id.connectButton).setOnClickListener {
+            SmbSettingsActivity.show(this) { scanLibrary() }
+        }
+        findViewById<Button>(R.id.rommButton).setOnClickListener {
+            RomMSettingsActivity.show(this) { scanLibrary() }
+        }
         findViewById<Button>(R.id.scanButton).setOnClickListener { scanLibrary() }
-        findViewById<Button>(R.id.rommButton).setOnClickListener { RomMSettingsActivity.show(this) { scanLibrary() } }
-        findViewById<Button>(R.id.controllerButton).setOnClickListener { startActivity(Intent(this, ControllerActivity::class.java)) }
-        allGames = runCatching { GameDatabase(this).allGames() }.getOrDefault(emptyList())
+        findViewById<Button>(R.id.controllerButton).setOnClickListener {
+            startActivity(Intent(this, ControllerActivity::class.java))
+        }
+
+        allGames = runCatching { database.allGames() }.getOrDefault(emptyList())
         if (allGames.isNotEmpty()) {
             updateShelves(allGames)
-            status.text = "${allGames.size} games loaded from your catalog • refreshing sources…"
+            status.text = "${allGames.size} games saved on this device • checking sources…"
         } else {
-            status.text = "Connect SMB or RomM, then scan your library."
+            status.text = "Connect a library to add games."
         }
         scanLibrary()
     }
@@ -80,78 +91,38 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun rememberPlayed(game: Game) {
-        val prefs = getSharedPreferences("arcade_ui", MODE_PRIVATE)
-        val old = prefs.getString("recent_paths", "").orEmpty().split("\n").filter { it.isNotBlank() }
-        prefs.edit().putString("recent_paths", (listOf(game.remoteRomPath) + old.filter { it != game.remoteRomPath }).take(30).joinToString("\n")).apply()
-    }
-
     private fun showSelected(game: Game) {
-        heroTitle.text = game.title.uppercase()
-        heroMeta.text = "${game.system.uppercase()}    •    ${game.coreId.uppercase()}"
-        heroDescription.text = "A game in your collection    •    START  PLAY     A  DETAILS"
+        heroTitle.text = game.title
+        heroMeta.text = "${game.system}  •  ${game.coreId}"
+        heroDescription.text = "In your collection  •  Select to play"
         ArtworkLoader.load(this, game, heroArtwork, ArtworkLoader.Kind.SNAP)
     }
 
-    private fun showSearch() {
-        val field = EditText(this).apply {
-            hint = "Search every game and system"
-            setSingleLine(true)
-            setSelectAllOnFocus(false)
+    private fun filterLibrary(rawQuery: String) {
+        val query = rawQuery.trim()
+        val matches = if (query.isEmpty()) allGames else allGames.filter { game ->
+            game.title.contains(query, true) ||
+                game.system.contains(query, true) ||
+                game.coreId.contains(query, true)
         }
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("Search library")
-            .setView(field)
-            .setPositiveButton("Close", null)
-            .create()
-        field.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                val query = s?.toString()?.trim().orEmpty()
-                val matches = if (query.isEmpty()) allGames else allGames.filter { game ->
-                    game.title.contains(query, true) ||
-                        game.system.contains(query, true) ||
-                        game.coreId.contains(query, true)
-                }
-                featuredAdapter.submit(matches)
-                continueAdapter.submit(matches)
-                recentAdapter.submit(matches)
-                matches.firstOrNull()?.let { showSelected(it) }
-                status.text = if (query.isEmpty()) "${allGames.size} games in your library"
-                    else "${matches.size} results for “$query”"
-            }
-            override fun afterTextChanged(s: Editable?) = Unit
-        })
-        dialog.setOnDismissListener { updateShelves(allGames) }
-        dialog.show()
-        field.requestFocus()
-    }
-
-    private fun showSystemActions() {
-        val labels = arrayOf("SMB connection", "RomM connection", "Scan library", "Phone controller")
-        AlertDialog.Builder(this).setTitle("System").setItems(labels) { _, which ->
-            when (which) {
-                0 -> SmbSettingsActivity.show(this) { scanLibrary() }
-                1 -> RomMSettingsActivity.show(this) { scanLibrary() }
-                2 -> scanLibrary()
-                3 -> startActivity(Intent(this, ControllerActivity::class.java))
-            }
-        }.show()
+        featuredAdapter.submit(matches)
+        continueAdapter.submit(database.recentlyPlayed().filter { it in matches }.ifEmpty { matches.take(12) })
+        recentAdapter.submit(matches.asReversed())
+        matches.firstOrNull()?.let { showSelected(it) }
+        status.text = if (query.isEmpty()) "${allGames.size} games in your library"
+            else "${matches.size} results for “$query”"
     }
 
     private fun updateShelves(games: List<Game>) {
         featuredAdapter.submit(games)
-        val recentPaths = getSharedPreferences("arcade_ui", MODE_PRIVATE)
-            .getString("recent_paths", "").orEmpty().split("\n").filter { it.isNotBlank() }
-        val byPath = games.associateBy { it.remoteRomPath }
-        val played = recentPaths.mapNotNull { byPath[it] }
-        continueAdapter.submit(played.ifEmpty { games.take(12) })
+        val recent = runCatching { database.recentlyPlayed() }.getOrDefault(emptyList())
+        continueAdapter.submit(recent.ifEmpty { games.take(12) })
         recentAdapter.submit(games.asReversed())
         games.firstOrNull()?.let { showSelected(it) }
     }
 
     private fun scanLibrary() {
-        status.text = "Scanning connected libraries…"
+        status.text = "Refreshing connected libraries…"
         io.execute {
             val errors = mutableListOf<String>()
             val prefs = getSharedPreferences("smb", MODE_PRIVATE)
@@ -159,39 +130,36 @@ class MainActivity : AppCompatActivity() {
                 !prefs.getString("share", "").isNullOrBlank()
             val smbGames: List<Game>? = if (smbConfigured) {
                 runCatching { LibraryRepository(this).scan() }
-                    .onFailure { errors += "SMB scan failed: ${it.message ?: "connection error"}" }
-                    .getOrNull()
+                    .onFailure { errors += "SMB: ${it.message ?: "connection error"}" }.getOrNull()
             } else null
 
             val rommConfigured = runCatching { RomMRepository(this).configured() }.getOrDefault(false)
             val rommGames: List<Game>? = if (rommConfigured) {
                 runCatching { RomMRepository(this).scan().mapNotNull { RomScanner.fromRomM(it) } }
-                    .onFailure { errors += "RomM scan failed: ${it.message ?: "connection error"}" }
-                    .getOrNull()
+                    .onFailure { errors += "RomM: ${it.message ?: "connection error"}" }.getOrNull()
             } else null
 
-            val database = GameDatabase(this)
             runCatching { if (smbGames != null) database.replaceSource("smb", smbGames) }
-                .onFailure { errors += "SMB catalog update failed: ${it.message ?: "database error"}" }
+                .onFailure { errors += "SMB catalog: ${it.message ?: "database error"}" }
             runCatching { if (rommGames != null) database.replaceSource("romm", rommGames) }
-                .onFailure { errors += "RomM catalog update failed: ${it.message ?: "database error"}" }
-
-            val cachedGames = runCatching { database.allGames() }
-                .onFailure { errors += "Catalog read failed: ${it.message ?: "database error"}" }
-                .getOrDefault(allGames)
+                .onFailure { errors += "RomM catalog: ${it.message ?: "database error"}" }
+            val cached = runCatching { database.allGames() }.getOrDefault(allGames)
             runOnUiThread {
-                allGames = cachedGames
-                updateShelves(allGames)
+                allGames = cached
+                filterLibrary(searchField.text.toString())
                 status.text = when {
                     errors.isNotEmpty() && allGames.isNotEmpty() ->
                         "${allGames.size} saved games • " + errors.joinToString(" • ")
                     errors.isNotEmpty() -> errors.joinToString("\n")
-                    allGames.isNotEmpty() -> "${allGames.size} games saved in your library"
-                    else -> "No games found. Connect SMB or RomM, then scan."
+                    allGames.isNotEmpty() -> "${allGames.size} games saved on this device"
+                    else -> "No games yet. Connect SMB or RomM, then scan."
                 }
             }
         }
     }
 
-    override fun onDestroy() { io.shutdown(); super.onDestroy() }
+    override fun onDestroy() {
+        io.shutdown()
+        super.onDestroy()
+    }
 }
