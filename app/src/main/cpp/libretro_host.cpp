@@ -124,7 +124,7 @@ bool initGlRenderer(ANativeWindow* window) {
     scanlineUniform = glGetUniformLocation(crtProgram, "uScanlineStrength");
     glGenTextures(1, &frameTexture);
     glBindTexture(GL_TEXTURE_2D, frameTexture);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
@@ -154,7 +154,22 @@ void destroyGlRenderer() {
 bool renderGlFrame(unsigned width, unsigned height) {
     if (eglDisplay == EGL_NO_DISPLAY || eglSurface == EGL_NO_SURFACE ||
         !eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)) return false;
-    glViewport(0, 0, ANativeWindow_getWidth(windowHandle), ANativeWindow_getHeight(windowHandle));
+    const int surfaceWidth = ANativeWindow_getWidth(windowHandle);
+    const int surfaceHeight = ANativeWindow_getHeight(windowHandle);
+    if (surfaceWidth <= 0 || surfaceHeight <= 0) {
+        eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+        return false;
+    }
+    const float contentAspect = static_cast<float>(width) / static_cast<float>(height);
+    const float surfaceAspect = static_cast<float>(surfaceWidth) / static_cast<float>(surfaceHeight);
+    int viewportWidth = surfaceWidth;
+    int viewportHeight = surfaceHeight;
+    if (surfaceAspect > contentAspect) viewportWidth = static_cast<int>(surfaceHeight * contentAspect);
+    else viewportHeight = static_cast<int>(surfaceWidth / contentAspect);
+    glViewport((surfaceWidth - viewportWidth) / 2, (surfaceHeight - viewportHeight) / 2,
+        viewportWidth, viewportHeight);
+    glClearColor(0.f, 0.f, 0.f, 1.f);
+    glClear(GL_COLOR_BUFFER_BIT);
     glUseProgram(crtProgram);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, frameTexture);
