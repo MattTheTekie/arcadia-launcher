@@ -116,7 +116,7 @@ class LocalControllerServer(
                     val value = address.hostAddress ?: ""
                     when {
                         value.startsWith("192.168.") || value.startsWith("10.") -> 0
-                        value.startsWith("172.") && value.split(".").getOrNull(1)?.toIntOrNull() in 16..31 -> 0
+                        value.startsWith("172.") && (value.split(".").getOrNull(1)?.toIntOrNull()?.let { it in 16..31 } == true) -> 0
                         else -> 1
                     }
                 }
