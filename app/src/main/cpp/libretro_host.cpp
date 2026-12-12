@@ -272,6 +272,10 @@ Java_tv_nasarcade_LibretroEngine_nativeStart(JNIEnv* env, jobject thiz, jstring 
         releaseSession(env);
         return env->NewStringUTF("Unsupported libretro API version.");
     }
+    // Serialization is optional in libretro; cores without it still run, but cannot save states.
+    p_retro_serialize_size = reinterpret_cast<retro_serialize_size_t>(dlsym(coreHandle, "retro_serialize_size"));
+    p_retro_serialize = reinterpret_cast<retro_serialize_t>(dlsym(coreHandle, "retro_serialize"));
+    p_retro_unserialize = reinterpret_cast<retro_unserialize_t>(dlsym(coreHandle, "retro_unserialize"));
     p_retro_set_environment(environment_cb);
     p_retro_set_video_refresh(video_cb); p_retro_set_audio_sample(audio_cb);
     p_retro_set_audio_sample_batch(audio_batch_cb); p_retro_set_input_poll(input_poll_cb);
