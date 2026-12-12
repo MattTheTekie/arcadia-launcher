@@ -60,7 +60,13 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.scanButton).setOnClickListener { scanLibrary() }
         findViewById<Button>(R.id.rommButton).setOnClickListener { RomMSettingsActivity.show(this) { scanLibrary() } }
         findViewById<Button>(R.id.controllerButton).setOnClickListener { startActivity(Intent(this, ControllerActivity::class.java)) }
-        status.text = "Connect SMB or RomM, then scan your library."
+        allGames = runCatching { GameDatabase(this).allGames() }.getOrDefault(emptyList())
+        if (allGames.isNotEmpty()) {
+            updateShelves(allGames)
+            status.text = "${allGames.size} games loaded from your catalog • refreshing sources…"
+        } else {
+            status.text = "Connect SMB or RomM, then scan your library."
+        }
         scanLibrary()
     }
 
@@ -138,6 +144,8 @@ class MainActivity : AppCompatActivity() {
                 }
                 runOnUiThread {
                     allGames = games.distinctBy { it.remoteRomPath }.sortedBy { it.title.lowercase() }
+                    runCatching { GameDatabase(this@MainActivity).replaceAll(allGames) }
+                        .onFailure { errors += "Catalog: ${it.message ?: "database write failed"}" }
                     updateShelves(allGames)
                     status.text = when {
                         allGames.isNotEmpty() && errors.isNotEmpty() -> "${allGames.size} games • " + errors.joinToString(" • ")
