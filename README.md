@@ -15,7 +15,7 @@ Android TV game-library frontend for ROMs hosted on an SMB share. Minimum Androi
 
 ## Build and APK
 
-GitHub Actions builds the app and runs unit tests on pushes and pull requests. The workflow also builds FCEUmm from upstream source commit fb919fb6fa881aaa6279b765d480220579e5c606, packages the arm64 core, and uploads the APK artifact.
+GitHub Actions builds the app and runs unit tests on pushes and pull requests. The workflow also builds FCEUmm from upstream source commit fb919fb6fa881aaa6279b765d480220579e5c606, packages the arm64 core, and uploads the APK artifact and a matching FCEUmm source archive for license compliance.
 
 Open Actions → Build Android APK and download nas-arcade-debug-apk after a successful run. Local requirements: JDK 17, Android SDK 34, NDK 27.2.12479018, CMake 3.22.1, and Gradle 8.2.1.
 
@@ -31,7 +31,7 @@ Save RAM files are downloaded to app-private storage before the core starts. On 
 
 ## Current emulator limitations
 
-This is a libretro frontend host, not the full RetroArch application. The host currently implements a minimal environment callback set, software video presentation, joypad input, and save-RAM handling. Audio output, advanced libretro environment interfaces/options, disk control, shader/rendering pipelines, analog input, and performance tuning are not yet complete. The bundled FCEUmm core is arm64 only. Other cores must be supplied by the user and must be compatible with the selected ABI and core ID. The project has not yet been validated end-to-end on an Android TV device.
+This is a libretro frontend host, not the full RetroArch application. The host currently implements a minimal environment callback set, software video presentation, digital joypad input, PCM audio delivery through Android AudioTrack, and save-RAM handling. The audio path is basic and has not been tuned or validated across cores. Advanced libretro environment interfaces/options, disk control, shader/rendering pipelines, analog input, and performance tuning are not yet complete. The bundled FCEUmm core is arm64 only. Other cores must be supplied by the user and must be compatible with the selected ABI and core ID. The project has not yet been validated end-to-end on an Android TV device.
 
 BIOS files and game ROMs are not included.
 
