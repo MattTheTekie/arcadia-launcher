@@ -9,6 +9,7 @@
 #include <atomic>
 #include <cstdint>
 #include <cstring>
+#include <cstdio>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -63,9 +64,12 @@ CORE_FN(void, retro_unload_game, (void));
 CORE_FN(void, retro_run, (void));
 CORE_FN(void*, retro_get_memory_data, (unsigned));
 CORE_FN(size_t, retro_get_memory_size, (unsigned));
-CORE_FN(size_t, retro_serialize_size, (void));
-CORE_FN(bool, retro_serialize, (void*, size_t));
-CORE_FN(bool, retro_unserialize, (const void*, size_t));
+using retro_serialize_size_fn = size_t (*)();
+using retro_serialize_fn = bool (*)(void*, size_t);
+using retro_unserialize_fn = bool (*)(const void*, size_t);
+retro_serialize_size_fn p_retro_serialize_size = nullptr;
+retro_serialize_fn p_retro_serialize = nullptr;
+retro_unserialize_fn p_retro_unserialize = nullptr;
 #undef CORE_FN
 
 GLuint compileShader(GLenum type, const char* source) {
@@ -144,7 +148,7 @@ void destroyGlRenderer() {
 bool renderGlFrame(unsigned width, unsigned height) {
     if (eglDisplay == EGL_NO_DISPLAY || eglSurface == EGL_NO_SURFACE ||
         !eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)) return false;
-    glViewport(0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height));
+    glViewport(0, 0, ANativeWindow_getWidth(windowHandle), ANativeWindow_getHeight(windowHandle));
     glUseProgram(crtProgram);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, frameTexture);
@@ -359,7 +363,7 @@ Java_tv_nasarcade_LibretroEngine_nativeStart(JNIEnv* env, jobject thiz, jstring 
         return env->NewStringUTF("Could not attach video surface.");
     }
     // The shader renderer is local GLES2 on the TV surface; software fallback remains available.
-    initGlRenderer(windowHandle);
+    if (!initGlRenderer(windowHandle)) destroyGlRenderer();
     coreHandle=dlopen(core.c_str(),RTLD_NOW|RTLD_LOCAL);
     if (!coreHandle) {
         const char* err=dlerror();
@@ -392,9 +396,9 @@ Java_tv_nasarcade_LibretroEngine_nativeStart(JNIEnv* env, jobject thiz, jstring 
         return env->NewStringUTF("Unsupported libretro API version.");
     }
     // Serialization is optional in libretro; cores without it still run, but cannot save states.
-    p_retro_serialize_size = reinterpret_cast<retro_serialize_size_t>(dlsym(coreHandle, "retro_serialize_size"));
-    p_retro_serialize = reinterpret_cast<retro_serialize_t>(dlsym(coreHandle, "retro_serialize"));
-    p_retro_unserialize = reinterpret_cast<retro_unserialize_t>(dlsym(coreHandle, "retro_unserialize"));
+    p_retro_serialize_size = reinterpret_cast<retro_serialize_size_fn>(dlsym(coreHandle, "retro_serialize_size"));
+    p_retro_serialize = reinterpret_cast<retro_serialize_fn>(dlsym(coreHandle, "retro_serialize"));
+    p_retro_unserialize = reinterpret_cast<retro_unserialize_fn>(dlsym(coreHandle, "retro_unserialize"));
     p_retro_set_environment(environment_cb);
     p_retro_set_video_refresh(video_cb); p_retro_set_audio_sample(audio_cb);
     p_retro_set_audio_sample_batch(audio_batch_cb); p_retro_set_input_poll(input_poll_cb);
