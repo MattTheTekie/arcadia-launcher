@@ -13,7 +13,7 @@ class RomScannerTest {
         assertEquals(2, games.size)
         assertEquals("Nintendo Entertainment System", games.first { it.title == "Mario" }.system)
         assertEquals("mgba", games.first { it.title == "Pokemon" }.coreId)
-        assertEquals("ROMs/Handheld/Pokemon.gba", games.first { it.title == "Pokemon" }.path)
+        assertEquals("ROMs/Handheld/Pokemon.gba", games.first { it.title == "Pokemon" }.remoteRomPath)
     }
 
     @Test fun normalizesSeparatorsAndSorts() {
