@@ -185,7 +185,6 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             }
         }
     }
-    }
 
     private fun chooseCoreDownload() {
         if (coreStarted) {
