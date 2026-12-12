@@ -123,7 +123,7 @@ object CoreDownloader {
         supportedAbis.firstOrNull { abi ->
             when (abi) {
                 "arm64-v8a", "x86_64" -> appIs64Bit
-                "armeabi-v7a" -> !appIs64Bit
+                "armeabi-v7a", "x86" -> !appIs64Bit
                 else -> false
             }
         }
@@ -146,6 +146,7 @@ object CoreDownloader {
                 "arm64-v8a" -> 183
                 "armeabi-v7a" -> 40
                 "x86_64" -> 62
+                "x86" -> 3
                 else -> return@use false
             }
             (header[4].toInt() and 0xff) == expectedClass && machine == expectedMachine
