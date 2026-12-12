@@ -299,12 +299,13 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         }
     }
 
-    private fun autoStateFile() = File(filesDir, "states/$romKey.auto.state")
-    private fun slotStateFile(slot: Int) = File(filesDir, "states/$romKey.slot$slot.state")
+    private fun stateCoreKey(): String = coreId.replace(Regex("[^A-Za-z0-9_-]"), "_")
+    private fun autoStateFile() = File(filesDir, "states/$romKey.${stateCoreKey()}.auto.state")
+    private fun slotStateFile(slot: Int) = File(filesDir, "states/$romKey.${stateCoreKey()}.slot$slot.state")
 
     private fun stateRemotePath(slot: Int): String? {
         val savePath = saveRemotePath ?: return null
-        val base = savePath.removeSuffix(".srm")
+        val base = savePath.removeSuffix(".srm") + "." + stateCoreKey()
         return if (slot == 0) "$base.auto.state" else "$base.slot$slot.state"
     }
 
