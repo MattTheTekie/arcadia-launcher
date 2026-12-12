@@ -34,6 +34,6 @@ object RomScanner {
         val ext = fileName.substringAfterLast('.', "").lowercase()
         val system = systems[ext] ?: return@mapNotNull null
         Game(fileName.substringBeforeLast('.'), system.label, normalized, system.core)
-    }.distinctBy { it.remotePath.lowercase() }
+    }.distinctBy { it.remoteRomPath.lowercase() }
         .sortedBy { it.title.lowercase() }
 }
