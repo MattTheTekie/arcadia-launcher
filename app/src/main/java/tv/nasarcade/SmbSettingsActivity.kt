@@ -8,7 +8,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 
 object SmbSettingsActivity {
-    fun show(context: Context) {
+    fun show(context: Context, onSaved: () -> Unit = {}) {
         val prefs = context.getSharedPreferences("smb", Context.MODE_PRIVATE)
         val layout = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -35,6 +35,7 @@ object SmbSettingsActivity {
                     .putString("password", password.text.toString())
                     .putString("domain", domain.text.toString()).apply()
                 Toast.makeText(context, "SMB settings saved", Toast.LENGTH_SHORT).show()
+                onSaved()
             }.setNegativeButton("Cancel", null).show()
     }
 }
