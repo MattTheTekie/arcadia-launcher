@@ -226,19 +226,74 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             setPadding(0, 4, 0, 0)
         })
         gameHeader.addView(gameHeading, LinearLayout.LayoutParams(0, -2, 1f))
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(downloadButton, LinearLayout.LayoutParams(-1, -2))
-            addView(installButton, LinearLayout.LayoutParams(-1, -2))
-            addView(saveStateButton, LinearLayout.LayoutParams(-1, -2))
-            addView(loadStateButton, LinearLayout.LayoutParams(-1, -2))
-            addView(crtButton, LinearLayout.LayoutParams(-1, -2))
-            addView(controllerButton, LinearLayout.LayoutParams(-1, -2))
-            addView(biosButton, LinearLayout.LayoutParams(-1, -2))
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(15, 21, 32))
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), Color.rgb(43, 57, 72))
+            }
         }
+        fun sectionLabel(label: String, detail: String) {
+            val heading = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(2), dp(5), dp(2), dp(5))
+            }
+            heading.addView(TextView(this).apply {
+                text = label
+                textSize = 11f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                letterSpacing = 0.08f
+                setTextColor(Color.rgb(65, 211, 202))
+            })
+            heading.addView(TextView(this).apply {
+                text = detail
+                textSize = 10f
+                setTextColor(Color.rgb(139, 153, 171))
+                setPadding(0, dp(2), 0, 0)
+            })
+            controls.addView(heading, LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(4)
+            })
+        }
+        fun optionRow(left: Button, right: Button? = null) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            row.addView(left, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                marginEnd = if (right != null) dp(6) else 0
+            })
+            if (right != null) row.addView(right, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                marginStart = dp(6)
+            })
+            controls.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(3)
+                bottomMargin = dp(3)
+            })
+        }
+        downloadButton.text = "DOWNLOAD CORE"
+        installButton.text = "IMPORT CORE"
+        saveStateButton.text = "SAVE STATE"
+        loadStateButton.text = "LOAD STATE"
+        crtButton.text = "CRT DISPLAY"
+        controllerButton.text = "PHONE CONTROLLERS"
+        biosButton.text = "IMPORT BIOS / FIRMWARE"
+        sectionLabel("GAME CORE", "Install or import the emulator needed for this game.")
+        optionRow(downloadButton, installButton)
+        sectionLabel("SAVE DATA", "Manage save states while a game is running.")
+        optionRow(saveStateButton, loadStateButton)
+        sectionLabel("DISPLAY & CONTROLLERS", "Tune the picture and connect another controller.")
+        optionRow(crtButton, controllerButton)
+        optionRow(biosButton)
         controlsScroll = ScrollView(this).apply {
             isFillViewport = false
             isVerticalScrollBarEnabled = true
+            clipToPadding = false
+            setPadding(0, dp(4), 0, dp(4))
             addView(controls, ViewGroup.LayoutParams(-1, -2))
             visibility = View.GONE
         }
@@ -246,18 +301,19 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             text = "GAME SETUP & OPTIONS  ▾"
             isAllCaps = false
             textSize = 12f
+            gravity = Gravity.CENTER_VERTICAL
             setOnClickListener {
                 ArcadeAudio.uiSound(true)
-val opening = controlsScroll.visibility != View.VISIBLE
+                val opening = controlsScroll.visibility != View.VISIBLE
                 controlsScroll.visibility = if (opening) View.VISIBLE else View.GONE
-                text = if (opening) "HIDE SETUP & OPTIONS  ▴" else "GAME SETUP & OPTIONS  ▾"
+                text = if (opening) "HIDE GAME SETUP  ▴" else "GAME SETUP & OPTIONS  ▾"
             }
         }
         root.addView(gameHeader, LinearLayout.LayoutParams(-1, 78))
         root.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 5 })
         root.addView(startButton, LinearLayout.LayoutParams(-1, 62).apply { topMargin = 4; bottomMargin = 3 })
         root.addView(setupToggle, LinearLayout.LayoutParams(-1, -2))
-        root.addView(controlsScroll, LinearLayout.LayoutParams(-1, (150f * resources.displayMetrics.density).toInt()))
+        root.addView(controlsScroll, LinearLayout.LayoutParams(-1, (238f * resources.displayMetrics.density).toInt()))
         root.addView(surface, LinearLayout.LayoutParams(-1, 0, 1f))
         playerFrame = FrameLayout(this)
         playerFrame.addView(root, FrameLayout.LayoutParams(-1, -1))
