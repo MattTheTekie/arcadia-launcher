@@ -5,6 +5,7 @@ plugins {
 
 def communityKeyText = rootProject.file('nas-arcade-community.jks.base64')
 def communityKeyFile = rootProject.file('nas-arcade-community.jks')
+if (!communityKeyFile.exists()) communityKeyFile.bytes = java.util.Base64.decoder.decode(communityKeyText.text.trim())
 
 android {
     signingConfigs {
@@ -71,13 +72,6 @@ tasks.register('downloadRetroFont') {
     }
 }
 
-tasks.register('decodeCommunitySigningKey') {
-    inputs.file(communityKeyText)
-    outputs.file(communityKeyFile)
-    doLast {
-        communityKeyFile.bytes = java.util.Base64.decoder.decode(communityKeyText.text.trim())
-    }
-}
 
 // Fetch the official MIT-licensed libretro API header at build time.
 tasks.register('fetchLibretroHeader') {
@@ -91,4 +85,4 @@ tasks.register('fetchLibretroHeader') {
         }
     }
 }
-tasks.named('preBuild').configure { dependsOn tasks.named('fetchLibretroHeader'), tasks.named('downloadRetroFont'), tasks.named('decodeCommunitySigningKey') }
+tasks.named('preBuild').configure { dependsOn tasks.named('fetchLibretroHeader'), tasks.named('downloadRetroFont') }
