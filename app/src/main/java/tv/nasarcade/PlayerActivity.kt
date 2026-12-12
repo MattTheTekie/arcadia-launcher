@@ -96,9 +96,16 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         crtButton = Button(this).apply {
             text = "CRT Scanlines: Off"
             setOnClickListener {
-                scanlineStrength = if (scanlineStrength == 0) 65 else 0
-                engine.nativeSetCrtScanlines(scanlineStrength)
-                text = if (scanlineStrength == 0) "CRT Scanlines: Off" else "CRT Scanlines: On"
+                val labels = arrayOf("Off", "Light", "Medium", "Heavy")
+                val values = intArrayOf(0, 25, 55, 85)
+                val selected = values.indexOf(scanlineStrength).coerceAtLeast(0)
+                AlertDialog.Builder(this@PlayerActivity).setTitle("CRT scanline shader")
+                    .setSingleChoiceItems(labels, selected) { dialog, which ->
+                        scanlineStrength = values[which]
+                        engine.nativeSetCrtScanlines(scanlineStrength)
+                        text = "CRT Scanlines: " + labels[which]
+                        dialog.dismiss()
+                    }.setNegativeButton("Cancel", null).show()
             }
         }
         controllerButton = Button(this).apply {
