@@ -39,6 +39,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private var coreFile: File? = null
     private var surfaceReady = false
     private var coreStarted = false
+    private var coreStarting = false
     private var romTitle = "Game"
     private var coreId = ""
     private var rommId: Long? = null
@@ -332,36 +333,65 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     override fun surfaceDestroyed(holder: SurfaceHolder) { surfaceReady = false; stopCore() }
 
     private fun startCoreIfReady() {
-        if (!surfaceReady || coreStarted || stagedRom == null || coreFile?.exists() != true) return
-        try {
-            val error = engine.nativeStart(
-                coreFile!!.absolutePath, stagedRom!!.absolutePath, saveFile!!.absolutePath,
-                surface.holder.surface, File(filesDir, "system").absolutePath,
-                File(filesDir, "saves").absolutePath
-            )
-            if (error != null) { status.text = "Could not start core: " + error; return }
-            coreStarted = true
-            running.set(true)
-            engine.nativeSetCrtScanlines(scanlineStrength)
-            engine.nativeLoadState(autoStateFile().absolutePath)
-            saveStateButton.isEnabled = true
-            loadStateButton.isEnabled = true
-            downloadButton.isEnabled = false
-            installButton.isEnabled = false
-            status.text = romTitle + " • Running" + (rommSyncNotice?.let { "\n" + it } ?: "")
-            Thread({
-                var next = SystemClock.elapsedRealtime()
-                val frameIntervalMs = engine.nativeFrameIntervalMillis().coerceIn(5L, 100L)
-                while (running.get()) {
-                    engine.nativeRunFrame()
-                    next += frameIntervalMs
-                    val wait = next - SystemClock.elapsedRealtime()
-                    if (wait > 0) SystemClock.sleep(wait)
-                    else if (wait < -250L) next = SystemClock.elapsedRealtime()
+        if (!surfaceReady || coreStarted || coreStarting || stagedRom == null || coreFile?.exists() != true) return
+        coreStarting = true
+        status.text = "Loading " + romTitle + " into " + coreId + "…"
+        downloadButton.isEnabled = false
+        installButton.isEnabled = false
+
+        // Core initialization and retro_load_game() are third-party native code.
+        // Never run them on Android's UI thread: a slow or stuck core must not
+        // freeze the player screen or make the launch status look like a crash.
+        val corePath = coreFile!!.absolutePath
+        val romPath = stagedRom!!.absolutePath
+        val savePath = saveFile!!.absolutePath
+        val videoSurface = surface.holder.surface
+        io.execute {
+            val result = runCatching {
+                engine.nativeStart(
+                    corePath, romPath, savePath, videoSurface,
+                    File(filesDir, "system").absolutePath,
+                    File(filesDir, "saves").absolutePath
+                )
+            }
+            runOnUiThread {
+                coreStarting = false
+                val error = result.getOrElse { it.message ?: it.javaClass.simpleName }
+                if (error != null) {
+                    status.text = "Could not start " + romTitle + ": " + error
+                    downloadButton.isEnabled = true
+                    installButton.isEnabled = !coreFile!!.exists()
+                    return@runOnUiThread
                 }
-            }, "NAS-Arcade-Emulation").start()
-            surface.requestFocus()
-        } catch (e: Exception) { status.text = "Core startup failed: " + e.message }
+                if (!surfaceReady || isFinishing) {
+                    io.execute { runCatching { engine.nativeStop(savePath) } }
+                    status.text = "Video surface changed while starting. Reopen the game to retry."
+                    return@runOnUiThread
+                }
+
+                coreStarted = true
+                running.set(true)
+                engine.nativeSetCrtScanlines(scanlineStrength)
+                engine.nativeLoadState(autoStateFile().absolutePath)
+                saveStateButton.isEnabled = true
+                loadStateButton.isEnabled = true
+                downloadButton.isEnabled = false
+                installButton.isEnabled = false
+                status.text = romTitle + " • Running" + (rommSyncNotice?.let { "\\n" + it } ?: "")
+                Thread({
+                    var next = SystemClock.elapsedRealtime()
+                    val frameIntervalMs = engine.nativeFrameIntervalMillis().coerceIn(5L, 100L)
+                    while (running.get()) {
+                        engine.nativeRunFrame()
+                        next += frameIntervalMs
+                        val wait = next - SystemClock.elapsedRealtime()
+                        if (wait > 0) SystemClock.sleep(wait)
+                        else if (wait < -250L) next = SystemClock.elapsedRealtime()
+                    }
+                }, "NAS-Arcade-Emulation").start()
+                surface.requestFocus()
+            }
+        }
     }
 
     private fun stopCore() {
