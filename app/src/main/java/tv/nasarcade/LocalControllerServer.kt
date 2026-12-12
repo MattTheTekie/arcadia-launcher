@@ -11,7 +11,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /** Local-network-only controller bridge. No cloud relay, browser, or media streaming. */
 class LocalControllerServer(
-    private val onButton: (port: Int, button: Int, down: Boolean) -> Unit
+    private val onButton: (port: Int, button: Int, down: Boolean) -> Unit,
+    private val onAnalog: (port: Int, stick: Int, axis: Int, value: Int) -> Unit = { _, _, _, _ -> }
 ) : AutoCloseable {
     private val alive = AtomicBoolean(false)
     private val clients = ConcurrentHashMap<Int, Thread>()
@@ -83,6 +84,13 @@ class LocalControllerServer(
                     val button = parts[1].toIntOrNull() ?: continue
                     val down = when (parts[2]) { "1" -> true; "0" -> false; else -> continue }
                     if (button in 0..RETRO_BUTTON_MAX) onButton(assigned, button, down)
+                    else if (parts.size == 4 && parts[0] == "A") {
+                        val stick = parts[1].toIntOrNull() ?: continue
+                        val axis = parts[2].toIntOrNull() ?: continue
+                        val value = parts[3].toIntOrNull() ?: continue
+                        if (stick in 0..1 && axis in 0..1)
+                            onAnalog(assigned, stick, axis, value.coerceIn(-32767, 32767))
+                    }
                 }
             }
         } catch (_: Exception) {
