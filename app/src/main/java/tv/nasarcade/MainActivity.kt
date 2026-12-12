@@ -77,7 +77,7 @@ class MainActivity : AppCompatActivity() {
                     else "${games.size} games found • local library sources"
                 }
             } catch (e: Exception) {
-                runOnUiThread { status.text = "SMB scan failed: ${e.message ?: "check connection settings"}" }
+                runOnUiThread { status.text = "Library scan failed: ${e.message ?: "check SMB or RomM settings"}" }
             }
         }
     }
