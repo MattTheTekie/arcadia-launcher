@@ -1,9 +1,1 @@
-<resources>
-    <color name="background">#08090D</color>
-    <color name="sidebar">#1A1A1D</color>
-    <color name="surface">#171B28</color>
-    <color name="accent">#18B9C5</color>
-    <color name="text_primary">#F5F6FA</color>
-    <color name="text_secondary">#9A9CA5</color>
-    <color name="focus_border">#F5F6FA</color>
-</resources>
+<resources><color name="background">#08090D</color><color name="sidebar">#1D1D1F</color><color name="surface">#171B28</color><color name="accent">#18B9C5</color><color name="text_primary">#F5F6FA</color><color name="text_secondary">#9A9CA5</color><color name="focus_border">#F5F6FA</color></resources>
