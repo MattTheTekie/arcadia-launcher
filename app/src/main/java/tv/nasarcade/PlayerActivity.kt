@@ -217,8 +217,8 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                                 RomMEntry(rommId!!, romTitle, "", requireNotNull(rommFileName)),
                                 coreId, rommLocalSaveFiles()
                             )
-                        }.fold({ it }, { "RomM state refresh failed: " + (it.message ?: "unknown error") }) else null
-                        rommSyncNotice = rommStateSync?.takeIf { it.startsWith("RomM state refresh failed:") }
+                        }.fold({ it }, { "RomM save sync failed: " + (it.message ?: "unknown error") }) else null
+                        rommSyncNotice = rommStateSync?.takeIf { it.startsWith("RomM save sync failed:") }
                         runOnUiThread {
                             status.text = when {
                                 stateSyncError != null -> selected.title + " installed; NAS state refresh failed: " + stateSyncError.message
@@ -314,8 +314,8 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                         RomMEntry(rommId!!, romTitle, "", requireNotNull(rommFileName)),
                         coreId, rommLocalSaveFiles()
                     )
-                }.fold({ it }, { "RomM state refresh failed: " + (it.message ?: "unknown error") }) else null
-                rommSyncNotice = rommSyncMessage?.takeIf { it.startsWith("RomM state refresh failed:") }
+                }.fold({ it }, { "RomM save sync failed: " + (it.message ?: "unknown error") }) else null
+                rommSyncNotice = rommSyncMessage?.takeIf { it.startsWith("RomM save sync failed:") }
                 runOnUiThread {
                     installButton.isEnabled = false
                     status.text = "Core installed. " + (rommSyncMessage ?: "Starting " + romTitle + "…")
