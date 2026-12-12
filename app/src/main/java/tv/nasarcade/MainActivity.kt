@@ -17,6 +17,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (resources.configuration.smallestScreenWidthDp < 600) {
+            startActivity(Intent(this, ControllerActivity::class.java))
+            finish()
+            return
+        }
         setContentView(R.layout.activity_main)
         status = findViewById(R.id.status)
         val list = findViewById<RecyclerView>(R.id.gameList)
