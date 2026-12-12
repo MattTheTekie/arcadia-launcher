@@ -125,6 +125,9 @@ class RomMSaveSync(private val context: Context) {
 
     private fun targetFor(slot: String, remoteName: String, files: List<LocalSave>): File {
         files.firstOrNull { it.slot == slot }?.let { return it.file }
+        if (slot == "default" || slot == "autosave") {
+            files.firstOrNull { it.slot == "autosave" || it.slot == "default" }?.let { return it.file }
+        }
         val safe = remoteName.substringAfterLast('/').substringAfterLast('\\')
             .takeIf { it.isNotBlank() && it != "null" }
         val folder = File(context.filesDir, "romm-sync").apply { mkdirs() }
