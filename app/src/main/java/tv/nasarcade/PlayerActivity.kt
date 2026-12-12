@@ -7,6 +7,7 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.app.AlertDialog
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -23,6 +24,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private lateinit var surface: SurfaceView
     private lateinit var status: TextView
     private lateinit var installButton: Button
+    private lateinit var downloadButton: Button
     private var stagedRom: File? = null
     private var saveFile: File? = null
     private var saveRemotePath: String? = null
@@ -57,8 +59,13 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             textSize = 18f
             setPadding(24, 12, 24, 12)
         }
+        downloadButton = Button(this).apply {
+            text = "Download libretro core"
+            isEnabled = false
+            setOnClickListener { chooseCoreDownload() }
+        }
         installButton = Button(this).apply {
-            text = "Install libretro core (.so)"
+            text = "Import core file (.so)"
             isEnabled = false
             setOnClickListener { chooseCore() }
         }
@@ -68,6 +75,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             isFocusableInTouchMode = true
         }
         root.addView(status, LinearLayout.LayoutParams(-1, -2))
+        root.addView(downloadButton, LinearLayout.LayoutParams(-1, -2))
         root.addView(installButton, LinearLayout.LayoutParams(-1, -2))
         root.addView(surface, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
@@ -81,13 +89,50 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                 runOnUiThread {
                     status.text = "ROM ready • " + romTitle
                     installButton.isEnabled = !coreFile!!.exists()
+                    downloadButton.isEnabled = true
                     if (coreFile!!.exists()) startCoreIfReady()
-                    else status.text = romTitle + " is staged. Install a compatible " + coreId + " libretro core to start."
+                    else status.text = romTitle + " is staged. Download or import the " + coreId + " libretro core to start."
                 }
             } catch (e: Exception) {
                 runOnUiThread { status.text = "Could not load from SMB:\n" + e.message }
             }
         }
+    }
+
+    private fun chooseCoreDownload() {
+        val choices = CoreDownloader.optionsFor(coreId)
+        val labels = choices.map { option ->
+            option.title + if (CoreDownloader.installed(this, option.id)) " (Installed)" else ""
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Download an Android libretro core")
+            .setItems(labels) { _, which ->
+                val selected = choices[which]
+                status.text = "Downloading " + selected.title + "…"
+                downloadButton.isEnabled = false
+                installButton.isEnabled = false
+                io.execute {
+                    try {
+                        val downloaded = CoreDownloader.download(this, selected)
+                        runOnUiThread {
+                            coreId = selected.id
+                            coreFile = downloaded
+                            status.text = selected.title + " installed. Starting " + romTitle + "…"
+                            downloadButton.isEnabled = true
+                            installButton.isEnabled = false
+                            startCoreIfReady()
+                        }
+                    } catch (e: Exception) {
+                        runOnUiThread {
+                            status.text = "Core download failed: " + (e.message ?: "Unknown error")
+                            downloadButton.isEnabled = true
+                            installButton.isEnabled = true
+                        }
+                    }
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun chooseCore() {
