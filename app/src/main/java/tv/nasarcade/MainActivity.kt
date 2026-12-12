@@ -6,6 +6,8 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
+import android.text.Editable
+import android.text.TextWatcher
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -92,15 +94,37 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showSearch() {
-        val field = EditText(this).apply { hint = "Search games"; setSingleLine(true) }
-        AlertDialog.Builder(this).setTitle("Search collection").setView(field)
-            .setPositiveButton("Search") { _, _ ->
-                val q = field.text.toString().trim()
-                val matches = allGames.filter { q.isEmpty() || it.title.contains(q, true) || it.system.contains(q, true) }
-                featuredAdapter.submit(matches); matches.firstOrNull()?.let { showSelected(it) }
-                status.text = "${matches.size} games found"
-            }.setNeutralButton("Show all") { _, _ -> updateShelves(allGames) }
-            .setNegativeButton("Cancel", null).show()
+        val field = EditText(this).apply {
+            hint = "Search every game and system"
+            setSingleLine(true)
+            setSelectAllOnFocus(false)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Search library")
+            .setView(field)
+            .setPositiveButton("Close", null)
+            .create()
+        field.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                val query = s?.toString()?.trim().orEmpty()
+                val matches = if (query.isEmpty()) allGames else allGames.filter { game ->
+                    game.title.contains(query, true) ||
+                        game.system.contains(query, true) ||
+                        game.coreId.contains(query, true)
+                }
+                featuredAdapter.submit(matches)
+                continueAdapter.submit(matches)
+                recentAdapter.submit(matches)
+                matches.firstOrNull()?.let { showSelected(it) }
+                status.text = if (query.isEmpty()) "${allGames.size} games in your library"
+                    else "${matches.size} results for “$query”"
+            }
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+        dialog.setOnDismissListener { updateShelves(allGames) }
+        dialog.show()
+        field.requestFocus()
     }
 
     private fun showSystemActions() {
@@ -127,35 +151,44 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun scanLibrary() {
-        status.text = "Scanning local libraries…"
+        status.text = "Scanning connected libraries…"
         io.execute {
-            try {
-                val games = mutableListOf<Game>()
-                val errors = mutableListOf<String>()
-                val prefs = getSharedPreferences("smb", MODE_PRIVATE)
-                if (!prefs.getString("host", "").isNullOrBlank() && !prefs.getString("share", "").isNullOrBlank()) {
-                    runCatching { games.addAll(LibraryRepository(this).scan()) }
-                        .onFailure { errors += "SMB: ${it.message ?: "connection failed"}" }
+            val errors = mutableListOf<String>()
+            val prefs = getSharedPreferences("smb", MODE_PRIVATE)
+            val smbConfigured = !prefs.getString("host", "").isNullOrBlank() &&
+                !prefs.getString("share", "").isNullOrBlank()
+            val smbGames: List<Game>? = if (smbConfigured) {
+                runCatching { LibraryRepository(this).scan() }
+                    .onFailure { errors += "SMB scan failed: ${it.message ?: "connection error"}" }
+                    .getOrNull()
+            } else null
+
+            val rommConfigured = runCatching { RomMRepository(this).configured() }.getOrDefault(false)
+            val rommGames: List<Game>? = if (rommConfigured) {
+                runCatching { RomMRepository(this).scan().mapNotNull { RomScanner.fromRomM(it) } }
+                    .onFailure { errors += "RomM scan failed: ${it.message ?: "connection error"}" }
+                    .getOrNull()
+            } else null
+
+            val database = GameDatabase(this)
+            runCatching { if (smbGames != null) database.replaceSource("smb", smbGames) }
+                .onFailure { errors += "SMB catalog update failed: ${it.message ?: "database error"}" }
+            runCatching { if (rommGames != null) database.replaceSource("romm", rommGames) }
+                .onFailure { errors += "RomM catalog update failed: ${it.message ?: "database error"}" }
+
+            val cachedGames = runCatching { database.allGames() }
+                .onFailure { errors += "Catalog read failed: ${it.message ?: "database error"}" }
+                .getOrDefault(allGames)
+            runOnUiThread {
+                allGames = cachedGames
+                updateShelves(allGames)
+                status.text = when {
+                    errors.isNotEmpty() && allGames.isNotEmpty() ->
+                        "${allGames.size} saved games • " + errors.joinToString(" • ")
+                    errors.isNotEmpty() -> errors.joinToString("\n")
+                    allGames.isNotEmpty() -> "${allGames.size} games saved in your library"
+                    else -> "No games found. Connect SMB or RomM, then scan."
                 }
-                if (RomMRepository(this).configured()) {
-                    games.addAll(runCatching { RomMRepository(this).scan() }
-                        .onFailure { errors += "RomM: ${it.message ?: "connection failed"}" }
-                        .getOrDefault(emptyList()).mapNotNull { RomScanner.fromRomM(it) })
-                }
-                runOnUiThread {
-                    allGames = games.distinctBy { it.remoteRomPath }.sortedBy { it.title.lowercase() }
-                    runCatching { GameDatabase(this@MainActivity).replaceAll(allGames) }
-                        .onFailure { errors += "Catalog: ${it.message ?: "database write failed"}" }
-                    updateShelves(allGames)
-                    status.text = when {
-                        allGames.isNotEmpty() && errors.isNotEmpty() -> "${allGames.size} games • " + errors.joinToString(" • ")
-                        allGames.isNotEmpty() -> "${allGames.size} games in your collection"
-                        errors.isNotEmpty() -> errors.joinToString("\n")
-                        else -> "No ROMs found. Connect SMB or RomM, then scan again."
-                    }
-                }
-            } catch (e: Exception) {
-                runOnUiThread { status.text = "Library scan failed: ${e.message ?: "check connection settings"}" }
             }
         }
     }
