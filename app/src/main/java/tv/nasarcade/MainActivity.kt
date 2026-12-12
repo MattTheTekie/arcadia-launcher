@@ -53,7 +53,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun scanLibrary() {
-        status.text = "Scanning SMB share…"
+        status.text = "Scanning local libraries…"
         io.execute {
             try {
                 val games = mutableListOf<Game>()
