@@ -93,14 +93,19 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         saveRemotePath = if (rommId == null) romPath.substringBeforeLast('/', "") + "/Saves/" + baseName + ".srm" else null
         File(filesDir, "states").mkdirs()
 
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(7, 10, 18))
+            setPadding(18, 12, 18, 8)
+        }
         status = TextView(this).apply {
-            text = "Preparing " + romTitle + " from NAS…"
-            textSize = 18f
-            setPadding(24, 12, 24, 12)
+            text = "PREPARING YOUR GAME"
+            textSize = 13f
+            setTextColor(Color.rgb(150, 174, 190))
+            setPadding(4, 4, 4, 10)
         }
         downloadButton = Button(this).apply {
-            text = "Download libretro core"
+            text = "Download required game core"
             isEnabled = false
             setOnClickListener { chooseCoreDownload() }
         }
@@ -110,19 +115,23 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             setOnClickListener { chooseCore() }
         }
         startButton = Button(this).apply {
-            text = "Start Game"
+            text = "▶  PLAY GAME"
             isEnabled = false
+            textSize = 19f
+            minHeight = (58 * resources.displayMetrics.density).toInt()
+            setTextColor(Color.WHITE)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(20, 145, 137))
             setOnClickListener {
                 if (stagedRom == null) {
-                    status.text = "Waiting for ROM download to finish…"
+                    status.text = "Your game is still being prepared. Please wait…"
                 } else {
                     startRequested = true
                     refreshStartButton()
                     if (coreFile?.isFile != true || coreFile?.length() == 0L) {
-                        status.text = "Choose a Libretro core to install before playing."
+                        status.text = "One-time setup: install the matching game core to play."
                         chooseCoreDownload()
                     } else {
-                        status.text = "Start requested. Waiting for video surface if needed…"
+                        status.text = "Starting " + romTitle + "…"
                         startCoreIfReady()
                     }
                 }
@@ -175,13 +184,42 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             isFocusable = true
             isFocusableInTouchMode = true
         }
-        // The video surface must be visible and measured before nativeStart().
-        // Previously all controls were placed before the weighted SurfaceView;
-        // on phones the controls could consume the available height and leave
-        // the surface at zero height, so surfaceCreated() never arrived.
+        val gameHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(12, 10, 12, 10)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(17, 25, 40))
+                cornerRadius = 14f * resources.displayMetrics.density
+            }
+        }
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.ic_nas_arcade)
+            contentDescription = "NAS Arcade"
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        gameHeader.addView(logo, LinearLayout.LayoutParams(58, 58))
+        val gameHeading = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(14, 0, 0, 0)
+        }
+        gameHeading.addView(TextView(this).apply {
+            text = romTitle
+            textSize = 21f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTextColor(Color.WHITE)
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        })
+        gameHeading.addView(TextView(this).apply {
+            text = coreId.uppercase() + "  •  NAS ARCADE"
+            textSize = 11f
+            setTextColor(Color.rgb(63, 213, 201))
+            setPadding(0, 4, 0, 0)
+        })
+        gameHeader.addView(gameHeading, LinearLayout.LayoutParams(0, -2, 1f))
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(startButton, LinearLayout.LayoutParams(-1, -2))
             addView(downloadButton, LinearLayout.LayoutParams(-1, -2))
             addView(installButton, LinearLayout.LayoutParams(-1, -2))
             addView(saveStateButton, LinearLayout.LayoutParams(-1, -2))
@@ -194,13 +232,23 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             isFillViewport = false
             isVerticalScrollBarEnabled = true
             addView(controls, ViewGroup.LayoutParams(-1, -2))
+            visibility = View.GONE
         }
-        root.addView(status, LinearLayout.LayoutParams(-1, -2))
-        // Keep controls bounded so they cannot measure the video surface down
-        // to zero height on short phone displays or when accessibility scaling
-        // makes the button labels taller.
-        val controlsHeight = (180f * resources.displayMetrics.density).toInt()
-        root.addView(controlsScroll, LinearLayout.LayoutParams(-1, controlsHeight))
+        val setupToggle = Button(this).apply {
+            text = "GAME SETUP & OPTIONS  ▾"
+            isAllCaps = false
+            textSize = 12f
+            setOnClickListener {
+                val opening = controlsScroll.visibility != View.VISIBLE
+                controlsScroll.visibility = if (opening) View.VISIBLE else View.GONE
+                text = if (opening) "HIDE SETUP & OPTIONS  ▴" else "GAME SETUP & OPTIONS  ▾"
+            }
+        }
+        root.addView(gameHeader, LinearLayout.LayoutParams(-1, 78))
+        root.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 5 })
+        root.addView(startButton, LinearLayout.LayoutParams(-1, 62).apply { topMargin = 4; bottomMargin = 3 })
+        root.addView(setupToggle, LinearLayout.LayoutParams(-1, -2))
+        root.addView(controlsScroll, LinearLayout.LayoutParams(-1, (150f * resources.displayMetrics.density).toInt()))
         root.addView(surface, LinearLayout.LayoutParams(-1, 0, 1f))
         playerFrame = FrameLayout(this)
         playerFrame.addView(root, FrameLayout.LayoutParams(-1, -1))
@@ -508,7 +556,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         coreStarted = false
         startRequested = false
         if (::status.isInitialized) status.visibility = android.view.View.VISIBLE
-        if (::controlsScroll.isInitialized) controlsScroll.visibility = android.view.View.VISIBLE
+        if (::controlsScroll.isInitialized) controlsScroll.visibility = android.view.View.GONE
         if (::surface.isInitialized) surface.layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
         if (!isFinishing && ::downloadButton.isInitialized) {
             refreshStartButton()
