@@ -4,6 +4,7 @@
 #include <android/log.h>
 #include <dlfcn.h>
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <cstring>
 #include <fstream>
@@ -23,7 +24,7 @@ std::string systemDir, saveDir;
 retro_pixel_format pixelFormat = RETRO_PIXEL_FORMAT_0RGB1555;
 std::vector<uint8_t> lastFrame;
 unsigned frameWidth = 0, frameHeight = 0;
-bool buttons[RETRO_DEVICE_ID_JOYPAD_R3 + 1] = {};
+std::atomic<bool> buttons[RETRO_DEVICE_ID_JOYPAD_R3 + 1] = {};
 std::mutex coreMutex;
 JavaVM* javaVm = nullptr;
 jobject engineObject = nullptr;
@@ -115,7 +116,7 @@ size_t audio_batch_cb(const int16_t* samples, size_t frames) {
 void input_poll_cb() {}
 int16_t input_state_cb(unsigned port, unsigned device, unsigned index, unsigned id) {
     if (port || device != RETRO_DEVICE_JOYPAD || index || id > RETRO_DEVICE_ID_JOYPAD_R3) return 0;
-    return buttons[id] ? 1 : 0;
+    return buttons[id].load() ? 1 : 0;
 }
 
 bool environment_cb(unsigned cmd, void* data) {
@@ -237,7 +238,7 @@ Java_tv_nasarcade_LibretroEngine_nativeRunFrame(JNIEnv*, jobject) {
 
 extern "C" JNIEXPORT void JNICALL
 Java_tv_nasarcade_LibretroEngine_nativeSetButton(JNIEnv*, jobject, jint id, jboolean down) {
-    if (id>=0 && id<=RETRO_DEVICE_ID_JOYPAD_R3) buttons[id]=down;
+    if (id>=0 && id<=RETRO_DEVICE_ID_JOYPAD_R3) buttons[id].store(down == JNI_TRUE);
 }
 
 extern "C" JNIEXPORT void JNICALL
