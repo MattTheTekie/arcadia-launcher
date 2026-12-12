@@ -25,7 +25,7 @@ object ArcadeAudio {
             val audio = AudioTrack.Builder()
                 .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
                 .setAudioFormat(AudioFormat.Builder().setSampleRate(RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                .setBufferSizeInBytes(maxOf(minimum, RATE / 2))
+                .setBufferSizeInBytes(maxOf(minimum, RATE))
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build()
             check(audio.state == AudioTrack.STATE_INITIALIZED) { "AudioTrack initialization failed" }
@@ -38,6 +38,7 @@ object ArcadeAudio {
                 val samplesPerNote = RATE / 5
                 val samples = ShortArray(samplesPerNote)
                 var noteIndex = 0
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
                 try {
                     while (playing) {
                         val frequency = melody[noteIndex++ % melody.size]
@@ -47,10 +48,18 @@ object ArcadeAudio {
                             val square = if (sin(phase) >= 0) 1.0 else -1.0
                             samples[i] = (square * envelope * 10500.0).toInt().toShort()
                         }
-                        if (playing && audio.write(samples, 0, samples.size) < 0) break
+                        var offset = 0
+                        while (playing && offset < samples.size) {
+                            val written = audio.write(samples, offset, samples.size - offset, AudioTrack.WRITE_BLOCKING)
+                            if (written <= 0) break
+                            offset += written
+                        }
+                        if (offset == 0) break
                     }
                 } catch (_: Throwable) {
                     // Audio is best-effort; a device/driver error must not crash the app.
+                } finally {
+                    if (worker === Thread.currentThread()) playing = false
                 }
             }.apply { name = "NASArcadeChiptune"; isDaemon = true; start() }
         }.onFailure {
