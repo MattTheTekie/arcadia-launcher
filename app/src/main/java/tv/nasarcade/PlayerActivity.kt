@@ -355,6 +355,10 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     }
 
     private fun showControllerPairing() {
+        if (!coreStarted) {
+            status.text = "Start the game before pairing extra controllers."
+            return
+        }
         try {
             if (controllerServer == null) {
                 controllerServer = LocalControllerServer { port, button, down ->
