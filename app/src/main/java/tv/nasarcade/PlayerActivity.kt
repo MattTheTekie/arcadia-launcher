@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
+import android.provider.OpenableColumns
 import android.view.KeyEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -30,6 +31,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private lateinit var loadStateButton: Button
     private lateinit var crtButton: Button
     private lateinit var controllerButton: Button
+    private lateinit var biosButton: Button
     private var stagedRom: File? = null
     private var saveFile: File? = null
     private var saveRemotePath: String? = null
@@ -112,6 +114,17 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             text = "Pair Phone Controllers"
             setOnClickListener { showControllerPairing() }
         }
+        biosButton = Button(this).apply {
+            text = "Import BIOS / Firmware"
+            setOnClickListener {
+                val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                }
+                startActivityForResult(pick, REQUEST_BIOS)
+            }
+        }
         surface = SurfaceView(this).apply {
             holder.addCallback(this@PlayerActivity)
             isFocusable = true
@@ -124,6 +137,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         root.addView(loadStateButton, LinearLayout.LayoutParams(-1, -2))
         root.addView(crtButton, LinearLayout.LayoutParams(-1, -2))
         root.addView(controllerButton, LinearLayout.LayoutParams(-1, -2))
+        root.addView(biosButton, LinearLayout.LayoutParams(-1, -2))
         root.addView(surface, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
 
@@ -217,7 +231,51 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     @Deprecated("Legacy result API retained for Android 7.1 compatibility.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_CORE || resultCode != RESULT_OK) return
+        if (resultCode != RESULT_OK) return
+        if (requestCode == REQUEST_BIOS) {
+            val uris = mutableListOf<Uri>()
+            data?.clipData?.let { clip -> for (i in 0 until clip.itemCount) uris += clip.getItemAt(i).uri }
+            data?.data?.let { if (uris.isEmpty()) uris += it }
+            if (uris.isEmpty()) return
+            status.text = "Importing BIOS / firmware…"
+            io.execute {
+                var imported = 0
+                val failures = mutableListOf<String>()
+                uris.distinct().forEach { uri ->
+                    runCatching {
+                        val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                            ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                            ?: uri.lastPathSegment?.substringAfterLast(':')
+                            ?: throw IllegalArgumentException("Selected file has no name.")
+                        val safeName = name.substringAfterLast('/').substringAfterLast('\\')
+                        require(safeName.isNotBlank() && safeName != "." && safeName != "..") { "Invalid BIOS filename." }
+                        val folder = File(filesDir, "system").apply { mkdirs() }
+                        val target = File(folder, safeName)
+                        val temporary = File(folder, safeName + ".part")
+                        contentResolver.openInputStream(uri).use { input ->
+                            requireNotNull(input) { "Cannot read $safeName." }
+                            temporary.outputStream().use { output -> input.copyTo(output) }
+                        }
+                        val backup = File(folder, safeName + ".previous")
+                        backup.delete()
+                        val hadPrevious = target.exists()
+                        if (hadPrevious && !target.renameTo(backup)) throw IllegalStateException("Cannot preserve existing $safeName.")
+                        if (!temporary.renameTo(target)) {
+                            if (hadPrevious) backup.renameTo(target)
+                            throw IllegalStateException("Cannot install $safeName.")
+                        }
+                        backup.delete()
+                        imported++
+                    }.onFailure { failures += it.message ?: "Import failed" }
+                }
+                runOnUiThread {
+                    status.text = if (failures.isEmpty()) "$imported BIOS / firmware file(s) imported."
+                    else "$imported imported; " + failures.joinToString("; ")
+                }
+            }
+            return
+        }
+        if (requestCode != REQUEST_CORE) return
         val uri: Uri = data?.data ?: return
         io.execute {
             try {
@@ -417,5 +475,5 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     override fun onPause() { stopCore(); super.onPause() }
     override fun onDestroy() { stopCore(); stagedRom?.delete(); io.shutdown(); super.onDestroy() }
 
-    companion object { private const val REQUEST_CORE = 4102 }
+    companion object { private const val REQUEST_CORE = 4102; private const val REQUEST_BIOS = 4103 }
 }
