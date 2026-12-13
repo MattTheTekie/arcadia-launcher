@@ -49,6 +49,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private lateinit var playerFrame: FrameLayout
     private lateinit var playerRoot: LinearLayout
     private lateinit var gameHeader: LinearLayout
+    private lateinit var coreLabel: TextView
     private lateinit var gameMenu: LinearLayout
     private lateinit var menuDefaultButton: Button
     @Volatile private var menuVisible = false
@@ -248,12 +249,13 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             setTextColor(Color.WHITE)
             typeface = android.graphics.Typeface.DEFAULT_BOLD
         })
-        gameHeading.addView(TextView(this).apply {
-            text = coreId.uppercase() + "  •  NAS ARCADE"
+        coreLabel = TextView(this).apply {
+            text = coreId.uppercase() + "  •  " + systemName.uppercase()
             textSize = 11f
             setTextColor(Color.rgb(63, 213, 201))
             setPadding(0, 4, 0, 0)
-        })
+        }
+        gameHeading.addView(coreLabel)
         gameHeader.addView(gameHeading, LinearLayout.LayoutParams(0, -2, 1f))
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
@@ -311,9 +313,8 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         crtButton.text = "CRT DISPLAY"
         controllerButton.text = "PHONE CONTROLLERS"
         biosButton.text = "IMPORT BIOS / FIRMWARE"
-        sectionLabel("GAME CORE", "Choose an emulator for this console, then install it if needed.")
-        optionRow(downloadButton, changeCoreButton)
-        optionRow(installButton)
+        sectionLabel("GAME CORE", "Install or import a core compatible with this console.")
+        optionRow(downloadButton, installButton)
         sectionLabel("SAVE DATA", "Manage save states while a game is running.")
         optionRow(saveStateButton, loadStateButton)
         sectionLabel("DISPLAY & CONTROLLERS", "Tune the picture and connect another controller.")
@@ -342,6 +343,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         root.addView(gameHeader, LinearLayout.LayoutParams(-1, 78))
         root.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 5 })
         root.addView(startButton, LinearLayout.LayoutParams(-1, 66).apply { topMargin = 8; bottomMargin = 3 })
+        root.addView(changeCoreButton, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(5); bottomMargin = dp(2) })
         val controllerHint = TextView(this).apply {
             text = "CONTROLLER: PRESS A  •  REMOTE: PRESS OK"
             textSize = 10f
@@ -479,6 +481,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 val selected = choices[which]
                 coreId = selected.id
                 coreFile = File(filesDir, "cores/" + coreId + ".so")
+                coreLabel.text = coreId.uppercase() + "  •  " + systemName.uppercase()
                 getSharedPreferences("game_cores", MODE_PRIVATE).edit().putString(romKey, coreId).apply()
                 startRequested = false
                 status.text = if (coreId == "drastic") {
@@ -501,6 +504,10 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             return
         }
         val choices = CoreDownloader.optionsForSystem(systemName, coreId).filterNot { it.external }
+        if (choices.isEmpty()) {
+            status.text = "No downloadable core is configured for $systemName. Use IMPORT CORE to add a compatible .so file."
+            return
+        }
         val labels = choices.map { option ->
             option.title + if (CoreDownloader.installed(this, option.id)) " (Installed)" else ""
         }.toTypedArray()
@@ -540,6 +547,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                             status.text = if (startRequested) "Core installed. Starting " + romTitle + "…"
                                 else selected.title + " installed. Press Start Game when ready."
                             refreshCoreControls()
+                            coreLabel.text = coreId.uppercase() + "  •  " + systemName.uppercase()
                             refreshCoreControls()
                             refreshStartButton()
                             if (startRequested) startCoreIfReady()
