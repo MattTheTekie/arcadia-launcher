@@ -29,6 +29,14 @@ class GameAdapter(
         holder.placeholder.text = game.title.take(1).uppercase()
         ArtworkLoader.load(holder.itemView.context, game, holder.art, ArtworkLoader.Kind.SNAP, holder.placeholder)
         holder.itemView.setOnClickListener { ArcadeAudio.uiSound(true); onClick(game) }
+        holder.itemView.setOnKeyListener { view, keyCode, event ->
+            if (event.action == android.view.KeyEvent.ACTION_UP &&
+                (keyCode == android.view.KeyEvent.KEYCODE_BUTTON_A ||
+                 keyCode == android.view.KeyEvent.KEYCODE_BUTTON_1)) {
+                view.performClick()
+                true
+            } else false
+        }
         holder.itemView.setOnFocusChangeListener { _, focused ->
             holder.itemView.isSelected = focused
             if (focused) { ArcadeAudio.uiSound(false); onFocus(game) }
