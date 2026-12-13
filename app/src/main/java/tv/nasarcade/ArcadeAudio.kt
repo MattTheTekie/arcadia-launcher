@@ -226,8 +226,8 @@ object ArcadeAudio {
                 .setTransferMode(AudioTrack.MODE_STATIC)
                 .build()
             audio.write(samples, 0, samples.size)
-            // Explicitly disable looping using Android's documented no-loop setting.
-            audio.setLoopPoints(0, 0, 0)
+            // Loop this short bridge cue so a slow network cannot leave the launcher silent.
+            audio.setLoopPoints(0, samples.size, -1)
             audio.setPlaybackHeadPosition(0)
             audio.setVolume(0f)
             audio.play()
@@ -321,7 +321,13 @@ object ArcadeAudio {
                                 currentTrack = null
                                 currentVolume = 0f
                                 loading = false
-                                if (!mutedForGameplay) startMusic(app)
+                                if (!mutedForGameplay) {
+                                    // Bridge the gap while the next full soundtrack track downloads
+                                    // and prepares; fadeTo() crossfades this cue out when it is ready.
+                                    startFallbackMusic()
+                                    fadeTo(MUSIC_VOLUME, 250L, false)
+                                    startMusic(app)
+                                }
                             }
                         }
                     }
