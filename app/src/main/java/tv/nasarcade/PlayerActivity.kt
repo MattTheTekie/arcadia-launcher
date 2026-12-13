@@ -442,18 +442,15 @@ showControllerPairing() }
             return
         }
         try {
-            val uri = drasticRomUri ?: FileProvider.getUriForFile(
-                this, packageName + ".files", rom
-            )
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setClassName("com.dsemu.drastic", "com.dsemu.drastic.DraSticActivity")
-                // DraStic frontends use ACTION_VIEW plus the GAMEPATH filesystem path.
-                // Also attach ClipData so Android reliably carries the URI read grant.
-                action = Intent.ACTION_VIEW
-                setData(uri)
-                clipData = ClipData.newUri(contentResolver, "NAS Arcade ROM", uri)
+                // DraStic's frontend contract is the GAMEPATH string extra.
+                // Do not attach a content:// data URI: DraStic can prefer that URI
+                // over GAMEPATH and resolve it against the launcher's private provider.
+                // The ROM is deliberately staged as a real shared-storage file under
+                // /storage/emulated/0/DraStic/, which DraStic uses as its storage root.
                 putExtra("GAMEPATH", rom.absolutePath)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
             ArcadeAudio.fadeOut(850L)
             drasticLaunched = true
