@@ -46,14 +46,23 @@ class FlashpointActivity : AppCompatActivity() {
             finish()
             return
         }
+        val loadingScreen = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(28, 28, 28, 28)
+            setBackgroundColor(Color.rgb(7, 10, 18))
+        }
+        loadingScreen.addView(android.widget.ProgressBar(this), LinearLayout.LayoutParams(64, 64))
         status = TextView(this).apply {
             text = "PREPARING FLASHPOINT GAME…"
             textSize = 16f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            setBackgroundColor(Color.rgb(7, 10, 18))
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            setPadding(0, 24, 0, 0)
         }
-        setContentView(status)
+        loadingScreen.addView(status, LinearLayout.LayoutParams(-1, -2))
+        setContentView(loadingScreen)
         val game = FlashpointGame(
             id = id,
             title = intent.getStringExtra("title") ?: "Flash Game",
