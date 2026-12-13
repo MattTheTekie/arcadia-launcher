@@ -178,7 +178,7 @@ object RomScanner {
         val folderInfo = folderSystem(path)
         val info = folderInfo ?: systems[extension] ?: return@mapNotNull null
         // Accept ambiguous extensions only when a recognized platform folder disambiguates them.
-        val allowed = extension in systems.keys || (folderInfo != null && extension in setOf("bin", "rom", "img", "ccd"))
+        val allowed = extension in systems.keys || (folderInfo != null && extension in setOf("bin", "rom", "img", "ccd", "zip"))
         if (!allowed) return@mapNotNull null
         Game(fileName.substringBeforeLast('.'), info.label, path, info.core)
     }.distinctBy { it.remoteRomPath.lowercase() }
