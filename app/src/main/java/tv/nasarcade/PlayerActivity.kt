@@ -352,6 +352,8 @@ showControllerPairing() }
                         playableRom = persistentRom
                     }
                 }
+                // The archive itself is only a staging download; keep just the extracted ROM.
+                if (playableRom.canonicalPath != rom.canonicalPath) rom.delete()
                 stagedRom = playableRom
                 stagedRomDirectory = playableRom.parentFile?.takeIf { it.name == rom.name + ".contents" }
                 runOnUiThread {
@@ -1288,8 +1290,14 @@ showControllerPairing() }
     }
     override fun onDestroy() {
         stopCore()
-        if (coreId != "drastic") stagedRom?.delete()
+        // Remove every launcher-created local ROM copy, including DraStic's shared
+        // Downloads export. NAS originals and the separate saves directory are untouched.
+        stagedRom?.delete()
         stagedRomDirectory?.deleteRecursively()
+        drasticRomUri?.let { uri ->
+            try { contentResolver.delete(uri, null, null) } catch (_: Exception) { }
+        }
+        drasticRomUri = null
         io.shutdownNow()
         super.onDestroy()
     }
