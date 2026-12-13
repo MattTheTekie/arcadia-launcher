@@ -1141,7 +1141,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         }
         if (menuVisible) {
             if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_BUTTON_B ||
-                keyCode == KeyEvent.KEYCODE_ESCAPE) {
+                keyCode == KeyEvent.KEYCODE_BUTTON_2 || keyCode == KeyEvent.KEYCODE_ESCAPE) {
                 hideGameMenu()
                 return true
             }
@@ -1174,7 +1174,8 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
     }
     override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
         if (menuVisible && (keyCode == KeyEvent.KEYCODE_BUTTON_A || keyCode == KeyEvent.KEYCODE_BUTTON_1 ||
-            keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
+            keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_BUTTON_2 ||
+            keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
             keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_ESCAPE)) return true
         val id = buttonId(keyCode) ?: return super.onKeyUp(keyCode, event)
         if (id == 3) startHeld = false
