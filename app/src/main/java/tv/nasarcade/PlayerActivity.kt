@@ -1036,24 +1036,69 @@ showControllerPairing() }
     }
 
     private fun showControllerMapping() {
-        val actions = linkedMapOf(
+        val actions = listOf(
             4 to "D-pad Up", 5 to "D-pad Down", 6 to "D-pad Left", 7 to "D-pad Right",
             8 to "A", 0 to "B", 9 to "X", 1 to "Y", 2 to "Select", 3 to "Start",
             10 to "L1", 11 to "R1", 12 to "L2", 13 to "R2", 14 to "L3", 15 to "R3"
         )
-        val labels = actions.map { (id, label) ->
-            val code = mappedKeyCode(id)
-            "$label  •  ${KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_")}"
-        }.toTypedArray()
-        val dialog = AlertDialog.Builder(this).setTitle("CONTROLLER MAPPING")
-            .setMessage("Select a control to assign a different controller button.")
-            .setItems(labels) { _, index -> captureControllerKey(actions.keys.elementAt(index), actions.values.elementAt(index)) }
-            .setNeutralButton("RESET DEFAULTS") { _, _ ->
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(8), dp(18), dp(8))
+        }
+        val scroll = android.widget.ScrollView(this).apply {
+            isFillViewport = false
+            addView(content)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("CONTROLLER MAPPING")
+            .setMessage("Choose MAP beside a control, then press the physical controller button.")
+            .setView(scroll)
+            .setNeutralButton("RESET DEFAULTS", null)
+            .setNegativeButton("DONE", null)
+            .create()
+        fun populate() {
+            content.removeAllViews()
+            actions.forEach { (buttonId, label) ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(5), 0, dp(5))
+                }
+                val current = TextView(this).apply {
+                    text = "$label   •   ${KeyEvent.keyCodeToString(mappedKeyCode(buttonId)).removePrefix("KEYCODE_")}"
+                    textSize = 13f
+                    setTextColor(android.graphics.Color.WHITE)
+                    isFocusable = false
+                }
+                row.addView(current, LinearLayout.LayoutParams(0, dp(46), 1f))
+                val map = Button(this).apply {
+                    text = "MAP"
+                    isAllCaps = false
+                    minHeight = dp(42)
+                    setOnClickListener {
+                        dialog.dismiss()
+                        captureControllerKey(buttonId, label)
+                    }
+                }
+                row.addView(map, LinearLayout.LayoutParams(dp(88), dp(44)))
+                content.addView(row, LinearLayout.LayoutParams(-1, -2))
+                val divider = View(this).apply {
+                    setBackgroundColor(android.graphics.Color.rgb(45, 59, 77))
+                }
+                content.addView(divider, LinearLayout.LayoutParams(-1, dp(1)))
+            }
+        }
+        populate()
+        dialog.setOnShowListener {
+            ArcadeUi.styleDialog(dialog)
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener {
                 getSharedPreferences("controller", MODE_PRIVATE).edit().clear().apply()
                 status.text = "Controller mapping reset to defaults."
+                populate()
             }
-            .setNegativeButton("DONE", null).create()
-        dialog.setOnShowListener { ArcadeUi.styleDialog(dialog) }
+        }
         dialog.show()
     }
 
