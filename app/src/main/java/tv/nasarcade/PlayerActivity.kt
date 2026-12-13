@@ -719,6 +719,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 playerRoot.setPadding(0, 0, 0, 0)
                 status.visibility = android.view.View.GONE
                 startButton.visibility = android.view.View.GONE
+                changeCoreButton.visibility = View.GONE
                 controlsScroll.visibility = android.view.View.GONE
                 surface.visibility = View.VISIBLE
                 engine.nativeSetCrtScanlines(scanlineStrength)
@@ -771,6 +772,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         }
         if (::status.isInitialized) status.visibility = android.view.View.VISIBLE
         if (::startButton.isInitialized) startButton.visibility = android.view.View.VISIBLE
+        if (::changeCoreButton.isInitialized) changeCoreButton.visibility = View.VISIBLE
         if (::controlsScroll.isInitialized) controlsScroll.visibility = android.view.View.VISIBLE
         if (::surface.isInitialized) surface.visibility = View.GONE
         if (!isFinishing && ::downloadButton.isInitialized) {
