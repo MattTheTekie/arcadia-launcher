@@ -22,17 +22,17 @@ import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
     private lateinit var featuredAdapter: GameAdapter
-    private lateinit var continueAdapter: GameAdapter
-    private lateinit var recentAdapter: GameAdapter
     private lateinit var status: TextView
-    private lateinit var heroTitle: TextView
-    private lateinit var heroMeta: TextView
-    private lateinit var heroDescription: TextView
-    private lateinit var heroArtwork: ImageView
     private lateinit var searchField: EditText
     private lateinit var categoryRow: LinearLayout
+    private lateinit var sortButton: Button
+    private lateinit var musicOverlay: TextView
+    private val overlayHandler = Handler(Looper.getMainLooper())
+    private var overlayHide: Runnable? = null
     private var selectedSystem: String? = null
     private var allGames: List<Game> = emptyList()
+    private var flashpointGames: List<Game> = emptyList()
+    private var sortMode = 0
     private val io = Executors.newSingleThreadExecutor()
     private val database by lazy { GameDatabase(this) }
     private var bootComplete = false
@@ -49,18 +49,12 @@ class MainActivity : AppCompatActivity() {
         ArcadeAudio.startMusic(this)
         showBootSequence()
         status = findViewById(R.id.status)
-        heroTitle = findViewById(R.id.heroTitle)
-        heroMeta = findViewById(R.id.heroMeta)
-        heroDescription = findViewById(R.id.heroDescription)
-        heroArtwork = findViewById(R.id.heroArtwork)
         searchField = findViewById(R.id.searchField)
         categoryRow = findViewById(R.id.consoleCategories)
-        val mainScroll = findViewById<android.widget.ScrollView>(R.id.mainScroll)
-        fun scrollToView(target: View) {
-            val bounds = android.graphics.Rect()
-            target.getDrawingRect(bounds)
-            mainScroll.offsetDescendantRectToMyCoords(target, bounds)
-            mainScroll.smoothScrollTo(0, bounds.top)
+        sortButton = findViewById(R.id.sortButton)
+        musicOverlay = findViewById(R.id.musicOverlay)
+        ArcadeAudio.setTrackListener { title, artist ->
+            runOnUiThread { showTrackOverlay(title, artist) }
         }
         fun iconButton(id: Int, drawableId: Int) {
             findViewById<Button>(id).apply {
@@ -73,43 +67,56 @@ class MainActivity : AppCompatActivity() {
         iconButton(R.id.navLibrary, R.drawable.ic_nav_games)
         iconButton(R.id.navSystems, R.drawable.ic_nav_systems)
         iconButton(R.id.navSettings, R.drawable.ic_nav_settings)
-        iconButton(R.id.setupButton, R.drawable.ic_nav_settings)
         iconButton(R.id.scanButton, R.drawable.ic_action_refresh)
         iconButton(R.id.controllerButton, R.drawable.ic_action_controller)
-        iconButton(R.id.flashpointButton, R.drawable.ic_nav_games)
-        findViewById<Button>(R.id.navHome).setOnClickListener { ArcadeAudio.confirmSound(); mainScroll.smoothScrollTo(0, 0) }
+        findViewById<Button>(R.id.navHome).setOnClickListener {
+            ArcadeAudio.confirmSound()
+            selectedSystem = null
+            searchField.text.clear()
+            rebuildConsoleCategories()
+            filterLibrary("")
+            findViewById<Button>(R.id.navHome).requestFocus()
+        }
         findViewById<Button>(R.id.navLibrary).setOnClickListener {
             ArcadeAudio.confirmSound()
-            scrollToView(findViewById(R.id.featuredList))
+            findViewById<RecyclerView>(R.id.featuredList).requestFocus()
         }
         findViewById<Button>(R.id.navSystems).setOnClickListener {
             ArcadeAudio.confirmSound()
-            scrollToView(categoryRow)
+            categoryRow.getChildAt(0)?.requestFocus()
         }
         findViewById<Button>(R.id.navSettings).setOnClickListener {
             ArcadeAudio.confirmSound()
-            findViewById<Button>(R.id.setupButton).requestFocus()
+            showLibrarySetup()
         }
         window.decorView.systemUiVisibility = (android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
 
         val openGame: (Game) -> Unit = { game ->
-            database.recordPlay(game.remoteRomPath)
-            startActivity(Intent(this, PlayerActivity::class.java).apply {
-                putExtra("title", game.title)
-                putExtra("system", game.system)
-                putExtra("romPath", game.remoteRomPath)
-                putExtra("coreId", game.coreId)
-                game.rommId?.let { putExtra("rommId", it) }
-                game.rommFileName?.let { putExtra("rommFileName", it) }
-            })
+            if (game.isFlashpoint) {
+                startActivity(Intent(this, FlashpointActivity::class.java).apply {
+                    putExtra("flashpointId", game.remoteRomPath.substringAfter("flashpoint://"))
+                    putExtra("title", game.title)
+                    putExtra("developer", game.flashpointDeveloper.orEmpty())
+                    putExtra("description", game.flashpointDescription.orEmpty())
+                    putExtra("launchCommand", game.flashpointLaunchCommand.orEmpty())
+                    putExtra("gameZipUrl", game.flashpointZipUrl.orEmpty())
+                    putExtra("platform", "Flash")
+                    putExtra("tags", game.flashpointTags.orEmpty())
+                })
+            } else {
+                database.recordPlay(game.remoteRomPath)
+                startActivity(Intent(this, PlayerActivity::class.java).apply {
+                    putExtra("title", game.title)
+                    putExtra("system", game.system)
+                    putExtra("romPath", game.remoteRomPath)
+                    putExtra("coreId", game.coreId)
+                    game.rommId?.let { putExtra("rommId", it) }
+                    game.rommFileName?.let { putExtra("rommFileName", it) }
+                })
+            }
         }
-        val onFocus: (Game) -> Unit = { showSelected(it) }
-        featuredAdapter = GameAdapter(emptyList(), openGame, onFocus)
-        continueAdapter = GameAdapter(emptyList(), openGame, onFocus)
-        recentAdapter = GameAdapter(emptyList(), openGame, onFocus)
+        featuredAdapter = GameAdapter(emptyList(), openGame)
         bindShelf(R.id.featuredList, featuredAdapter)
-        bindShelf(R.id.continueList, continueAdapter)
-        bindShelf(R.id.recentList, recentAdapter)
 
         searchField.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -118,20 +125,31 @@ class MainActivity : AppCompatActivity() {
             }
             override fun afterTextChanged(s: Editable?) = Unit
         })
-        findViewById<Button>(R.id.setupButton).setOnClickListener {
+        findViewById<Button>(R.id.searchButton).setOnClickListener {
             ArcadeAudio.confirmSound()
-            showLibrarySetup()
+            if (selectedSystem.equals("Flashpoint", true)) searchFlashpoint(searchField.text.toString())
+            else filterLibrary(searchField.text.toString())
+        }
+        searchField.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) {
+                if (selectedSystem.equals("Flashpoint", true)) searchFlashpoint(searchField.text.toString())
+                else filterLibrary(searchField.text.toString())
+                true
+            } else false
+        }
+        sortButton.setOnClickListener {
+            ArcadeAudio.confirmSound()
+            sortMode = (sortMode + 1) % 3
+            updateSortLabel()
+            filterLibrary(searchField.text.toString())
         }
         findViewById<Button>(R.id.scanButton).setOnClickListener { ArcadeAudio.confirmSound(); scanLibrary() }
-        findViewById<Button>(R.id.flashpointButton).setOnClickListener {
-            ArcadeAudio.confirmSound()
-            startActivity(Intent(this, FlashpointActivity::class.java))
-        }
         findViewById<Button>(R.id.controllerButton).setOnClickListener {
             ArcadeAudio.confirmSound()
             startActivity(Intent(this, ControllerActivity::class.java))
         }
 
+        updateSortLabel()
         allGames = runCatching { database.allGames() }.getOrDefault(emptyList())
         if (allGames.isNotEmpty()) {
             updateShelves(allGames)
@@ -160,9 +178,11 @@ class MainActivity : AppCompatActivity() {
     }
     private fun bindShelf(id: Int, shelfAdapter: GameAdapter) {
         findViewById<RecyclerView>(id).apply {
-            layoutManager = LinearLayoutManager(this@MainActivity, RecyclerView.HORIZONTAL, false)
+            val span = (resources.displayMetrics.widthPixels / (220f * resources.displayMetrics.density)).toInt().coerceIn(2, 5)
+            layoutManager = androidx.recyclerview.widget.GridLayoutManager(this@MainActivity, span)
             adapter = shelfAdapter
             setHasFixedSize(true)
+            itemAnimator = null
         }
     }
 
@@ -183,36 +203,83 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
     }
 
-    private fun showSelected(game: Game) {
-        heroTitle.text = game.title
-        heroMeta.text = "${game.system}  •  ${game.coreId}"
-        heroDescription.text = "In your collection  •  Select to play"
-        ArtworkLoader.load(this, game, heroArtwork, ArtworkLoader.Kind.SNAP)
-    }
-
     private fun filterLibrary(rawQuery: String) {
         val query = rawQuery.trim()
-        val activeSystem = selectedSystem?.trim()?.lowercase()
-        val matches = allGames.filter { game ->
-            (activeSystem == null || game.system.trim().lowercase() == activeSystem) &&
-                (query.isEmpty() || game.title.contains(query, true) ||
-                    game.system.contains(query, true) || game.coreId.contains(query, true))
+        val flashMode = selectedSystem.equals("Flashpoint", true)
+        val source = if (flashMode) flashpointGames else allGames.filter { game ->
+            selectedSystem == null || game.system.equals(selectedSystem, true)
         }
-        featuredAdapter.submit(matches)
-        continueAdapter.submit(database.recentlyPlayed().filter { it in matches }.ifEmpty { matches.take(12) })
-        recentAdapter.submit(matches.asReversed())
-        matches.firstOrNull()?.let { showSelected(it) }
-        status.text = if (query.isEmpty()) "${allGames.size} games in your library"
-            else "${matches.size} results for “$query”"
+        val matches = source.filter { game ->
+            query.isEmpty() || game.title.contains(query, true) ||
+                game.system.contains(query, true) || game.coreId.contains(query, true) ||
+                (game.flashpointDeveloper?.contains(query, true) == true) ||
+                (game.flashpointTags?.contains(query, true) == true)
+        }
+        val sorted = when (sortMode) {
+            1 -> matches.sortedByDescending { it.title.lowercase() }
+            2 -> {
+                if (flashMode) matches.sortedBy { (it.flashpointDeveloper ?: "").lowercase() }
+                else {
+                    val recentOrder = runCatching { database.recentlyPlayed(100).mapIndexed { i, game -> game.remoteRomPath to i }.toMap() }.getOrDefault(emptyMap())
+                    matches.sortedWith(compareBy<Game> { recentOrder[it.remoteRomPath] ?: Int.MAX_VALUE }.thenBy { it.title.lowercase() })
+                }
+            }
+            else -> matches.sortedBy { it.title.lowercase() }
+        }
+        featuredAdapter.submit(sorted)
+        status.text = when {
+            flashMode && query.isBlank() -> "${sorted.size} Flashpoint games • search the archive for more"
+            flashMode -> "${sorted.size} Flashpoint results for “$query”"
+            query.isBlank() && selectedSystem == null -> "${sorted.size} games in your library"
+            query.isBlank() -> "${sorted.size} games • ${selectedSystem}"
+            else -> "${sorted.size} results for “$query”"
+        }
     }
 
     private fun updateShelves(games: List<Game>) {
         rebuildConsoleCategories()
-        featuredAdapter.submit(games)
-        val recent = runCatching { database.recentlyPlayed() }.getOrDefault(emptyList())
-        continueAdapter.submit(recent.ifEmpty { games.take(12) })
-        recentAdapter.submit(games.asReversed())
-        games.firstOrNull()?.let { showSelected(it) }
+        featuredAdapter.submit(games.sortedBy { it.title.lowercase() })
+    }
+
+    private fun searchFlashpoint(rawQuery: String) {
+        status.text = "Searching the Flashpoint archive…"
+        io.execute {
+            val result = runCatching { FlashpointCatalog.search(rawQuery) }
+            runOnUiThread {
+                if (result.isSuccess) {
+                    flashpointGames = result.getOrDefault(emptyList())
+                    rebuildConsoleCategories()
+                    filterLibrary(rawQuery)
+                    if (flashpointGames.isEmpty()) status.text = "No playable Flash entries matched that search."
+                } else {
+                    status.text = "Flashpoint search failed: ${result.exceptionOrNull()?.message ?: "network error"}"
+                }
+            }
+        }
+    }
+
+    private fun updateSortLabel() {
+        sortButton.text = when (sortMode) {
+            1 -> "SORT  Z–A"
+            2 -> "SORT  RECENT / DEV"
+            else -> "SORT  A–Z"
+        }
+    }
+
+    private fun showTrackOverlay(title: String, artist: String) {
+        overlayHide?.let { overlayHandler.removeCallbacks(it) }
+        musicOverlay.text = "NOW PLAYING   •   $title  —  $artist"
+        musicOverlay.animate().cancel()
+        musicOverlay.alpha = 0f
+        musicOverlay.visibility = View.VISIBLE
+        musicOverlay.animate().alpha(1f).setDuration(450L).start()
+        val hide = Runnable {
+            musicOverlay.animate().alpha(0f).setDuration(700L).withEndAction {
+                musicOverlay.visibility = View.GONE
+            }.start()
+        }
+        overlayHide = hide
+        overlayHandler.postDelayed(hide, 5200L)
     }
 
     private fun rebuildConsoleCategories() {
@@ -222,13 +289,17 @@ class MainActivity : AppCompatActivity() {
             .filter { it.isNotEmpty() }
             .groupingBy { it.lowercase() }
             .eachCount()
-        val systems = allGames.map { it.system.trim() }
+        val systems = (allGames.map { it.system.trim() } + "Flashpoint")
             .filter { it.isNotEmpty() }
             .distinctBy { it.lowercase() }
             .sortedBy { it.lowercase() }
         categoryRow.removeAllViews()
         (listOf<String?>(null) + systems).forEach { system ->
-            val count = if (system == null) allGames.size else systemCounts[system.lowercase()] ?: 0
+            val count = when {
+                system == null -> allGames.size
+                system.equals("Flashpoint", true) -> flashpointGames.size
+                else -> systemCounts[system.lowercase()] ?: 0
+            }
             val selected = selectedSystem.equals(system, true)
             val button = Button(this).apply {
                 text = if (system == null) "ALL  $count" else "${system.uppercase()}  $count"
@@ -252,7 +323,8 @@ class MainActivity : AppCompatActivity() {
                     ArcadeAudio.confirmSound()
                     selectedSystem = system
                     rebuildConsoleCategories()
-                    filterLibrary(searchField.text.toString())
+                    if (system.equals("Flashpoint", true) && flashpointGames.isEmpty()) searchFlashpoint(searchField.text.toString())
+                    else filterLibrary(searchField.text.toString())
                 }
             }
             categoryRow.addView(button, LinearLayout.LayoutParams(
@@ -310,6 +382,8 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() { super.onPause() }
 
     override fun onDestroy() {
+        overlayHide?.let { overlayHandler.removeCallbacks(it) }
+        ArcadeAudio.setTrackListener(null)
         io.shutdown()
         super.onDestroy()
     }
