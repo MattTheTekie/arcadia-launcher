@@ -250,9 +250,8 @@ object ArcadeAudio {
             fadeTo(MUSIC_VOLUME, 850L, false)
             return
         }
-        if (!hasPlayedRemoteTrack) startFallbackMusic()
-        // Use the synthesized cue only until the first valid catalogue track is ready.
-        fadeTo(MUSIC_VOLUME, 850L, false)
+        // Stay silent during cold startup; do not play a short fallback cue while
+        // the first full catalogue track is being downloaded and prepared.
         if (loading) return
         loading = true
         val request = ++generation
