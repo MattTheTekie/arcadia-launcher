@@ -12,7 +12,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 /** Local-network-only controller bridge. No cloud relay, browser, or media streaming. */
 class LocalControllerServer(
     private val onButton: (port: Int, button: Int, down: Boolean) -> Unit,
-    private val onAnalog: (port: Int, stick: Int, axis: Int, value: Int) -> Unit = { _, _, _, _ -> }
+    private val onAnalog: (port: Int, stick: Int, axis: Int, value: Int) -> Unit = { _, _, _, _ -> },
+    private val onPointer: (port: Int, x: Int, y: Int, pressed: Boolean) -> Unit = { _, _, _, _ -> }
 ) : AutoCloseable {
     private val alive = AtomicBoolean(false)
     private val clients = ConcurrentHashMap<Int, Thread>()
@@ -93,6 +94,12 @@ class LocalControllerServer(
                             if (stick in 0..1 && axis in 0..1)
                                 onAnalog(assigned, stick, axis, value.coerceIn(-32767, 32767))
                         }
+                        parts.size == 4 && parts[0] == "P" -> {
+                            val x = parts[1].toIntOrNull() ?: continue
+                            val y = parts[2].toIntOrNull() ?: continue
+                            val pressed = when (parts[3]) { "1" -> true; "0" -> false; else -> continue }
+                            onPointer(assigned, x.coerceIn(-32768, 32767), y.coerceIn(-32768, 32767), pressed)
+                        }
                     }
                 }
             }
@@ -106,6 +113,7 @@ class LocalControllerServer(
                     sockets.remove(assigned)
                     for (button in 0..RETRO_BUTTON_MAX) onButton(assigned, button, false)
                     for (stick in 0..1) for (axis in 0..1) onAnalog(assigned, stick, axis, 0)
+                    onPointer(assigned, 0, 0, false)
                 }
             }
         }
@@ -122,6 +130,7 @@ class LocalControllerServer(
             activePorts.forEach { port ->
                 for (button in 0..RETRO_BUTTON_MAX) onButton(port, button, false)
                 for (stick in 0..1) for (axis in 0..1) onAnalog(port, stick, axis, 0)
+                onPointer(port, 0, 0, false)
             }
         }
     }
