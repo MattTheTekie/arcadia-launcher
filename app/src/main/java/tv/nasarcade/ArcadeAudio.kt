@@ -92,9 +92,21 @@ object ArcadeAudio {
                                 .build()
                         )
                         setDataSource(cache.absolutePath)
-                        isLooping = true
+                        isLooping = false
                         setVolume(0f, 0f)
                         prepare()
+                        setOnCompletionListener {
+                            synchronized(this@ArcadeAudio) {
+                                if (player === prepared) {
+                                    runCatching { prepared.release() }
+                                    player = null
+                                    currentTrack = null
+                                    currentVolume = 0f
+                                    loading = false
+                                    if (!mutedForGameplay) startMusic(app)
+                                }
+                            }
+                        }
                     }
                     media = prepared
                     synchronized(this) {
@@ -175,13 +187,23 @@ object ArcadeAudio {
         currentVolume = 0f
     }
 
-    @Synchronized fun uiSound(important: Boolean = false) {
+    /** Short distinct UI confirmations; deliberately not called for focus or D-pad movement. */
+    @Synchronized fun confirmSound() {
+        playUiTone(ToneGenerator.TONE_PROP_ACK, 78)
+    }
+
+    @Synchronized fun backSound() {
+        playUiTone(ToneGenerator.TONE_PROP_NACK, 105)
+    }
+
+    @Synchronized fun uiSound(important: Boolean = true) {
+        if (important) confirmSound()
+    }
+
+    private fun playUiTone(tone: Int, durationMs: Int) {
         runCatching {
-            if (tones == null) tones = ToneGenerator(AudioManager.STREAM_MUSIC, 35)
-            tones?.startTone(
-                if (important) ToneGenerator.TONE_PROP_ACK else ToneGenerator.TONE_PROP_BEEP,
-                if (important) 110 else 55
-            )
+            if (tones == null) tones = ToneGenerator(AudioManager.STREAM_MUSIC, 48)
+            tones?.startTone(tone, durationMs)
         }
     }
 
