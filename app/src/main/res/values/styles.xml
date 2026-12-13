@@ -15,7 +15,8 @@
         <item name="android:layout_height">48dp</item>
         <item name="android:background">@drawable/bg_input</item>
         <item name="android:textColor">#F5F6FA</item>
-        <item name="android:textColorHint">#858B99</item>
+        <item name="android:textColorHint">#8FB9E8</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:textSize">15sp</item>
         <item name="android:paddingStart">14dp</item>
         <item name="android:paddingEnd">14dp</item>
@@ -35,6 +36,8 @@
         <item name="android:textColor">#D7DAE2</item>
         <item name="android:textSize">8sp</item>
         <item name="android:gravity">center</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:padding">4dp</item>
         <item name="android:background">@drawable/bg_button</item>
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">42dp</item>
