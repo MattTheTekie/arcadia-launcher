@@ -52,26 +52,37 @@ object RomMSettingsActivity {
         }
         fields.addView(url, LinearLayout.LayoutParams(-1, 54).apply { bottomMargin = 10 })
         fields.addView(token, LinearLayout.LayoutParams(-1, 54))
+        val status = android.widget.TextView(context).apply {
+            text = "Enter your RomM URL and client API token, then save and test."
+            textSize = 13f
+            setTextColor(android.graphics.Color.rgb(165, 183, 199))
+            setPadding(4, 14, 4, 6)
+        }
+        fields.addView(status, LinearLayout.LayoutParams(-1, -2))
         val dialog = AlertDialog.Builder(context).setTitle("ROMM SERVER")
             .setMessage("Connect your RomM library to browse and launch your collection.")
             .setView(layout)
             .setPositiveButton("SAVE & TEST") { _, _ ->
                 try {
                     repository.saveSettings(url.text.toString(), token.text.toString())
-                    Toast.makeText(context, "Testing RomM connection…", Toast.LENGTH_SHORT).show()
+                    status.text = "Testing connection to RomM…"
+                    status.setTextColor(android.graphics.Color.rgb(226, 190, 102))
                     io.execute {
                         val result = runCatching { repository.testConnection() }
                         Handler(Looper.getMainLooper()).post {
                             if (result.isSuccess) {
-                                Toast.makeText(context, "RomM connected", Toast.LENGTH_SHORT).show()
+                                status.text = "Connected successfully. RomM is ready."
+                                status.setTextColor(android.graphics.Color.rgb(75, 220, 170))
                                 onSaved()
                             } else {
-                                Toast.makeText(context, "RomM test failed: " + (result.exceptionOrNull()?.message ?: "unknown error"), Toast.LENGTH_LONG).show()
+                                status.text = "Connection failed: " + (result.exceptionOrNull()?.message ?: "unknown error")
+                                status.setTextColor(android.graphics.Color.rgb(245, 125, 115))
                             }
                         }
                     }
                 } catch (e: Exception) {
-                    Toast.makeText(context, e.message ?: "Invalid RomM settings", Toast.LENGTH_LONG).show()
+                    status.text = e.message ?: "Invalid RomM settings"
+                    status.setTextColor(android.graphics.Color.rgb(245, 125, 115))
                 }
             }.setNegativeButton("CLOSE", null).create()
         dialog.setOnShowListener { ArcadeUi.styleDialog(dialog) }
