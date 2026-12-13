@@ -469,7 +469,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         }
         val labels = choices.map { option ->
             when {
-                option.external -> option.title + if (option.id == coreId) "  •  CURRENT" else ""
+                option.isExternalApp -> option.title + if (option.id == coreId) "  •  CURRENT" else ""
                 option.id == coreId -> option.title + "  •  CURRENT"
                 CoreDownloader.installed(this, option.id) -> option.title + "  •  INSTALLED"
                 else -> option.title
