@@ -140,6 +140,7 @@ object RomScanner {
             "mega drive" in name || "genesis" in name || "master system" in name || "game gear" in name -> "genesis_plus_gx"
             "32x" in name || "sega cd" in name -> "picodrive"
             "playstation portable" in name -> "ppsspp"
+            "playstation 2" in name -> fallback
             "playstation" in name -> "pcsx_rearmed"
             "dreamcast" in name -> "flycast"
             "atari 2600" in name -> "stella"
@@ -152,7 +153,8 @@ object RomScanner {
             "commodore 64" in name -> "vice_x64"
             "amiga" in name -> "puae"
             "spectrum" in name -> "fuse"
-            else -> systems[romPath.substringAfterLast('.', "").lowercase()]?.core ?: fallback
+            else -> if (system.isNotBlank()) fallback
+                else systems[romPath.substringAfterLast('.', "").lowercase()]?.core ?: fallback
         }
     }
 
