@@ -133,6 +133,7 @@ class SetupActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         disableSoundEffectsRecursively(window.decorView)
+        ArcadeAudio.startMusic(this)
     }
 
     private fun refreshLibrary() {
