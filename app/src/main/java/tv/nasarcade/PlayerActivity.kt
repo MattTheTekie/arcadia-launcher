@@ -69,6 +69,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private var romKey = ""
     private var rommSyncNotice: String? = null
     private var scanlineStrength = 0
+    private var crtMenuButton: Button? = null
     private var controllerServer: LocalControllerServer? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -394,7 +395,7 @@ showControllerPairing() }
         }
         val choices = CoreDownloader.optionsForSystem(this, systemName, coreId)
         if (choices.isEmpty()) {
-            status.text = "No downloadable core is currently configured for $systemName. You can import a compatible core file."
+            status.text = "No downloadable core is currently configured for $systemName. "
             return
         }
         val labels = choices.map { option ->
@@ -437,7 +438,7 @@ showControllerPairing() }
         if (choices.isEmpty()) {
             startRequested = false
             refreshStartButton()
-            status.text = "No downloadable core is configured for $systemName. Use IMPORT CORE to add a compatible .so file."
+            status.text = "No downloadable core is configured for $systemName. "
             return
         }
         val labels = choices.map { option ->
@@ -758,21 +759,17 @@ showControllerPairing() }
             "Loaded state slot $slot" else "Could not load slot $slot (core/state may be incompatible)."
     }
 
-    private fun showCrtOptions() {
-        val labels = arrayOf("Off", "Light", "Medium", "Heavy")
+    private fun cycleCrtOptions() {
         val values = intArrayOf(0, 25, 55, 85)
-        val selected = values.indexOf(scanlineStrength).coerceAtLeast(0)
-        val dialog = AlertDialog.Builder(this).setTitle("CRT DISPLAY")
-            .setMessage("Choose the strength of the retro scanline effect.")
-            .setSingleChoiceItems(labels, selected) { dialog, which ->
-                scanlineStrength = values[which]
-                getSharedPreferences("video", MODE_PRIVATE).edit()
-                    .putInt("crt_scanlines", scanlineStrength).apply()
-                engine.nativeSetCrtScanlines(scanlineStrength)
-                dialog.dismiss()
-            }.setNegativeButton("CLOSE", null).create()
-        dialog.setOnShowListener { ArcadeUi.styleDialog(dialog) }
-        dialog.show()
+        val labels = arrayOf("OFF", "LIGHT", "MEDIUM", "HEAVY")
+        val current = values.indexOf(scanlineStrength).coerceAtLeast(0)
+        val next = (current + 1) % values.size
+        scanlineStrength = values[next]
+        getSharedPreferences("video", MODE_PRIVATE).edit()
+            .putInt("crt_scanlines", scanlineStrength).apply()
+        if (coreStarted) engine.nativeSetCrtScanlines(scanlineStrength)
+        crtMenuButton?.text = "CRT SCANLINES: " + labels[next]
+        status.text = "CRT scanlines: " + labels[next]
     }
 
     private fun showControllerPairing() {
@@ -879,7 +876,8 @@ showControllerPairing() }
         menuButton("RESET GAME") { confirmResetGame() }
         menuButton("CONTROLLER MAPPING") { showControllerMapping() }
         menuButton("PHONE CONTROLLERS") { showControllerPairing() }
-        menuButton("CRT SCANLINES") { showCrtOptions() }
+        val crtLabel = when (scanlineStrength) { 0 -> "OFF"; in 1..35 -> "LIGHT"; in 36..70 -> "MEDIUM"; else -> "HEAVY" }
+        crtMenuButton = menuButton("CRT SCANLINES: $crtLabel") { cycleCrtOptions() }
         menuButton("QUIT TO LIBRARY") {
             hideGameMenu()
             stopCore()
