@@ -815,14 +815,17 @@ showControllerPairing() }
         try {
             if (controllerServer == null) {
                 controllerServer = LocalControllerServer(
-                    onButton = { port, button, down ->
-                        if (coreStarted) engine.nativeSetButton(port, button, down)
+                    // Phone slots are numbered 1..3 for the UI. Libretro player
+                    // ports are zero-based: slot 1 -> player 1 (port 0),
+                    // slot 2 -> player 2 (port 1), slot 3 -> player 3 (port 2).
+                    onButton = { slot, button, down ->
+                        if (coreStarted && slot in 1..3) engine.nativeSetButton(slot - 1, button, down)
                     },
-                    onAnalog = { port, stick, axis, value ->
-                        if (coreStarted) engine.nativeSetAnalog(port, stick, axis, value)
+                    onAnalog = { slot, stick, axis, value ->
+                        if (coreStarted && slot in 1..3) engine.nativeSetAnalog(slot - 1, stick, axis, value)
                     },
-                    onPointer = { port, x, y, pressed ->
-                        if (coreStarted) engine.nativeSetPointer(port, x, y, pressed)
+                    onPointer = { slot, x, y, pressed ->
+                        if (coreStarted && slot in 1..3) engine.nativeSetPointer(slot - 1, x, y, pressed)
                     }
                 ).also { it.start() }
             }
