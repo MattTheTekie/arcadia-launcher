@@ -477,8 +477,9 @@ showControllerPairing() }
             } else {
                 val previousPolicy = android.os.StrictMode.getVmPolicy()
                 try {
+                    // An empty VM policy does not enable file-URI exposure detection.
                     android.os.StrictMode.setVmPolicy(
-                        android.os.StrictMode.VmPolicy.Builder().permitFileUriExposure().build()
+                        android.os.StrictMode.VmPolicy.Builder().build()
                     )
                     startActivity(intent)
                 } finally {
