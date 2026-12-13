@@ -151,6 +151,7 @@ class MainActivity : AppCompatActivity() {
             emptyList(), openGame,
             onFavoriteToggle = { game, favorite ->
                 database.setFavorite(game, favorite)
+                rebuildConsoleCategories()
                 filterLibrary(searchField.text.toString())
             },
             isFavorite = { game -> database.isFavorite(game.remoteRomPath) }
@@ -492,7 +493,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    override fun onResume() { super.onResume(); ArcadeAudio.startMusic(this) }
+    override fun onResume() {
+        super.onResume()
+        ArcadeAudio.startMusic(this)
+        if (::categoryRow.isInitialized && ::searchField.isInitialized) {
+            rebuildConsoleCategories()
+            filterLibrary(searchField.text.toString())
+        }
+    }
 
     // Keep the music playing while another in-app screen prepares a game; fade only when leaving the app.
     override fun onUserLeaveHint() {
