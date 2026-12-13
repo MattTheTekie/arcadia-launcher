@@ -251,10 +251,7 @@ class MainActivity : AppCompatActivity() {
         val base = when {
             flashMode -> flashpointGames
             selectedSystem == FAVORITES_CATEGORY -> database.favoriteGames()
-            selectedSystem == RECENTS_CATEGORY && query.isBlank() -> {
-                val recent = database.recentlyPlayed(defaultLimit)
-                if (recent.isNotEmpty()) recent else allGames.sortedBy { it.title.lowercase() }.take(defaultLimit)
-            }
+            selectedSystem == RECENTS_CATEGORY && query.isBlank() -> database.recentlyPlayed(defaultLimit)
             selectedSystem == RECENTS_CATEGORY && query.isNotBlank() -> allGames
             selectedSystem == ALL_CATEGORY || selectedSystem == null -> allGames
             else -> allGames.filter { it.system.equals(selectedSystem, true) }
@@ -287,6 +284,7 @@ class MainActivity : AppCompatActivity() {
         status.text = when {
             flashMode && query.isBlank() -> "${limited.size} Flashpoint games • search the archive for more"
             flashMode -> "${limited.size} results for “$query”"
+            selectedSystem == RECENTS_CATEGORY && query.isBlank() && limited.isEmpty() -> "NO RECENT GAMES YET • PLAY A GAME TO SEE IT HERE"
             selectedSystem == RECENTS_CATEGORY && query.isBlank() -> "RECENTLY PLAYED • ${limited.size} games"
             selectedSystem == FAVORITES_CATEGORY && query.isBlank() -> "FAVORITES • ${limited.size} games"
             selectedSystem == ALL_CATEGORY && query.isBlank() -> "${allGames.size} games • scroll to browse"
