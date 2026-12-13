@@ -378,7 +378,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         }
         try {
             val uri = FileProvider.getUriForFile(
-                this, applicationId + ".files", rom
+                this, packageName + ".files", rom
             )
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setClassName("com.dsemu.drastic", "com.dsemu.drastic.DraSticActivity")
