@@ -79,6 +79,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         super.onCreate(savedInstanceState)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         smb = SmbRepository(this)
+        cleanupStaleRomTempFiles()
         engine = LibretroEngine()
         romTitle = intent.getStringExtra("title") ?: "Game"
         systemName = intent.getStringExtra("system") ?: ""
@@ -307,6 +308,7 @@ showControllerPairing() }
                 smb.downloadToCache(romPath, rom)
                 if (romPath.substringAfterLast('.', "").lowercase() in setOf("zip", "rar", "7z")) {
                     playableRom = RomArchive.extract(rom, romPath.substringAfterLast('.', ""))
+                    stagedRomDirectory = playableRom.parentFile
                 }
                 val remoteSave = smb.downloadToCacheIfExists(saveRemotePath!!, saveFile!!)
                 if (remoteSave == null) saveFile!!.delete()
@@ -355,7 +357,6 @@ showControllerPairing() }
                 // The archive itself is only a staging download; keep just the extracted ROM.
                 if (playableRom.canonicalPath != rom.canonicalPath) rom.delete()
                 stagedRom = playableRom
-                stagedRomDirectory = playableRom.parentFile?.takeIf { it.name == rom.name + ".contents" }
                 runOnUiThread {
                     status.text = "ROM ready • " + romTitle
                                 downloadButton.isEnabled = coreId != "drastic"
@@ -1288,6 +1289,16 @@ showControllerPairing() }
         stopCore()
         super.onPause()
     }
+    private fun cleanupStaleRomTempFiles() {
+        // cacheDir is used for downloaded ROM staging; save data lives separately in filesDir/saves.
+        cacheDir.listFiles()?.forEach { file ->
+            if (file.name.startsWith("nas_arcade_") || file.name.endsWith(".part") ||
+                file.name.endsWith(".rom.contents") || file.name.endsWith(".contents")) {
+                runCatching { if (file.isDirectory) file.deleteRecursively() else file.delete() }
+            }
+        }
+    }
+
     override fun onDestroy() {
         stopCore()
         // Remove every launcher-created local ROM copy, including DraStic's shared
