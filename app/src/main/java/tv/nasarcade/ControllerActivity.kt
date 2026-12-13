@@ -166,7 +166,6 @@ class ControllerActivity : AppCompatActivity() {
                     .setPrompt("Point camera at the TV QR code • move closer until it fills the frame")
                     .setBeepEnabled(true)
                     .setOrientationLocked(true)
-                    .setAutoFocusEnabled(true)
                     .setBarcodeImageEnabled(false)
                 qrScanLauncher.launch(options)
             }
