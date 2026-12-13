@@ -59,6 +59,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private var mappingCaptureDialog: AlertDialog? = null
     private var stagedRom: File? = null
     private var drasticRomUri: Uri? = null
+    private var drasticLaunched = false
     private var stagedRomDirectory: File? = null
     private var saveFile: File? = null
     private var saveRemotePath: String? = null
@@ -346,8 +347,9 @@ showControllerPairing() }
                             displayName
                         )
                     } else {
-                        val folder = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "NAS Arcade").apply { mkdirs() }
-                        val persistentRom = File(folder, safeName)
+                        // Pre-Android 10: use the actual public Downloads directory too.
+                        val folder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).apply { mkdirs() }
+                        val persistentRom = File(folder, "NASArcade_" + romKey + "_" + safeName)
                         if (playableRom.canonicalPath != persistentRom.canonicalPath) {
                             playableRom.copyTo(persistentRom, overwrite = true)
                         }
@@ -426,6 +428,7 @@ showControllerPairing() }
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
             ArcadeAudio.fadeOut(850L)
+            drasticLaunched = true
             startActivity(intent)
             startRequested = false
             refreshStartButton()
@@ -1280,8 +1283,22 @@ showControllerPairing() }
     override fun onResume() {
         super.onResume()
         disableSoundEffectsRecursively(window.decorView)
+        if (drasticLaunched) {
+            cleanupDrasticRom()
+            finish()
+            return
+        }
         ArcadeAudio.startMusic(this)
         startCoreIfReady()
+    }
+
+    private fun cleanupDrasticRom() {
+        stagedRom?.delete()
+        stagedRom = null
+        stagedRomDirectory?.deleteRecursively()
+        stagedRomDirectory = null
+        drasticRomUri?.let { uri -> runCatching { contentResolver.delete(uri, null, null) } }
+        drasticRomUri = null
     }
     override fun onPause() {
         ArcadeAudio.fadeOut(700L)
@@ -1297,18 +1314,18 @@ showControllerPairing() }
                 runCatching { if (file.isDirectory) file.deleteRecursively() else file.delete() }
             }
         }
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                .listFiles()?.filter { it.isFile && it.name.startsWith("NASArcade_") }
+                ?.forEach { runCatching { it.delete() } }
+        }
     }
 
     override fun onDestroy() {
         stopCore()
-        // Remove every launcher-created local ROM copy, including DraStic's shared
-        // Downloads export. NAS originals and the separate saves directory are untouched.
-        stagedRom?.delete()
-        stagedRomDirectory?.deleteRecursively()
-        drasticRomUri?.let { uri ->
-            try { contentResolver.delete(uri, null, null) } catch (_: Exception) { }
-        }
-        drasticRomUri = null
+        // Keep DraStic's public Downloads handoff alive while its external app runs.
+        if (!drasticLaunched) cleanupDrasticRom()
+        else stagedRomDirectory?.deleteRecursively()
         io.shutdownNow()
         super.onDestroy()
     }
