@@ -92,8 +92,6 @@ class MainActivity : AppCompatActivity() {
         iconButton(R.id.navLibrary, R.drawable.ic_nav_games)
         iconButton(R.id.navSystems, R.drawable.ic_nav_systems)
         iconButton(R.id.navSettings, R.drawable.ic_nav_settings)
-        iconButton(R.id.scanButton, R.drawable.ic_action_refresh)
-        iconButton(R.id.controllerButton, R.drawable.ic_action_controller)
         findViewById<Button>(R.id.navHome).setOnClickListener {
             ArcadeAudio.confirmSound()
             selectedSystem = null
@@ -169,11 +167,6 @@ class MainActivity : AppCompatActivity() {
             updateSortLabel()
             filterLibrary(searchField.text.toString())
         }
-        findViewById<Button>(R.id.scanButton).setOnClickListener { ArcadeAudio.confirmSound(); scanLibrary() }
-        findViewById<Button>(R.id.controllerButton).setOnClickListener {
-            ArcadeAudio.confirmSound()
-            startActivity(Intent(this, ControllerActivity::class.java))
-        }
 
         updateSortLabel()
         allGames = runCatching { database.allGames() }.getOrDefault(emptyList())
@@ -213,14 +206,22 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showLibrarySetup() {
-        val options = arrayOf("SMB NETWORK SHARE", "ROMM GAME SERVER")
+        val options = arrayOf(
+            "REFRESH GAME LIBRARY",
+            "CONTROLLER SETTINGS",
+            "SMB NETWORK SHARE",
+            "ROMM GAME SERVER"
+        )
         val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("LIBRARY SETUP")
-            .setMessage("Choose where your game library is hosted.")
+            .setTitle("SETUP")
+            .setMessage("Manage your library sources and controller.")
             .setItems(options) { _, which ->
+                ArcadeAudio.confirmSound()
                 when (which) {
-                    0 -> SmbSettingsActivity.show(this) { scanLibrary() }
-                    1 -> RomMSettingsActivity.show(this) { scanLibrary() }
+                    0 -> scanLibrary()
+                    1 -> startActivity(Intent(this, ControllerActivity::class.java))
+                    2 -> SmbSettingsActivity.show(this) { scanLibrary() }
+                    3 -> RomMSettingsActivity.show(this) { scanLibrary() }
                 }
             }
             .setNegativeButton("CLOSE", null)
