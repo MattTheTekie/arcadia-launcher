@@ -1104,7 +1104,7 @@ showControllerPairing() }
         stopCore()
         if (coreId != "drastic") stagedRom?.delete()
         stagedRomDirectory?.deleteRecursively()
-        io.shutdown()
+        io.shutdownNow()
         super.onDestroy()
     }
 
