@@ -169,7 +169,16 @@ class MainActivity : AppCompatActivity() {
                 filterLibrary(searchField.text.toString())
             },
             isFavorite = { game -> database.isFavorite(game.remoteRomPath) },
-            onRecentLongPress = { game -> showRecentItemActions(game) }
+            onRecentLongPress = { game ->
+                if (selectedSystem == RECENTS_CATEGORY && searchField.text.isNullOrBlank()) {
+                    showRecentItemActions(game)
+                } else {
+                    val favorite = !database.isFavorite(game.remoteRomPath)
+                    database.setFavorite(game, favorite)
+                    rebuildConsoleCategories()
+                    filterLibrary(searchField.text.toString())
+                }
+            }
         )
         bindShelf(R.id.featuredList, featuredAdapter)
 
