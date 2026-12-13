@@ -325,7 +325,10 @@ showControllerPairing() }
                 rommSyncNotice = rommSyncMessage?.takeIf { it.startsWith("RomM save sync unavailable:") }
                 if (coreId == "drastic") {
                     val folder = File(filesDir, "drastic").apply { mkdirs() }
-                    val safeName = (rommFileName ?: romPath.substringAfterLast('/'))
+                    // Use the extracted playable file's name, not the source archive's
+                    // name. DraStic relies on the .nds extension when opening the URI;
+                    // retaining .zip/.rar/.7z here makes it show its library instead.
+                    val safeName = playableRom.name
                         .substringAfterLast('/').substringAfterLast('\\')
                     val persistentRom = File(folder, safeName.ifBlank { "game.nds" })
                     if (playableRom.canonicalPath != persistentRom.canonicalPath) {
