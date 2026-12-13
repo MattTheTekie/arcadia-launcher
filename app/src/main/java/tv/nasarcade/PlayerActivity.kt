@@ -17,7 +17,7 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.widget.FrameLayout
 import android.widget.ImageView
-import android.app.AlertDialog
+import androidx.appcompat.app.AlertDialog
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
