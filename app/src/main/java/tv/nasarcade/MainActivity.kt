@@ -82,7 +82,8 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.navLibrary).setOnClickListener {
             ArcadeAudio.confirmSound()
-            findViewById<RecyclerView>(R.id.featuredList).requestFocus()
+            val games = findViewById<RecyclerView>(R.id.featuredList)
+            if (games.childCount > 0) games.getChildAt(0).requestFocus() else games.requestFocus()
         }
         findViewById<Button>(R.id.navSystems).setOnClickListener {
             ArcadeAudio.confirmSound()
