@@ -335,9 +335,8 @@ showControllerPairing() }
                         .ifBlank { "game" } + ".nds"
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
                         val displayName = "NASArcade_${romKey}_${safeName}"
-                        // DraStic 2.6.0.4a expects its shared-storage data root at
-                        // /storage/emulated/0/DraStic. Putting ROMs in Downloads is
-                        // outside that configured root and DraStic rejects GAMEPATH.
+                        // Stage in DraStic's shared folder, then launch via ACTION_VIEW.
+                        // DraStic can reject GAMEPATH while deserializing shortcut data.
                         val values = ContentValues().apply {
                             put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
                             put(MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream")
@@ -370,6 +369,11 @@ showControllerPairing() }
                             playableRom.copyTo(persistentRom, overwrite = true)
                         }
                         playableRom = persistentRom
+                        drasticRomUri = FileProvider.getUriForFile(
+                            this@PlayerActivity,
+                            "$packageName.files",
+                            persistentRom
+                        )
                     }
                 }
                 // The archive itself is only a staging download; keep just the extracted ROM.
@@ -442,15 +446,18 @@ showControllerPairing() }
             return
         }
         try {
+            val romUri = drasticRomUri ?: FileProvider.getUriForFile(
+                this,
+                "$packageName.files",
+                rom
+            )
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setClassName("com.dsemu.drastic", "com.dsemu.drastic.DraSticActivity")
-                // DraStic's frontend contract is the GAMEPATH string extra.
-                // Do not attach a content:// data URI: DraStic can prefer that URI
-                // over GAMEPATH and resolve it against the launcher's private provider.
-                // The ROM is deliberately staged as a real shared-storage file under
-                // /storage/emulated/0/DraStic/, which DraStic uses as its storage root.
-                putExtra("GAMEPATH", rom.absolutePath)
-                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                // DraStic accepts ACTION_VIEW file/content URIs. Avoid GAMEPATH:
+                // some builds deserialize it as shortcut data and reject valid paths.
+                setDataAndType(romUri, "application/octet-stream")
+                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                clipData = ClipData.newUri(contentResolver, rom.name, romUri)
             }
             ArcadeAudio.fadeOut(850L)
             getSharedPreferences("drastic_handoff", MODE_PRIVATE).edit()
