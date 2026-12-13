@@ -385,6 +385,16 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     )
                 }.fold({ it }, { "RomM save sync unavailable: " + (it.message ?: "permission or server error") }) else null
                 rommSyncNotice = rommSyncMessage?.takeIf { it.startsWith("RomM save sync unavailable:") }
+                if (coreId == "drastic") {
+                    val folder = File(filesDir, "drastic").apply { mkdirs() }
+                    val safeName = (rommFileName ?: romPath.substringAfterLast('/'))
+                        .substringAfterLast('/').substringAfterLast('\\')
+                    val persistentRom = File(folder, safeName.ifBlank { "game.nds" })
+                    if (playableRom.canonicalPath != persistentRom.canonicalPath) {
+                        playableRom.copyTo(persistentRom, overwrite = true)
+                    }
+                    playableRom = persistentRom
+                }
                 stagedRom = playableRom
                 stagedRomDirectory = playableRom.parentFile?.takeIf { it.name == rom.name + ".contents" }
                 runOnUiThread {
@@ -416,10 +426,11 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             )
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setClassName("com.dsemu.drastic", "com.dsemu.drastic.DraSticActivity")
-                setDataAndType(uri, "application/octet-stream")
+                data = uri
                 putExtra("GAMEPATH", rom.absolutePath)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
+            ArcadeAudio.fadeOut(850L)
             startActivity(intent)
             startRequested = false
             refreshStartButton()
@@ -505,6 +516,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                         val downloaded = CoreDownloader.download(this, selected)
                         coreId = selected.id
                         coreFile = downloaded
+                        getSharedPreferences("game_cores", MODE_PRIVATE).edit().putString(romKey, coreId).apply()
                         val stateSyncError = if (rommId == null) runCatching {
                             stateRemotePath(0)?.let { remote ->
                                 smb.downloadToCacheIfExists(remote, autoStateFile())
@@ -527,6 +539,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                             installButton.isEnabled = false
                             status.text = if (startRequested) "Core installed. Starting " + romTitle + "…"
                                 else selected.title + " installed. Press Start Game when ready."
+                            refreshCoreControls()
                             refreshCoreControls()
                             refreshStartButton()
                             if (startRequested) startCoreIfReady()
@@ -622,8 +635,9 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     )
                 }.fold({ it }, { "RomM save sync failed: " + (it.message ?: "unknown error") }) else null
                 rommSyncNotice = rommSyncMessage?.takeIf { it.startsWith("RomM save sync failed:") }
+                getSharedPreferences("game_cores", MODE_PRIVATE).edit().putString(romKey, coreId).apply()
                 runOnUiThread {
-                    installButton.isEnabled = false
+                    refreshCoreControls()
                     status.text = if (startRequested) "Core installed. Starting " + romTitle + "…"
                         else "Core installed. Press Start Game when ready. " + (rommSyncMessage ?: "")
                     refreshStartButton()
@@ -709,8 +723,10 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 setupToggle.visibility = android.view.View.GONE
                 controlsScroll.visibility = android.view.View.GONE
                 surface.layoutParams = LinearLayout.LayoutParams(-1, -1)
+                surface.alpha = 1f
                 engine.nativeSetCrtScanlines(scanlineStrength)
                 engine.nativeLoadState(autoStateFile().absolutePath)
+                ArcadeAudio.fadeOut(900L)
                 saveStateButton.isEnabled = true
                 loadStateButton.isEnabled = true
                 downloadButton.isEnabled = false
@@ -760,11 +776,13 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         if (::startButton.isInitialized) startButton.visibility = android.view.View.VISIBLE
         if (::setupToggle.isInitialized) setupToggle.visibility = android.view.View.VISIBLE
         if (::controlsScroll.isInitialized) controlsScroll.visibility = android.view.View.GONE
-        if (::surface.isInitialized) surface.layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+        if (::surface.isInitialized) {
+            surface.alpha = 0f
+            surface.layoutParams = LinearLayout.LayoutParams(-1, (resources.displayMetrics.density).toInt().coerceAtLeast(1))
+        }
         if (!isFinishing && ::downloadButton.isInitialized) {
             refreshStartButton()
-            downloadButton.isEnabled = stagedRom != null && coreId != "drastic"
-            installButton.isEnabled = coreId != "drastic" && coreFile?.exists() != true
+            refreshCoreControls()
         }
         io.execute {
             try {
@@ -1112,8 +1130,16 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             return true
         }
         if (menuVisible) {
-            if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_BUTTON_B) {
+            if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_BUTTON_B ||
+                keyCode == KeyEvent.KEYCODE_ESCAPE) {
                 hideGameMenu()
+                return true
+            }
+            if (keyCode == KeyEvent.KEYCODE_BUTTON_A || keyCode == KeyEvent.KEYCODE_BUTTON_1 ||
+                keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
+                val focused = currentFocus
+                if (focused != null && focused.isEnabled && focused.isFocusable) focused.performClick()
+                else menuDefaultButton.performClick()
                 return true
             }
             return super.onKeyDown(keyCode, event)
@@ -1137,17 +1163,29 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         return true
     }
     override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
+        if (menuVisible && (keyCode == KeyEvent.KEYCODE_BUTTON_A || keyCode == KeyEvent.KEYCODE_BUTTON_1 ||
+            keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
+            keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_ESCAPE)) return true
         val id = buttonId(keyCode) ?: return super.onKeyUp(keyCode, event)
         if (id == 3) startHeld = false
         if (id == 2) selectHeld = false
         if (coreStarted && !menuVisible) engine.nativeSetButton(0, id, false)
         return true
     }
-    override fun onResume() { super.onResume(); startCoreIfReady() }
-    override fun onPause() { hideGameMenu(); stopCore(); super.onPause() }
+    override fun onResume() {
+        super.onResume()
+        ArcadeAudio.startMusic(this)
+        startCoreIfReady()
+    }
+    override fun onPause() {
+        ArcadeAudio.fadeOut(500L)
+        hideGameMenu()
+        stopCore()
+        super.onPause()
+    }
     override fun onDestroy() {
         stopCore()
-        stagedRom?.delete()
+        if (coreId != "drastic") stagedRom?.delete()
         stagedRomDirectory?.deleteRecursively()
         io.shutdown()
         super.onDestroy()
