@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.media.MediaMetadataRetriever
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Handler
@@ -168,6 +169,7 @@ object ArcadeAudio {
     private var currentVolume = 0f
     private var fallbackVolume = 0f
     @Volatile private var mutedForGameplay = false
+    @Volatile private var hasPlayedRemoteTrack = false
     private const val MUSIC_VOLUME = 0.72f
 
     /** Start an original synthesized chiptune immediately, so the boot screen is never silent. */
@@ -241,8 +243,8 @@ object ArcadeAudio {
             fadeTo(MUSIC_VOLUME, 850L, false)
             return
         }
-        startFallbackMusic()
-        // Fade in the synthesized boot cue while the online soundtrack loads.
+        if (!hasPlayedRemoteTrack) startFallbackMusic()
+        // Use the synthesized cue only until the first valid catalogue track is ready.
         fadeTo(MUSIC_VOLUME, 850L, false)
         if (loading) return
         loading = true
@@ -283,6 +285,15 @@ object ArcadeAudio {
                         }
                     }
 
+                    val metadata = MediaMetadataRetriever()
+                    val durationMs = try {
+                        metadata.setDataSource(cache.absolutePath)
+                        metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                    } finally {
+                        runCatching { metadata.release() }
+                    }
+                    check(durationMs >= 20_000L) { "Downloaded track is not a complete audio recording" }
+
                     val prepared = MediaPlayer().apply {
                         setAudioAttributes(
                             AudioAttributes.Builder()
@@ -296,7 +307,7 @@ object ArcadeAudio {
                         setVolume(0f, 0f)
                         prepare()
                     }
-                    prepared.setOnCompletionListener {
+                    fun advanceAfterTrack() {
                         synchronized(this@ArcadeAudio) {
                             if (player === prepared) {
                                 runCatching { prepared.release() }
@@ -306,8 +317,12 @@ object ArcadeAudio {
                                 loading = false
                                 if (!mutedForGameplay) startMusic(app)
                             }
-                            Unit
                         }
+                    }
+                    prepared.setOnCompletionListener { advanceAfterTrack() }
+                    prepared.setOnErrorListener { _, _, _ ->
+                        advanceAfterTrack()
+                        true
                     }
                     media = prepared
                     synchronized(this) {
@@ -318,6 +333,7 @@ object ArcadeAudio {
                         player?.release()
                         player = prepared
                         currentTrack = track
+                        hasPlayedRemoteTrack = true
                         playedTrackIds.add(track.id)
                         publishTrack(track)
                         addUnseenTracksToQueue(candidates.drop(index + 1))
@@ -453,15 +469,21 @@ object ArcadeAudio {
                 val wave = kotlin.math.sin(phase) * 0.72 + kotlin.math.sin(phase * 2.0) * 0.18
                 pcm[i] = (wave * envelope * 5200.0).toInt().toShort()
             }
-            val audio = AudioTrack(
-                AudioManager.STREAM_MUSIC,
-                sampleRate,
-                AudioFormat.CHANNEL_OUT_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
-                pcm.size * 2,
-                AudioTrack.MODE_STATIC
-            )
+            val audio = AudioTrack.Builder()
+                .setAudioAttributes(AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build())
+                .setAudioFormat(AudioFormat.Builder()
+                    .setSampleRate(sampleRate)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .build())
+                .setBufferSizeInBytes(pcm.size * 2)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build()
             audio.write(pcm, 0, pcm.size)
+            audio.setVolume(1f)
             audio.play()
             fadeHandler.postDelayed({
                 runCatching { if (audio.playState == AudioTrack.PLAYSTATE_PLAYING) audio.stop() }
