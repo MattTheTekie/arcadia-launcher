@@ -154,7 +154,7 @@ class FlashGameActivity : AppCompatActivity() {
     private fun mappedMouseButton(code: Int): Int? = when (code) {
         KeyEvent.KEYCODE_BUTTON_R1 -> MotionEvent.BUTTON_PRIMARY
         KeyEvent.KEYCODE_BUTTON_L1 -> MotionEvent.BUTTON_SECONDARY
-        KeyEvent.KEYCODE_BUTTON_R3 -> MotionEvent.BUTTON_TERTIARY
+        KeyEvent.KEYCODE_BUTTON_THUMBR -> MotionEvent.BUTTON_TERTIARY
         else -> null
     }
 
