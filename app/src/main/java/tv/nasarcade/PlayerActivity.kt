@@ -334,6 +334,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         root.addView(gameHeader, LinearLayout.LayoutParams(-1, dp(68)))
         root.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
         root.addView(startButton, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(6); bottomMargin = dp(2) })
+        root.addView(changeCoreButton, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(3); bottomMargin = dp(3) })
         root.addView(controlsScroll, LinearLayout.LayoutParams(-1, -2))
         root.addView(surface, LinearLayout.LayoutParams(-1, 0, 1f))
         playerFrame = FrameLayout(this)
@@ -976,11 +977,6 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         menuDefaultButton = menuButton("RESUME GAME") { hideGameMenu() }
         menuButton("SAVE STATE") { hideGameMenu(); chooseStateSlot(save = true) }
         menuButton("LOAD STATE") { hideGameMenu(); chooseStateSlot(save = false) }
-        menuButton("CHANGE CORE  ·  RESTART GAME") {
-            hideGameMenu()
-            stopCore()
-            chooseCoreSelection()
-        }
         menuButton("CONTROLLER MAPPING") { showControllerMapping() }
         menuButton("PHONE CONTROLLERS") { showControllerPairing() }
         menuButton("CRT SCANLINES") { showCrtOptions() }
