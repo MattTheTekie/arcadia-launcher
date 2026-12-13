@@ -124,7 +124,7 @@ class MainActivity : AppCompatActivity() {
         window.decorView.systemUiVisibility = (android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
 
         val openGame: (Game) -> Unit = { game ->
-            database.recordPlay(game.remoteRomPath)
+            database.recordPlay(game)
             if (game.isFlashpoint) {
                 startActivity(Intent(this, FlashpointActivity::class.java).apply {
                     putExtra("flashpointId", game.remoteRomPath.substringAfter("flashpoint://"))
