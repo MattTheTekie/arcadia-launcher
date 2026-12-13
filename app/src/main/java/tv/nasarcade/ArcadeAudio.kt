@@ -4,7 +4,8 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
-import android.media.ToneGenerator
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -34,7 +35,7 @@ object ArcadeAudio {
     @Volatile private var generation = 0
     @Volatile private var currentTrack: Track? = null
     private var player: MediaPlayer? = null
-    private var tones: ToneGenerator? = null
+    @Volatile private var trackListener: ((String, String) -> Unit)? = null
     private val fadeHandler = Handler(Looper.getMainLooper())
     private var fadeTask: Runnable? = null
     private var currentVolume = 0f
@@ -121,6 +122,7 @@ object ArcadeAudio {
                         player?.release()
                         player = prepared
                         currentTrack = track
+                        publishTrack(track)
                         trackQueue.addAll(candidates.drop(index + 1))
                         currentVolume = 0f
                         loading = false
@@ -137,6 +139,15 @@ object ArcadeAudio {
             }
             synchronized(this) { if (request == generation) loading = false }
         }, "NASArcadeMusicDownload").apply { isDaemon = true; start() }
+    }
+
+    @Synchronized fun setTrackListener(listener: ((String, String) -> Unit)?) {
+        trackListener = listener
+        currentTrack?.let { publishTrack(it) }
+    }
+
+    private fun publishTrack(track: Track) {
+        fadeHandler.post { trackListener?.invoke(track.title, track.artist) }
     }
 
     /** Fade the launcher soundtrack down and pause it without discarding the cached player. */
@@ -193,29 +204,51 @@ object ArcadeAudio {
         currentVolume = 0f
     }
 
-    /** Short distinct UI confirmations; deliberately not called for focus or D-pad movement. */
+    /** Short synthesized chiptune sweeps; focus movement remains silent. */
     @Synchronized fun confirmSound() {
-        playUiTone(ToneGenerator.TONE_PROP_ACK, 78)
+        playUiSweep(520.0, 920.0, 92)
     }
 
     @Synchronized fun backSound() {
-        playUiTone(ToneGenerator.TONE_PROP_NACK, 105)
+        playUiSweep(720.0, 310.0, 118)
     }
 
     @Synchronized fun uiSound(important: Boolean = true) {
         if (important) confirmSound()
     }
 
-    private fun playUiTone(tone: Int, durationMs: Int) {
+    private fun playUiSweep(startHz: Double, endHz: Double, durationMs: Int) {
         runCatching {
-            if (tones == null) tones = ToneGenerator(AudioManager.STREAM_MUSIC, 48)
-            tones?.startTone(tone, durationMs)
+            val sampleRate = 44100
+            val count = (sampleRate * durationMs / 1000).coerceAtLeast(1)
+            val pcm = ShortArray(count)
+            for (i in pcm.indices) {
+                val progress = i.toDouble() / count
+                val frequency = startHz + (endHz - startHz) * progress
+                val phase = 2.0 * Math.PI * frequency * i / sampleRate
+                val envelope = minOf(1.0, i / (sampleRate * 0.006)) *
+                    minOf(1.0, (count - i).toDouble() / (sampleRate * 0.022))
+                val wave = kotlin.math.sin(phase) * 0.72 + kotlin.math.sin(phase * 2.0) * 0.18
+                pcm[i] = (wave * envelope * 5200.0).toInt().toShort()
+            }
+            val audio = AudioTrack(
+                AudioManager.STREAM_MUSIC,
+                sampleRate,
+                AudioFormat.CHANNEL_OUT_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+                pcm.size * 2,
+                AudioTrack.MODE_STATIC
+            )
+            audio.write(pcm, 0, pcm.size)
+            audio.play()
+            fadeHandler.postDelayed({
+                runCatching { if (audio.playState == AudioTrack.PLAYSTATE_PLAYING) audio.stop() }
+                runCatching { audio.release() }
+            }, durationMs.toLong() + 100L)
         }
     }
 
     @Synchronized fun release() {
         stopMusic()
-        runCatching { tones?.release() }
-        tones = null
     }
 }
