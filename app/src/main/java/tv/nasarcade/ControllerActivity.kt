@@ -4,9 +4,14 @@ import androidx.appcompat.app.AlertDialog
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Spinner
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import java.io.BufferedReader
@@ -15,7 +20,7 @@ import java.io.PrintWriter
 import java.net.Socket
 import java.util.concurrent.Executors
 
-/** Touch controller client for a TV running NAS Arcade on the same LAN. */
+/** Touch controller client for a TV running Arcadia Launcher on the same LAN. */
 class ControllerActivity : AppCompatActivity() {
     private val io = Executors.newSingleThreadExecutor()
     @Volatile private var writer: PrintWriter? = null
@@ -24,48 +29,60 @@ class ControllerActivity : AppCompatActivity() {
     private val writerLock = Any()
     private lateinit var status: TextView
     private lateinit var controls: LinearLayout
+    private lateinit var preset: Spinner
+    private val presets = listOf("SNES", "MEGA DRIVE", "PS1", "N64", "DS TOUCH")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(22, 22, 22, 22)
+            setPadding(dp(16), dp(14), dp(16), dp(16))
             setBackgroundColor(android.graphics.Color.rgb(8, 13, 22))
         }
         status = TextView(this).apply {
-            text = "CONNECT YOUR PHONE CONTROLLER"
-            textSize = 16f
+            text = "ARCADIA PHONE CONTROLLER"
+            textSize = 17f
             gravity = Gravity.CENTER
             setTextColor(android.graphics.Color.rgb(224, 235, 245))
-            setPadding(18, 20, 18, 20)
+            setPadding(dp(12), dp(16), dp(12), dp(16))
             ArcadeUi.roundedPanel(this)
+            isSoundEffectsEnabled = false
         }
         val connect = Button(this).apply {
             text = "Connect to TV"
             isAllCaps = false
             textSize = 15f
+            isSoundEffectsEnabled = false
             setTextColor(android.graphics.Color.rgb(8, 22, 28))
             background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = 14f * resources.displayMetrics.density
+                cornerRadius = dp(14).toFloat()
                 setColor(android.graphics.Color.rgb(71, 220, 205))
             }
-            setOnClickListener { ArcadeAudio.confirmSound(); askConnection() }
+            setOnClickListener { askConnection() }
         }
-        controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = android.view.View.GONE }
-        root.addView(status)
-        root.addView(connect)
-        root.addView(controls)
-        setContentView(root)
+        controls = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            isSoundEffectsEnabled = false
+        }
+        root.addView(status, LinearLayout.LayoutParams(-1, -2))
+        root.addView(connect, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(10) })
+        root.addView(controls, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            isSoundEffectsEnabled = false
+            addView(root, ScrollView.LayoutParams(-1, -2))
+        }
+        setContentView(scroll)
         disableSoundEffectsRecursively(window.decorView)
     }
 
-    private fun disableSoundEffectsRecursively(view: android.view.View) {
+    private fun disableSoundEffectsRecursively(view: View) {
         view.isSoundEffectsEnabled = false
-        if (view is android.view.ViewGroup) {
-            for (index in 0 until view.childCount) disableSoundEffectsRecursively(view.getChildAt(index))
-        }
+        if (view is ViewGroup) for (i in 0 until view.childCount) disableSoundEffectsRecursively(view.getChildAt(i))
     }
 
     override fun onResume() {
@@ -75,18 +92,19 @@ class ControllerActivity : AppCompatActivity() {
     }
 
     private fun askConnection() {
-        val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 8, 24, 8) }
-        val host = EditText(this).apply { hint = "TV IP address"; setSingleLine() }
-        val pin = EditText(this).apply { hint = "6-digit pairing PIN"; setSingleLine(); inputType = android.text.InputType.TYPE_CLASS_NUMBER }
+        val density = resources.displayMetrics.density
+        val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((20*density).toInt(), 8, (20*density).toInt(), 8) }
+        val host = EditText(this).apply { hint = "TV IP address"; setSingleLine(); isSoundEffectsEnabled = false }
+        val pin = EditText(this).apply { hint = "6-digit pairing PIN"; setSingleLine(); inputType = android.text.InputType.TYPE_CLASS_NUMBER; isSoundEffectsEnabled = false }
         layout.addView(host); layout.addView(pin)
-        val dialog = AlertDialog.Builder(this).setTitle("PAIR CONTROLLER")
-            .setMessage("Enter the TV's local network address and the pairing PIN shown in NAS Arcade.")
+        val dialog = AlertDialog.Builder(this).setTitle("PAIR WITH YOUR TV")
+            .setMessage("Enter the local IP address and the pairing PIN displayed on the TV.")
             .setView(layout)
             .setPositiveButton("CONNECT") { _, _ -> connect(host.text.toString().trim(), pin.text.toString().trim()) }
-            .setNegativeButton("CLOSE", null).create()
+            .setNegativeButton("CANCEL", null).create()
         dialog.setOnShowListener {
             ArcadeUi.styleDialog(dialog)
-            dialog.window?.decorView?.let { decor -> disableSoundEffectsRecursively(decor) }
+            dialog.window?.decorView?.let(::disableSoundEffectsRecursively)
         }
         dialog.show()
     }
@@ -96,7 +114,7 @@ class ControllerActivity : AppCompatActivity() {
             status.text = "Enter the TV IP address and its six-digit pairing PIN."
             return
         }
-        status.text = "Connecting…"
+        status.text = "Connecting to TV…"
         io.execute {
             closeConnection()
             var candidate: Socket? = null
@@ -109,48 +127,62 @@ class ControllerActivity : AppCompatActivity() {
                 candidate = socket
                 val out = PrintWriter(socket.getOutputStream(), true)
                 out.println("PIN $pin")
-                val response = BufferedReader(InputStreamReader(socket.getInputStream())).readLine()
-                if (response?.startsWith("OK ") != true) throw IllegalStateException(response ?: "No response")
-                writer = out
-                controllerSocket = socket
+                val response = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8)).readLine()
+                if (response?.startsWith("OK ") != true) throw IllegalStateException(response ?: "No response from TV")
+                synchronized(writerLock) {
+                    writer = out
+                    controllerSocket = socket
+                    connected = true
+                }
                 candidate = null
-                connected = true
                 runOnUiThread {
-                    status.text = "Connected as player " + response.substringAfter(' ')
+                    status.text = "CONNECTED  •  PLAYER " + response.substringAfter(' ')
                     buildControls()
                 }
             } catch (e: Exception) {
-                connected = false
                 try { candidate?.close() } catch (_: Exception) { }
-                try { controllerSocket?.close() } catch (_: Exception) { }
-                controllerSocket = null
-                writer = null
-                runOnUiThread { status.text = "Connection failed: " + (e.message ?: "check IP and PIN") }
+                closeConnection()
+                runOnUiThread { status.text = "Connection failed: " + (e.message ?: "check TV IP and PIN") }
             }
         }
     }
 
     private fun buildControls() {
         controls.removeAllViews()
-        controls.visibility = android.view.View.VISIBLE
-        val dpad = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        val center = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        fun touchButton(label: String, id: Int, parent: LinearLayout) {
+        controls.visibility = View.VISIBLE
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        val heading = TextView(this).apply {
+            text = "CONTROLLER PRESET"
+            textSize = 11f
+            setTextColor(android.graphics.Color.rgb(83, 220, 207))
+            isSoundEffectsEnabled = false
+        }
+        controls.addView(heading)
+        preset = Spinner(this).apply {
+            adapter = ArrayAdapter(this@ControllerActivity, android.R.layout.simple_spinner_dropdown_item, presets)
+            isSoundEffectsEnabled = false
+        }
+        controls.addView(preset, LinearLayout.LayoutParams(-1, dp(48)))
+        val gamepad = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; isSoundEffectsEnabled = false }
+        val dpad = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; isSoundEffectsEnabled = false }
+        fun button(label: String, id: Int, parent: LinearLayout, height: Int = 58, weight: Float = 1f) {
             val b = Button(this).apply {
                 text = label
                 isAllCaps = false
                 textSize = 13f
+                isSoundEffectsEnabled = false
                 setTextColor(android.graphics.Color.rgb(238, 244, 250))
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    cornerRadius = 13f * resources.displayMetrics.density
+                    cornerRadius = dp(14).toFloat()
                     setColor(android.graphics.Color.rgb(27, 40, 57))
-                    setStroke((resources.displayMetrics.density).toInt().coerceAtLeast(1), android.graphics.Color.rgb(55, 75, 96))
+                    setStroke(dp(1), android.graphics.Color.rgb(55, 75, 96))
                 }
                 minHeight = 0
                 minimumHeight = 0
-                setPadding(5, 4, 5, 4)
+                setPadding(dp(4), dp(3), dp(4), dp(3))
                 setOnTouchListener { _, event ->
-                    when (event.action) {
+                    when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> send(id, true)
                         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> send(id, false)
                     }
@@ -158,64 +190,126 @@ class ControllerActivity : AppCompatActivity() {
                 }
             }
             val horizontal = parent.orientation == LinearLayout.HORIZONTAL
-            parent.addView(b, LinearLayout.LayoutParams(
-                if (horizontal) 0 else LinearLayout.LayoutParams.MATCH_PARENT,
-                76,
-                if (horizontal) 1f else 0f
-            ).apply { if (horizontal) marginEnd = (6 * resources.displayMetrics.density).toInt() })
+            parent.addView(b, LinearLayout.LayoutParams(if (horizontal) 0 else -1, dp(height), if (horizontal) weight else 0f).apply {
+                if (horizontal) marginEnd = dp(5) else bottomMargin = dp(5)
+            })
         }
-        touchButton("↑", 4, center)
-        val middle = LinearLayout(this)
-        touchButton("←", 6, middle); touchButton("→", 7, middle)
-        center.addView(middle); touchButton("↓", 5, center)
-        dpad.addView(center, LinearLayout.LayoutParams(0, -2, 1f))
-        val face = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
-        val top = LinearLayout(this)
-        touchButton("Y / △", 1, top); touchButton("X / □", 9, top)
-        val bottom = LinearLayout(this)
-        touchButton("B / ×", 0, bottom); touchButton("A / ○", 8, bottom)
+        button("▲", 4, dpad, 54)
+        val leftRight = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isSoundEffectsEnabled = false }
+        button("◀", 6, leftRight, 58); button("▶", 7, leftRight, 58)
+        dpad.addView(leftRight)
+        button("▼", 5, dpad, 54)
+        gamepad.addView(dpad, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
+        val face = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; isSoundEffectsEnabled = false }
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isSoundEffectsEnabled = false }
+        val bottom = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isSoundEffectsEnabled = false }
+        val faceButtons = mutableListOf<Button>()
+        fun faceButton(label: String, id: Int, row: LinearLayout) {
+            val before = row.childCount
+            button(label, id, row, 62)
+            faceButtons += row.getChildAt(before) as Button
+        }
+        faceButton("Y / △", 1, top); faceButton("X / □", 9, top)
+        faceButton("B / ×", 0, bottom); faceButton("A / ○", 8, bottom)
         face.addView(top); face.addView(bottom)
-        dpad.addView(face, LinearLayout.LayoutParams(0, -2, 1f))
-        controls.addView(dpad)
-        val utility = LinearLayout(this)
-        touchButton("SELECT / VIEW", 2, utility); touchButton("START / MENU", 3, utility)
-        touchButton("L1 / LB", 10, utility); touchButton("R1 / RB", 11, utility)
-        controls.addView(utility)
-        val extra = LinearLayout(this)
-        touchButton("L2 / LT", 12, extra); touchButton("R2 / RT", 13, extra)
-        touchButton("L3 / LS", 14, extra); touchButton("R3 / RS", 15, extra)
-        controls.addView(extra)
+        gamepad.addView(face, LinearLayout.LayoutParams(0, -2, 1f))
+        controls.addView(gamepad, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+
+        val shoulder = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isSoundEffectsEnabled = false }
+        button("L1 / L", 10, shoulder, 50); button("R1 / R", 11, shoulder, 50)
+        button("SELECT", 2, shoulder, 50); button("START", 3, shoulder, 50)
+        controls.addView(shoulder, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        val analog = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isSoundEffectsEnabled = false }
+        button("L2 / Z", 12, analog, 48); button("R2", 13, analog, 48)
+        button("L3", 14, analog, 48); button("R3", 15, analog, 48)
+        controls.addView(analog, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+
+        val touchLabel = TextView(this).apply {
+            text = "DS TOUCH SCREEN  •  DRAG TO TOUCH"
+            textSize = 11f
+            setTextColor(android.graphics.Color.rgb(83, 220, 207))
+            gravity = Gravity.CENTER
+            isSoundEffectsEnabled = false
+        }
+        val touchPad = TextView(this).apply {
+            text = "TOUCH SCREEN"
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(android.graphics.Color.rgb(224, 235, 245))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                setColor(android.graphics.Color.rgb(18, 31, 48))
+                setStroke(dp(1), android.graphics.Color.rgb(55, 75, 96))
+            }
+            isSoundEffectsEnabled = false
+            setOnTouchListener { view, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                        sendPointer(event.x / view.width.coerceAtLeast(1) * 65535f - 32768f,
+                            event.y / view.height.coerceAtLeast(1) * 65535f - 32768f, true)
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> sendPointer(0f, 0f, false)
+                }
+                true
+            }
+        }
+        controls.addView(touchLabel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        controls.addView(touchPad, LinearLayout.LayoutParams(-1, dp(150)).apply { topMargin = dp(6) })
+
+        preset.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val labels = when (presets[position]) {
+                    "MEGA DRIVE" -> listOf("C", "A", "B", "Y", "X", "Z")
+                    "N64" -> listOf("C↑", "C←", "B", "A", "Z", "R")
+                    "DS TOUCH" -> listOf("X", "Y", "B", "A", "L", "R")
+                    else -> listOf("Y / △", "X / □", "B / ×", "A / ○", "L", "R")
+                }
+                faceButtons.forEachIndexed { index, b -> b.text = labels[index] }
+                touchLabel.visibility = if (presets[position] == "DS TOUCH") View.VISIBLE else View.GONE
+                touchPad.visibility = if (presets[position] == "DS TOUCH") View.VISIBLE else View.GONE
+            }
+        }
+        touchLabel.visibility = View.GONE
+        touchPad.visibility = View.GONE
+        disableSoundEffectsRecursively(controls)
     }
 
-    private fun closeConnection() {
-        connected = false
+    private fun sendPointer(x: Float, y: Float, pressed: Boolean) {
+        if (!connected) return
         synchronized(writerLock) {
-            try { writer?.close() } catch (_: Exception) { }
-            writer = null
-            try { controllerSocket?.close() } catch (_: Exception) { }
-            controllerSocket = null
+            try {
+                writer?.println("P ${x.toInt()} ${y.toInt()} " + if (pressed) "1" else "0")
+                if (writer == null || writer?.checkError() == true) connectionLost()
+            } catch (_: Exception) { connectionLost() }
         }
     }
 
     private fun send(id: Int, down: Boolean) {
         if (!connected) return
         synchronized(writerLock) {
-            writer?.println("B $id " + if (down) "1" else "0")
-            if (writer?.checkError() == true) {
-                connected = false
-                runOnUiThread {
-                    status.text = "Controller connection lost. Reconnect to the TV."
-                    controls.visibility = android.view.View.GONE
-                }
-            }
+            try {
+                writer?.println("B $id " + if (down) "1" else "0")
+                if (writer == null || writer?.checkError() == true) connectionLost()
+            } catch (_: Exception) { connectionLost() }
         }
     }
 
-    private fun sendAnalog(stick: Int, axis: Int, value: Float) {
-        val adjusted = if (kotlin.math.abs(value) < 0.15f) 0f else value.coerceIn(-1f, 1f)
-        if (!connected) return
+    private fun connectionLost() {
+        connected = false
+        runOnUiThread {
+            status.text = "Controller connection lost. Reconnect to the TV."
+            controls.visibility = View.GONE
+        }
+    }
+
+    private fun closeConnection() {
         synchronized(writerLock) {
-            writer?.println("A $stick $axis " + (adjusted * 32767f).toInt())
+            connected = false
+            try { writer?.close() } catch (_: Exception) { }
+            writer = null
+            try { controllerSocket?.close() } catch (_: Exception) { }
+            controllerSocket = null
         }
     }
 
@@ -241,14 +335,12 @@ class ControllerActivity : AppCompatActivity() {
 
     override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
         val id = gamepadButton(keyCode) ?: return super.onKeyDown(keyCode, event)
-        send(id, true)
-        return true
+        send(id, true); return true
     }
 
     override fun onKeyUp(keyCode: Int, event: android.view.KeyEvent?): Boolean {
         val id = gamepadButton(keyCode) ?: return super.onKeyUp(keyCode, event)
-        send(id, false)
-        return true
+        send(id, false); return true
     }
 
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
@@ -262,6 +354,15 @@ class ControllerActivity : AppCompatActivity() {
             return true
         }
         return super.onGenericMotionEvent(event)
+    }
+
+    private fun sendAnalog(stick: Int, axis: Int, value: Float) {
+        val adjusted = if (kotlin.math.abs(value) < 0.15f) 0f else value.coerceIn(-1f, 1f)
+        if (!connected) return
+        synchronized(writerLock) {
+            try { writer?.println("A $stick $axis ${(adjusted * 32767f).toInt()}") }
+            catch (_: Exception) { connectionLost() }
+        }
     }
 
     override fun onUserLeaveHint() {
