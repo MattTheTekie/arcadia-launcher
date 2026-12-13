@@ -131,7 +131,7 @@ object RomArchive {
                     if (entry.isDirectory) file.mkdirs() else {
                         file.parentFile?.mkdirs()
                         val limited = LimitedOutputStream(file.outputStream().buffered(), MAX_EXPANDED_BYTES - total)
-                        rar.extractFile(entry, limited)
+                        limited.use { rar.extractFile(entry, it) }
                         total += limited.count
                         files.add(file)
                     }
