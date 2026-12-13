@@ -52,6 +52,10 @@ class LocalControllerServer(
                 client.soTimeout = 10000
                 val reader = BufferedReader(InputStreamReader(client.getInputStream(), Charsets.UTF_8))
                 val first = reader.readLine() ?: return
+                val hello = first.split(' ')
+                val requestedPort = if (hello.size == 4 && hello[0] == "PIN" && hello[2] == "PORT")
+                    hello[3].toIntOrNull()?.takeIf { it in 1..3 } else null
+                val suppliedPin = if (hello.size == 4) "${hello[0]} ${hello[1]}" else first
                 val peer = client.inetAddress.hostAddress ?: "unknown"
                 val now = System.currentTimeMillis()
                 val previous = failedPins[peer]
@@ -60,14 +64,16 @@ class LocalControllerServer(
                     client.getOutputStream().write("RATE_LIMITED\n".toByteArray())
                     return
                 }
-                if (first != "PIN $pin") {
+                if (suppliedPin != "PIN $pin" || (hello.size == 4 && requestedPort == null)) {
                     failedPins[peer] = (attempts + 1) to now
                     client.getOutputStream().write("DENIED\n".toByteArray())
                     return
                 }
                 failedPins.remove(peer)
                 assigned = synchronized(clients) {
-                    (1..3).firstOrNull { !clients.containsKey(it) }?.also {
+                    val slot = requestedPort?.takeIf { !clients.containsKey(it) }
+                        ?: if (requestedPort == null) (1..3).firstOrNull { !clients.containsKey(it) } else null
+                    slot?.also {
                         clients[it] = Thread.currentThread()
                         sockets[it] = client
                     } ?: -1
