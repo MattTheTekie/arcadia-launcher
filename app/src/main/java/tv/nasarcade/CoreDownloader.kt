@@ -1,5 +1,7 @@
 package tv.nasarcade
 
+import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import java.io.BufferedInputStream
 import java.io.File
@@ -28,6 +30,7 @@ object CoreDownloader {
         CoreOption("pcsx_rearmed", "PlayStation — PCSX ReARMed", "pcsx_rearmed"),
         CoreOption("beetle_psx", "PlayStation — Beetle PSX", "mednafen_psx"),
         CoreOption("melonds", "Nintendo DS — melonDS (libretro)", "melonds"),
+        CoreOption("drastic", "Nintendo DS — DraStic (installed app)", "", true),
         CoreOption("mupen64plus_next", "Nintendo 64 — Mupen64Plus-Next", "mupen64plus_next"),
         CoreOption("parallel_n64", "Nintendo 64 — ParaLLEl N64", "parallel_n64"),
         CoreOption("mednafen_vb", "Nintendo Virtual Boy — Beetle VB", "mednafen_vb"),
@@ -48,10 +51,10 @@ object CoreDownloader {
     fun all(): List<CoreOption> = options
 
     /** Only show cores that are valid for the selected console family. */
-    fun optionsForSystem(system: String, currentCoreId: String): List<CoreOption> {
+    fun optionsForSystem(context: Context, system: String, currentCoreId: String): List<CoreOption> {
         val name = system.lowercase()
         val allowed = when {
-            "nintendo ds" in name || name == "nds" -> setOf("melonds")
+            "nintendo ds" in name || name == "nds" -> setOf("melonds", "drastic")
             "nintendo entertainment" in name || "famicom" in name || name == "nes" -> setOf("fceumm", "nestopia", "quicknes")
             "playstation 2" in name || name == "ps2" -> emptySet()
             "super nintendo" in name || "super famicom" in name || name == "snes" -> setOf("snes9x", "snes9x2010", "snes9x2005_plus")
@@ -75,7 +78,15 @@ object CoreDownloader {
             "spectrum" in name -> setOf("fuse")
             else -> if (options.any { it.id == currentCoreId }) setOf(currentCoreId) else emptySet()
         }
-        return options.filter { it.id in allowed }.sortedBy { if (it.id == currentCoreId) 0 else 1 }
+        return options.filter { it.id in allowed && (it.id != "drastic" || isDrasticInstalled(context)) }
+            .sortedBy { if (it.id == currentCoreId) 0 else 1 }
+    }
+
+    fun isDrasticInstalled(context: Context): Boolean = try {
+        context.packageManager.getPackageInfo("com.dsemu.drastic", 0)
+        true
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
     }
 
     fun installed(context: android.content.Context, coreId: String): Boolean =
