@@ -326,9 +326,13 @@ showControllerPairing() }
                     // DraStic is a separate app and cannot read this launcher's private
                     // filesDir. Publish the staged ROM in shared Downloads and grant
                     // DraStic access to the resulting MediaStore URI.
-                    val safeName = playableRom.name
+                    // Some DraStic builds do not recognise generic .rom filenames.
+                    // Preserve the actual ROM bytes, but expose the staged copy as .nds.
+                    val originalName = playableRom.name
                         .substringAfterLast('/').substringAfterLast('\\')
-                        .ifBlank { "game.nds" }
+                        .ifBlank { "game" }
+                    val safeName = originalName.substringBeforeLast('.', originalName)
+                        .ifBlank { "game" } + ".nds"
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
                         val displayName = "NASArcade_${romKey}_${safeName}"
                         // DraStic 2.6.0.4a expects its shared-storage data root at
