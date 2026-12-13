@@ -72,6 +72,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Refresh music metadata on every fresh launcher process start.
+        ArcadeAudio.refreshCatalogueOnBoot(this)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // Put the animated backdrop and launcher UI in an explicit layered container.
         setContentView(R.layout.activity_main)
