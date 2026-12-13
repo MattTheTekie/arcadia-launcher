@@ -45,9 +45,22 @@ class MainActivity : AppCompatActivity() {
     private var bootComplete = false
     private var sortDescending = false
 
+    private var lastBackSoundAt = 0L
+
+    private fun playBackSoundOnce() {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastBackSoundAt > 250L) ArcadeAudio.backSound()
+        lastBackSoundAt = now
+    }
+
     override fun onBackPressed() {
-        ArcadeAudio.backSound()
+        playBackSoundOnce()
         super.onBackPressed()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
+        if (keyCode == android.view.KeyEvent.KEYCODE_BACK && event?.repeatCount == 0) playBackSoundOnce()
+        return super.onKeyDown(keyCode, event)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
