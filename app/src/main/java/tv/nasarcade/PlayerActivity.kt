@@ -982,12 +982,10 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(28, 24, 28, 24)
-            background = GradientDrawable().apply {
-                setColor(Color.argb(244, 7, 12, 24))
-                cornerRadius = 22f * resources.displayMetrics.density
-                setStroke((2 * resources.displayMetrics.density).toInt(), Color.rgb(42, 205, 199))
-            }
+            setPadding(0, 0, 0, 0)
+            setBackgroundColor(Color.TRANSPARENT)
+            isClickable = true
+            isFocusable = true
         }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1221,6 +1219,8 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 return true
             }
         }
+        // Before gameplay, let Android move focus between the Play, core and settings controls.
+        if (!coreStarted) return super.onKeyDown(keyCode, event)
         val id = buttonId(keyCode) ?: return super.onKeyDown(keyCode, event)
         if (id == 3) startHeld = true
         if (id == 2) selectHeld = true
@@ -1238,6 +1238,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_BUTTON_2 ||
             keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
             keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_ESCAPE)) return true
+        if (!coreStarted) return super.onKeyUp(keyCode, event)
         val id = buttonId(keyCode) ?: return super.onKeyUp(keyCode, event)
         if (id == 3) startHeld = false
         if (id == 2) selectHeld = false
