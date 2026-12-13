@@ -67,22 +67,21 @@ class MainActivity : AppCompatActivity() {
         iconButton(R.id.navLibrary, R.drawable.ic_nav_games)
         iconButton(R.id.navSystems, R.drawable.ic_nav_systems)
         iconButton(R.id.navSettings, R.drawable.ic_nav_settings)
-        iconButton(R.id.connectButton, R.drawable.ic_action_smb)
-        iconButton(R.id.rommButton, R.drawable.ic_action_romm)
+        iconButton(R.id.setupButton, R.drawable.ic_nav_settings)
         iconButton(R.id.scanButton, R.drawable.ic_action_refresh)
         iconButton(R.id.controllerButton, R.drawable.ic_action_controller)
-        findViewById<Button>(R.id.navHome).setOnClickListener { ArcadeAudio.uiSound(true); mainScroll.smoothScrollTo(0, 0) }
+        findViewById<Button>(R.id.navHome).setOnClickListener { ArcadeAudio.confirmSound(); mainScroll.smoothScrollTo(0, 0) }
         findViewById<Button>(R.id.navLibrary).setOnClickListener {
-            ArcadeAudio.uiSound(true)
+            ArcadeAudio.confirmSound()
             scrollToView(findViewById(R.id.featuredList))
         }
         findViewById<Button>(R.id.navSystems).setOnClickListener {
-            ArcadeAudio.uiSound(true)
+            ArcadeAudio.confirmSound()
             scrollToView(categoryRow)
         }
         findViewById<Button>(R.id.navSettings).setOnClickListener {
-            ArcadeAudio.uiSound(true)
-            findViewById<Button>(R.id.connectButton).requestFocus()
+            ArcadeAudio.confirmSound()
+            findViewById<Button>(R.id.setupButton).requestFocus()
         }
         window.decorView.systemUiVisibility = (android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
 
@@ -112,17 +111,13 @@ class MainActivity : AppCompatActivity() {
             }
             override fun afterTextChanged(s: Editable?) = Unit
         })
-        findViewById<Button>(R.id.connectButton).setOnClickListener {
-            ArcadeAudio.uiSound(true)
-            SmbSettingsActivity.show(this) { scanLibrary() }
+        findViewById<Button>(R.id.setupButton).setOnClickListener {
+            ArcadeAudio.confirmSound()
+            showLibrarySetup()
         }
-        findViewById<Button>(R.id.rommButton).setOnClickListener {
-            ArcadeAudio.uiSound(true)
-            RomMSettingsActivity.show(this) { scanLibrary() }
-        }
-        findViewById<Button>(R.id.scanButton).setOnClickListener { ArcadeAudio.uiSound(true); scanLibrary() }
+        findViewById<Button>(R.id.scanButton).setOnClickListener { ArcadeAudio.confirmSound(); scanLibrary() }
         findViewById<Button>(R.id.controllerButton).setOnClickListener {
-            ArcadeAudio.uiSound(true)
+            ArcadeAudio.confirmSound()
             startActivity(Intent(this, ControllerActivity::class.java))
         }
 
@@ -158,6 +153,20 @@ class MainActivity : AppCompatActivity() {
             adapter = shelfAdapter
             setHasFixedSize(true)
         }
+    }
+
+    private fun showLibrarySetup() {
+        val options = arrayOf("SMB NETWORK SHARE", "ROMM GAME SERVER")
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("LIBRARY SETUP")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> SmbSettingsActivity.show(this) { scanLibrary() }
+                    1 -> RomMSettingsActivity.show(this) { scanLibrary() }
+                }
+            }
+            .setNegativeButton("CLOSE", null)
+            .show()
     }
 
     private fun showSelected(game: Game) {
@@ -205,20 +214,37 @@ class MainActivity : AppCompatActivity() {
             .sortedBy { it.lowercase() }
         categoryRow.removeAllViews()
         (listOf<String?>(null) + systems).forEach { system ->
-            val count = if (system == null) allGames.size
-                else systemCounts[system.lowercase()] ?: 0
+            val count = if (system == null) allGames.size else systemCounts[system.lowercase()] ?: 0
+            val selected = selectedSystem.equals(system, true)
             val button = Button(this).apply {
-                text = if (system == null) "All ($count)" else "$system ($count)"
+                text = if (system == null) "ALL  $count" else "${system.uppercase()}  $count"
                 isAllCaps = false
+                textSize = 11f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                letterSpacing = 0.035f
                 minHeight = 0
                 minimumHeight = 0
-                setPadding(18, 4, 18, 4)
-                textSize = 12f
-                setTextColor(android.graphics.Color.WHITE)
-                setBackgroundTintList(android.content.res.ColorStateList.valueOf(if (selectedSystem.equals(system, true)) android.graphics.Color.rgb(35, 151, 158) else android.graphics.Color.rgb(39, 45, 57)))
-                setOnClickListener { ArcadeAudio.uiSound(true); selectedSystem = system; rebuildConsoleCategories(); filterLibrary(searchField.text.toString()) }
+                setPadding((16 * resources.displayMetrics.density).toInt(), 0,
+                    (16 * resources.displayMetrics.density).toInt(), 0)
+                setTextColor(if (selected) android.graphics.Color.rgb(7, 20, 25) else android.graphics.Color.rgb(190, 202, 216))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                    cornerRadius = 22 * resources.displayMetrics.density
+                    setColor(if (selected) android.graphics.Color.rgb(71, 220, 205) else android.graphics.Color.rgb(25, 34, 48))
+                    if (!selected) setStroke((1 * resources.displayMetrics.density).toInt().coerceAtLeast(1), android.graphics.Color.rgb(48, 63, 82))
+                }
+                isFocusable = true
+                setOnClickListener {
+                    ArcadeAudio.confirmSound()
+                    selectedSystem = system
+                    rebuildConsoleCategories()
+                    filterLibrary(searchField.text.toString())
+                }
             }
-            categoryRow.addView(button, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, (36 * resources.displayMetrics.density).toInt()).apply { marginEnd = (8 * resources.displayMetrics.density).toInt() })
+            categoryRow.addView(button, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                (38 * resources.displayMetrics.density).toInt()
+            ).apply { marginEnd = (9 * resources.displayMetrics.density).toInt() })
         }
     }
     private fun scanLibrary() {
