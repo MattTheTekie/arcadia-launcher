@@ -199,7 +199,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showBootSequence() {
         val host = findViewById<FrameLayout>(android.R.id.content)
-        val overlay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(android.graphics.Color.rgb(7, 10, 18)); alpha = 0f }
+        val overlay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(android.graphics.Color.rgb(7, 10, 18)); alpha = 1f; isSoundEffectsEnabled = false }
         val logo = ImageView(this).apply { setImageResource(R.drawable.ic_nas_arcade); scaleType = ImageView.ScaleType.FIT_CENTER }
         overlay.addView(logo, LinearLayout.LayoutParams(112, 112))
         val title = TextView(this).apply { text = "ARCADIA LAUNCHER"; setTextColor(android.graphics.Color.rgb(63, 232, 211)); textSize = 18f; typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD); letterSpacing = 0.12f; gravity = Gravity.CENTER }
@@ -209,7 +209,6 @@ class MainActivity : AppCompatActivity() {
         val progress = View(this).apply { setBackgroundColor(android.graphics.Color.rgb(53, 208, 210)) }
         overlay.addView(progress, LinearLayout.LayoutParams(180, 4).apply { topMargin = 28 })
         host.addView(overlay, FrameLayout.LayoutParams(-1, -1))
-        overlay.animate().alpha(1f).setDuration(450).start()
         logo.scaleX = 0.75f; logo.scaleY = 0.75f; logo.animate().scaleX(1f).scaleY(1f).setDuration(850).start()
         Handler(Looper.getMainLooper()).postDelayed({ overlay.animate().alpha(0f).setDuration(350).withEndAction { host.removeView(overlay); bootComplete = true }.start() }, 2400)
     }
@@ -571,14 +570,14 @@ class MainActivity : AppCompatActivity() {
 
     // Keep the music playing while another in-app screen prepares a game; fade only when leaving the app.
     override fun onUserLeaveHint() {
-        // Android TV home/minimize: release the soundtrack player immediately.
-        ArcadeAudio.stopMusic()
+        // Fade down when the user leaves the launcher; keep the player cached.
+        ArcadeAudio.fadeOut(700L)
         super.onUserLeaveHint()
     }
 
     override fun onPause() {
-        // Stop soundtrack when the launcher loses foreground focus, including Android TV Home.
-        ArcadeAudio.stopMusic()
+        // onPause also runs when opening Setup or another in-app screen.
+        // Leave soundtrack handling to onUserLeaveHint and explicit gameplay transitions.
         super.onPause()
     }
 
