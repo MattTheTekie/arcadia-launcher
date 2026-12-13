@@ -830,9 +830,36 @@ showControllerPairing() }
                 ).also { it.start() }
             }
             val server = controllerServer!!
+            val density = resources.displayMetrics.density
+            val payload = android.net.Uri.Builder().scheme("arcadia").authority("pair")
+                .appendQueryParameter("host", server.address)
+                .appendQueryParameter("port", server.port.toString())
+                .appendQueryParameter("pin", server.pin).build().toString()
+            val matrix = com.google.zxing.MultiFormatWriter().encode(payload, com.google.zxing.BarcodeFormat.QR_CODE, 480, 480)
+            val pixels = IntArray(480 * 480) { index ->
+                if (matrix[index % 480, index / 480]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+            }
+            val qrBitmap = android.graphics.Bitmap.createBitmap(480, 480, android.graphics.Bitmap.Config.ARGB_8888)
+                .apply { setPixels(pixels, 0, 480, 0, 0, 480, 480) }
+            val pairingContent = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER
+                setPadding((20 * density).toInt(), (12 * density).toInt(), (20 * density).toInt(), 0)
+                addView(android.widget.ImageView(this@PlayerActivity).apply {
+                    setImageBitmap(qrBitmap)
+                    contentDescription = "Scan to pair Arcadia phone controller"
+                    scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                }, LinearLayout.LayoutParams((220 * density).toInt(), (220 * density).toInt()))
+                addView(android.widget.TextView(this@PlayerActivity).apply {
+                    text = "TV: ${server.address}   PORT: ${server.port}\nPAIRING PIN: ${server.pin}\n\nScan with the phone controller, or enter these details manually."
+                    textSize = 13f
+                    gravity = android.view.Gravity.CENTER
+                    setTextColor(android.graphics.Color.WHITE)
+                    setPadding(0, (12 * density).toInt(), 0, 0)
+                }, LinearLayout.LayoutParams(-1, -2))
+            }
             val dialog = AlertDialog.Builder(this).setTitle("PHONE CONTROLLERS")
-                .setMessage("Connect a phone running NAS Arcade to this same Wi-Fi network.\n\nTV ADDRESS: ${server.address}\nPORT: ${server.port}\nPAIRING PIN: ${server.pin}\n\nUp to three extra controllers can join. No cloud relay or video streaming is used.")
-                .setPositiveButton("DONE", null).create()
+                .setView(pairingContent).setPositiveButton("DONE", null).create()
             dialog.setOnShowListener { ArcadeUi.styleDialog(dialog) }
             dialog.show()
         } catch (e: Exception) { status.text = "Could not start local controller server: " + e.message }
