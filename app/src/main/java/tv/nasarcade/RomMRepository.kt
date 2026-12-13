@@ -82,7 +82,7 @@ class RomMRepository(private val context: Context) {
                 temporary.delete()
                 throw e
             }
-            if (!entry.fileName.substringAfterLast('.', "").equals("zip", ignoreCase = true))
+            if (entry.fileName.substringAfterLast('.', "").lowercase() !in setOf("zip", "rar", "7z"))
                 return destination
             return try {
                 extractRomArchive(destination)
@@ -93,7 +93,7 @@ class RomMRepository(private val context: Context) {
         } finally { connection.disconnect() }
     }
 
-    private fun extractRomArchive(archive: File): File = RomArchive.extractZip(archive)
+    private fun extractRomArchive(archive: File): File = RomArchive.extract(archive)
 
     private fun request(path: String): Any {
         val connection = open(path)
