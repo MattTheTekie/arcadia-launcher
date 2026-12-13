@@ -40,6 +40,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private lateinit var installButton: Button
     private lateinit var startButton: Button
     private lateinit var downloadButton: Button
+    private lateinit var changeCoreButton: Button
     private lateinit var saveStateButton: Button
     private lateinit var loadStateButton: Button
     private lateinit var crtButton: Button
@@ -49,6 +50,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private lateinit var playerRoot: LinearLayout
     private lateinit var gameHeader: LinearLayout
     private lateinit var gameMenu: LinearLayout
+    private lateinit var menuDefaultButton: Button
     @Volatile private var menuVisible = false
     private var startHeld = false
     private var selectHeld = false
@@ -63,6 +65,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private var coreStarting = false
     private var startRequested = false
     private var romTitle = "Game"
+    private var systemName = ""
     private var coreId = ""
     private var rommId: Long? = null
     private var rommFileName: String? = null
@@ -76,6 +79,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         smb = SmbRepository(this)
         engine = LibretroEngine()
         romTitle = intent.getStringExtra("title") ?: "Game"
+        systemName = intent.getStringExtra("system") ?: ""
         coreId = intent.getStringExtra("coreId") ?: ""
         scanlineStrength = getSharedPreferences("video", MODE_PRIVATE)
             .getInt("crt_scanlines", 0).coerceIn(0, 100)
@@ -89,6 +93,9 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         romKey = MessageDigest.getInstance("SHA-256")
             .digest(romPath.toByteArray(Charsets.UTF_8))
             .take(8).joinToString("") { "%02x".format(it) }
+        coreId = getSharedPreferences("game_cores", MODE_PRIVATE).getString(
+            romKey, RomScanner.defaultCoreFor(systemName, romPath, coreId)
+        ) ?: coreId
         saveFile = File(filesDir, "saves/" + baseName + "_" + romKey + ".srm")
         coreFile = File(filesDir, "cores/" + coreId + ".so")
         if (coreId == "fceumm") {
@@ -124,10 +131,16 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
 chooseCoreDownload() }
         }
         installButton = Button(this).apply {
-            text = "Import core file (.so)"
+            text = "IMPORT CORE"
             isEnabled = false
             setOnClickListener { ArcadeAudio.uiSound(true)
 chooseCore() }
+        }
+        changeCoreButton = Button(this).apply {
+            text = "CHANGE CORE"
+            isEnabled = true
+            setOnClickListener { ArcadeAudio.uiSound(true)
+chooseCoreSelection() }
         }
         startButton = Button(this).apply {
             text = "▶  PLAY GAME"
@@ -204,6 +217,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             holder.addCallback(this@PlayerActivity)
             isFocusable = true
             isFocusableInTouchMode = true
+            alpha = 0f
         }
         val gameHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -297,8 +311,9 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         crtButton.text = "CRT DISPLAY"
         controllerButton.text = "PHONE CONTROLLERS"
         biosButton.text = "IMPORT BIOS / FIRMWARE"
-        sectionLabel("GAME CORE", "Install or import the emulator needed for this game.")
-        optionRow(downloadButton, installButton)
+        sectionLabel("GAME CORE", "Choose an emulator for this console, then install it if needed.")
+        optionRow(downloadButton, changeCoreButton)
+        optionRow(installButton)
         sectionLabel("SAVE DATA", "Manage save states while a game is running.")
         optionRow(saveStateButton, loadStateButton)
         sectionLabel("DISPLAY & CONTROLLERS", "Tune the picture and connect another controller.")
@@ -338,12 +353,13 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         root.addView(controllerHint, LinearLayout.LayoutParams(-1, -2))
         root.addView(setupToggle, LinearLayout.LayoutParams(-1, -2))
         root.addView(controlsScroll, LinearLayout.LayoutParams(-1, (238f * resources.displayMetrics.density).toInt()))
-        root.addView(surface, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(surface, LinearLayout.LayoutParams(-1, dp(1)))
         playerFrame = FrameLayout(this)
         playerFrame.addView(root, FrameLayout.LayoutParams(-1, -1))
         gameMenu = buildGameMenu().apply { visibility = View.GONE; alpha = 0f }
         playerFrame.addView(gameMenu, FrameLayout.LayoutParams(-1, -1))
         styleButtonsRecursively(root)
+        refreshCoreControls()
         setContentView(playerFrame)
         window.decorView.systemUiVisibility = (android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
 
