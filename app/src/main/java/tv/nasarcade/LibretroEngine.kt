@@ -24,6 +24,7 @@ class LibretroEngine {
     external fun nativeFrameIntervalMillis(): Long
     external fun nativeSetButton(port: Int, libretroButtonId: Int, down: Boolean)
     external fun nativeSetAnalog(port: Int, stick: Int, axis: Int, value: Int)
+    external fun nativeSetPointer(port: Int, x: Int, y: Int, pressed: Boolean)
     external fun nativeSetCrtScanlines(strength: Int)
     external fun nativeSaveState(path: String): Boolean
     external fun nativeLoadState(path: String): Boolean
