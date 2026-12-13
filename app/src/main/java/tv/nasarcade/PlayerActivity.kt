@@ -1,9 +1,13 @@
 package tv.nasarcade
 
 import android.content.Intent
+import android.content.ClipData
+import android.content.ContentValues
 import androidx.core.content.FileProvider
 import android.net.Uri
 import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.view.KeyEvent
@@ -54,6 +58,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private var captureMappingFor: Int? = null
     private var mappingCaptureDialog: AlertDialog? = null
     private var stagedRom: File? = null
+    private var drasticRomUri: Uri? = null
     private var stagedRomDirectory: File? = null
     private var saveFile: File? = null
     private var saveRemotePath: String? = null
@@ -306,17 +311,46 @@ showControllerPairing() }
                 val remoteSave = smb.downloadToCacheIfExists(saveRemotePath!!, saveFile!!)
                 if (remoteSave == null) saveFile!!.delete()
                 if (coreId == "drastic") {
-                    val folder = File(filesDir, "drastic").apply { mkdirs() }
-                    // Use the extracted playable file's name, not the source archive's
-                    // name. DraStic relies on the .nds extension when opening the URI;
-                    // retaining .zip/.rar/.7z here makes it show its library instead.
+                    // DraStic is a separate app and cannot read this launcher's private
+                    // filesDir. Publish the staged ROM in shared Downloads and grant
+                    // DraStic access to the resulting MediaStore URI.
                     val safeName = playableRom.name
                         .substringAfterLast('/').substringAfterLast('\\')
-                    val persistentRom = File(folder, safeName.ifBlank { "game.nds" })
-                    if (playableRom.canonicalPath != persistentRom.canonicalPath) {
-                        playableRom.copyTo(persistentRom, overwrite = true)
+                        .ifBlank { "game.nds" }
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                        val displayName = "NASArcade_${romKey}_${safeName}"
+                        val values = ContentValues().apply {
+                            put(MediaStore.Downloads.DISPLAY_NAME, displayName)
+                            put(MediaStore.Downloads.MIME_TYPE, "application/octet-stream")
+                            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/NAS Arcade")
+                            put(MediaStore.Downloads.IS_PENDING, 1)
+                        }
+                        val sharedUri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                            ?: throw IllegalStateException("Android could not create a shared ROM file for DraStic.")
+                        try {
+                            contentResolver.openOutputStream(sharedUri, "w")!!.use { output ->
+                                playableRom.inputStream().use { input -> input.copyTo(output) }
+                            }
+                            contentResolver.update(sharedUri, ContentValues().apply {
+                                put(MediaStore.Downloads.IS_PENDING, 0)
+                            }, null, null)
+                        } catch (e: Exception) {
+                            contentResolver.delete(sharedUri, null, null)
+                            throw e
+                        }
+                        drasticRomUri = sharedUri
+                        playableRom = File(
+                            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                            "NAS Arcade/$displayName"
+                        )
+                    } else {
+                        val folder = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "NAS Arcade").apply { mkdirs() }
+                        val persistentRom = File(folder, safeName)
+                        if (playableRom.canonicalPath != persistentRom.canonicalPath) {
+                            playableRom.copyTo(persistentRom, overwrite = true)
+                        }
+                        playableRom = persistentRom
                     }
-                    playableRom = persistentRom
                 }
                 stagedRom = playableRom
                 stagedRomDirectory = playableRom.parentFile?.takeIf { it.name == rom.name + ".contents" }
@@ -375,15 +409,16 @@ showControllerPairing() }
             return
         }
         try {
-            val uri = FileProvider.getUriForFile(
+            val uri = drasticRomUri ?: FileProvider.getUriForFile(
                 this, packageName + ".files", rom
             )
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setClassName("com.dsemu.drastic", "com.dsemu.drastic.DraSticActivity")
-                // DraStic frontends support VIEW data URIs and the GAMEPATH extra.
-                // Provide both so builds using either launch field receive the ROM.
+                // DraStic frontends use ACTION_VIEW plus the GAMEPATH filesystem path.
+                // Also attach ClipData so Android reliably carries the URI read grant.
                 action = Intent.ACTION_VIEW
-                setDataAndType(uri, "application/octet-stream")
+                setData(uri)
+                clipData = ClipData.newUri(contentResolver, "NAS Arcade ROM", uri)
                 putExtra("GAMEPATH", rom.absolutePath)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
