@@ -26,6 +26,7 @@ object ArcadeAudio {
         Track("9wkenesrgo", "Melodic Power Track C64 Style", "skrjablin"),
         Track("z8qduohv73", "Melodic Adventure Theme and Rhythmic Variation C64 Style", "skrjablin")
     )
+    private val trackQueue = mutableListOf<Track>()
     private const val CATALOG_URL = "https://nullrights.com/genre/chiptune"
     private const val DOWNLOAD_BASE = "https://nullrights.com/download/"
 
@@ -52,8 +53,10 @@ object ArcadeAudio {
         loading = true
         val request = ++generation
         val app = context.applicationContext
+        val candidates = if (trackQueue.isEmpty()) tracks.shuffled() else trackQueue.toList()
+        trackQueue.clear()
         Thread({
-            for (track in tracks.shuffled()) {
+            for ((index, track) in candidates.withIndex()) {
                 var media: MediaPlayer? = null
                 try {
                     synchronized(this) { if (request != generation) return@Thread }
@@ -117,6 +120,7 @@ object ArcadeAudio {
                         player?.release()
                         player = prepared
                         currentTrack = track
+                        trackQueue.addAll(candidates.drop(index + 1))
                         currentVolume = 0f
                         loading = false
                         if (!mutedForGameplay) {
