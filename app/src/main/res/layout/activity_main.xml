@@ -29,15 +29,15 @@
                 android:layout_weight="1" android:orientation="vertical">
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:text="ARCADIA LAUNCHER" android:textColor="#F5F6FA" android:textSize="20sp"
-                    android:textStyle="bold"/>
+                    android:textStyle="bold" android:fontFamily="sans-serif"/>
                 <TextView android:id="@+id/status" android:layout_width="wrap_content"
                     android:layout_height="wrap_content" android:text="Loading your library…"
-                    android:textColor="#AAB4C3" android:textSize="10sp" android:maxLines="1"/>
+                    android:textColor="#AAB4C3" android:textSize="10sp" android:fontFamily="sans-serif" android:maxLines="1"/>
             </LinearLayout>
         </LinearLayout>
         <TextView android:id="@+id/musicOverlay" android:layout_width="match_parent"
             android:layout_height="26dp" android:gravity="center_vertical"
-            android:textColor="#63E8D3" android:textSize="10sp" android:maxLines="1"
+            android:textColor="#63E8D3" android:textSize="10sp" android:fontFamily="sans-serif-medium" android:maxLines="1"
             android:ellipsize="end" android:visibility="gone"/>
         <LinearLayout android:layout_width="match_parent" android:layout_height="48dp"
             android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="5dp">
