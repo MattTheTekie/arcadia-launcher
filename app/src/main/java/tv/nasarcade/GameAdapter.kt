@@ -39,7 +39,7 @@ class GameAdapter(
         }
         holder.itemView.setOnFocusChangeListener { _, focused ->
             holder.itemView.isSelected = focused
-            if (focused) { ArcadeAudio.uiSound(false); onFocus(game) }
+            if (focused) onFocus(game)
         }
     }
     fun submit(items: List<Game>) { games = items; notifyDataSetChanged() }
