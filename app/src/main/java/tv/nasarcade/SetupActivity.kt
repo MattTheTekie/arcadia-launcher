@@ -117,8 +117,8 @@ class SetupActivity : AppCompatActivity() {
             val centeredContent = FrameLayout(this@SetupActivity).apply {
                 addView(root, FrameLayout.LayoutParams(contentWidth, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
             }
-            addView(centeredContent, android.widget.ScrollView.LayoutParams(-1, -2))
-            descendantFocusability = android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS
+            addView(centeredContent, FrameLayout.LayoutParams(-1, -2))
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
             isSoundEffectsEnabled = false
         }
         host.addView(scroll, FrameLayout.LayoutParams(-1, -1))
