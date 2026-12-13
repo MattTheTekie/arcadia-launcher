@@ -453,6 +453,11 @@ showControllerPairing() }
                 addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
             ArcadeAudio.fadeOut(850L)
+            getSharedPreferences("drastic_handoff", MODE_PRIVATE).edit()
+                .putBoolean("pending", true)
+                .putString("path", rom.absolutePath)
+                .putString("uri", drasticRomUri?.toString())
+                .commit()
             drasticLaunched = true
             startActivity(intent)
             startRequested = false
@@ -1326,6 +1331,7 @@ showControllerPairing() }
         stagedRomDirectory = null
         drasticRomUri?.let { uri -> runCatching { contentResolver.delete(uri, null, null) } }
         drasticRomUri = null
+        getSharedPreferences("drastic_handoff", MODE_PRIVATE).edit().clear().commit()
     }
     override fun onPause() {
         ArcadeAudio.fadeOut(700L)
@@ -1357,5 +1363,18 @@ showControllerPairing() }
         super.onDestroy()
     }
 
-    companion object { }
+    companion object {
+        /** Remove a DraStic handoff left behind if Android killed the launcher process. */
+        fun cleanupInterruptedDrasticHandoff(context: android.content.Context) {
+            val prefs = context.getSharedPreferences("drastic_handoff", android.content.Context.MODE_PRIVATE)
+            if (!prefs.getBoolean("pending", false)) return
+            val path = prefs.getString("path", null)
+            val uri = prefs.getString("uri", null)
+            if (!uri.isNullOrBlank()) {
+                runCatching { context.contentResolver.delete(Uri.parse(uri), null, null) }
+            }
+            if (!path.isNullOrBlank()) runCatching { File(path).delete() }
+            prefs.edit().clear().commit()
+        }
+    }
 }
