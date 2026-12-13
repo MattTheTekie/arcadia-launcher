@@ -36,15 +36,12 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private lateinit var surface: SurfaceView
     private lateinit var controlsScroll: LinearLayout
     private lateinit var status: TextView
-    private lateinit var installButton: Button
     private lateinit var startButton: Button
     private lateinit var downloadButton: Button
     private lateinit var changeCoreButton: Button
     private lateinit var saveStateButton: Button
     private lateinit var loadStateButton: Button
-    private lateinit var crtButton: Button
     private lateinit var controllerButton: Button
-    private lateinit var biosButton: Button
     private lateinit var playerFrame: FrameLayout
     private lateinit var playerRoot: LinearLayout
     private lateinit var gameHeader: LinearLayout
@@ -136,12 +133,6 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             setOnClickListener { ArcadeAudio.uiSound(true)
 chooseCoreDownload() }
         }
-        installButton = Button(this).apply {
-            text = "IMPORT CORE"
-            isEnabled = false
-            setOnClickListener { ArcadeAudio.uiSound(true)
-chooseCore() }
-        }
         changeCoreButton = Button(this).apply {
             text = "CHANGE CORE"
             isEnabled = true
@@ -182,46 +173,10 @@ chooseStateSlot(save = true) }
             setOnClickListener { ArcadeAudio.uiSound(true)
 chooseStateSlot(save = false) }
         }
-        crtButton = Button(this).apply {
-            text = "CRT Scanlines: " + when (scanlineStrength) {
-                0 -> "Off"; in 1..35 -> "Light"; in 36..70 -> "Medium"; else -> "Heavy"
-            }
-            setOnClickListener {
-                ArcadeAudio.uiSound(true)
-val labels = arrayOf("Off", "Light", "Medium", "Heavy")
-                val values = intArrayOf(0, 25, 55, 85)
-                val selected = values.indexOf(scanlineStrength).coerceAtLeast(0)
-                AlertDialog.Builder(this@PlayerActivity).setTitle("CRT DISPLAY")
-                    .setMessage("Choose the strength of the retro CRT scanline effect.")
-                    .setSingleChoiceItems(labels, selected) { dialog, which ->
-                        scanlineStrength = values[which]
-                        getSharedPreferences("video", MODE_PRIVATE).edit()
-                            .putInt("crt_scanlines", scanlineStrength).apply()
-                        engine.nativeSetCrtScanlines(scanlineStrength)
-                        text = "CRT DISPLAY  ·  " + labels[which]
-                        dialog.dismiss()
-                    }.setNegativeButton("CLOSE", null).create().also { dialog ->
-                        dialog.setOnShowListener { ArcadeUi.styleDialog(dialog) }
-                        dialog.show()
-                    }
-            }
-        }
         controllerButton = Button(this).apply {
             text = "Pair Phone Controllers"
             setOnClickListener { ArcadeAudio.uiSound(true)
 showControllerPairing() }
-        }
-        biosButton = Button(this).apply {
-            text = "Import BIOS / Firmware"
-            setOnClickListener {
-                ArcadeAudio.uiSound(true)
-val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "*/*"
-                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-                }
-                startActivityForResult(pick, REQUEST_BIOS)
-            }
         }
         surface = SurfaceView(this).apply {
             holder.addCallback(this@PlayerActivity)
@@ -316,19 +271,15 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             })
         }
         downloadButton.text = "DOWNLOAD CORE"
-        installButton.text = "IMPORT CORE"
         saveStateButton.text = "SAVE STATE"
         loadStateButton.text = "LOAD STATE"
-        crtButton.text = "CRT DISPLAY"
         controllerButton.text = "PHONE CONTROLLERS"
-        biosButton.text = "IMPORT BIOS / FIRMWARE"
         sectionLabel("GAME CORE", "Install or import a core compatible with this console.")
-        optionRow(downloadButton, installButton)
+        optionRow(downloadButton)
         sectionLabel("SAVE DATA", "Manage save states while a game is running.")
         optionRow(saveStateButton, loadStateButton)
         sectionLabel("DISPLAY & CONTROLLERS", "Tune the picture and connect another controller.")
-        optionRow(crtButton, controllerButton)
-        optionRow(biosButton)
+        optionRow(controllerButton)
         // Core, save and display actions remain visible in the console dashboard.
         controlsScroll = controls.apply { visibility = View.VISIBLE }
         root.addView(gameHeader, LinearLayout.LayoutParams(-1, dp(68)))
@@ -380,8 +331,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 stagedRomDirectory = playableRom.parentFile?.takeIf { it.name == rom.name + ".contents" }
                 runOnUiThread {
                     status.text = "ROM ready • " + romTitle + (rommSyncMessage?.let { "\n" + it } ?: "")
-                    installButton.isEnabled = coreId != "drastic" && !coreFile!!.exists()
-                    downloadButton.isEnabled = coreId != "drastic"
+                                downloadButton.isEnabled = coreId != "drastic"
                     if (coreId == "drastic") status.text = romTitle + " is ready. DraStic will open when you press Play Game."
                     else if (coreFile!!.exists()) status.text = romTitle + " is ready. Press Start Game when you are ready."
                     else status.text = romTitle + " is ready. Download or import the " + coreId + " core, then press Start Game."
@@ -434,7 +384,6 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         val external = coreId == "drastic"
         downloadButton.text = if (external) "DRASTIC SELECTED" else if (coreFile?.isFile == true) "REINSTALL CORE" else "DOWNLOAD CORE"
         downloadButton.isEnabled = stagedRom?.isFile == true && !external && !coreStarting && !coreStarted
-        installButton.isEnabled = stagedRom?.isFile == true && !external && !coreStarted
         changeCoreButton.isEnabled = !coreStarted && !coreStarting
     }
 
@@ -500,8 +449,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 val selected = choices[which]
                 status.text = "Downloading " + selected.title + "…"
                 downloadButton.isEnabled = false
-                installButton.isEnabled = false
-                io.execute {
+                        io.execute {
                     try {
                         val downloaded = CoreDownloader.download(this, selected)
                         coreId = selected.id
@@ -520,8 +468,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                                 else -> selected.title + " installed. Starting " + romTitle + "…"
                             }
                             downloadButton.isEnabled = true
-                            installButton.isEnabled = false
-                            status.text = if (startRequested) "Core installed. Starting " + romTitle + "…"
+                                                status.text = if (startRequested) "Core installed. Starting " + romTitle + "…"
                                 else selected.title + " installed. Press Start Game when ready."
                             refreshCoreControls()
                             coreLabel.text = coreId.uppercase() + "  •  " + systemName.uppercase()
@@ -547,110 +494,6 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             .show()
     }
 
-    private fun chooseCore() {
-        if (coreStarted) {
-            status.text = "Stop the current game before replacing its core."
-            return
-        }
-        val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/octet-stream"
-        }
-        startActivityForResult(pick, REQUEST_CORE)
-    }
-
-    @Deprecated("Legacy result API retained for Android 7.1 compatibility.")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (resultCode != RESULT_OK) return
-        if (requestCode == REQUEST_BIOS) {
-            val uris = mutableListOf<Uri>()
-            data?.clipData?.let { clip -> for (i in 0 until clip.itemCount) uris += clip.getItemAt(i).uri }
-            data?.data?.let { if (uris.isEmpty()) uris += it }
-            if (uris.isEmpty()) return
-            status.text = "Importing BIOS / firmware…"
-            io.execute {
-                var imported = 0
-                val failures = mutableListOf<String>()
-                uris.distinct().forEach { uri ->
-                    runCatching {
-                        val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-                            ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-                            ?: uri.lastPathSegment?.substringAfterLast(':')
-                            ?: throw IllegalArgumentException("Selected file has no name.")
-                        val safeName = name.substringAfterLast('/').substringAfterLast('\\')
-                        require(safeName.isNotBlank() && safeName != "." && safeName != "..") { "Invalid BIOS filename." }
-                        val folder = File(filesDir, "system").apply { mkdirs() }
-                        val target = File(folder, safeName)
-                        val temporary = File(folder, safeName + ".part")
-                        contentResolver.openInputStream(uri).use { input ->
-                            requireNotNull(input) { "Cannot read $safeName." }
-                            temporary.outputStream().use { output -> input.copyTo(output) }
-                        }
-                        val backup = File(folder, safeName + ".previous")
-                        backup.delete()
-                        val hadPrevious = target.exists()
-                        if (hadPrevious && !target.renameTo(backup)) throw IllegalStateException("Cannot preserve existing $safeName.")
-                        if (!temporary.renameTo(target)) {
-                            if (hadPrevious) backup.renameTo(target)
-                            throw IllegalStateException("Cannot install $safeName.")
-                        }
-                        backup.delete()
-                        imported++
-                    }.onFailure { failures += it.message ?: "Import failed" }
-                }
-                runOnUiThread {
-                    status.text = if (failures.isEmpty()) "$imported BIOS / firmware file(s) imported."
-                    else "$imported imported; " + failures.joinToString("; ")
-                }
-            }
-            return
-        }
-        if (requestCode != REQUEST_CORE) return
-        val uri: Uri = data?.data ?: return
-        io.execute {
-            try {
-                contentResolver.openInputStream(uri).use { input ->
-                    requireNotNull(input) { "Could not read selected core." }
-                    coreFile!!.outputStream().use { output -> input.copyTo(output) }
-                }
-                val rommSyncMessage = if (rommId != null) runCatching {
-                    RomMSaveSync(this).sync(
-                        RomMEntry(rommId!!, romTitle, "", requireNotNull(rommFileName)),
-                        coreId, rommLocalSaveFiles()
-                    )
-                }.fold({ it }, { "RomM save sync failed: " + (it.message ?: "unknown error") }) else null
-                rommSyncNotice = rommSyncMessage?.takeIf { it.startsWith("RomM save sync failed:") }
-                getSharedPreferences("game_cores", MODE_PRIVATE).edit().putString(romKey, coreId).apply()
-                runOnUiThread {
-                    refreshCoreControls()
-                    status.text = if (startRequested) "Core installed. Starting " + romTitle + "…"
-                        else "Core installed. Press Start Game when ready. " + (rommSyncMessage ?: "")
-                    refreshStartButton()
-                    if (startRequested) startCoreIfReady()
-                }
-            } catch (e: Exception) {
-                runOnUiThread { status.text = "Core install failed: " + e.message }
-            }
-        }
-    }
-
-    override fun surfaceCreated(holder: SurfaceHolder) {
-        surfaceReady = true
-        refreshStartButton()
-        startCoreIfReady()
-    }
-    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
-    override fun surfaceDestroyed(holder: SurfaceHolder) { surfaceReady = false; stopCore() }
-
-    private fun refreshStartButton() {
-        if (!::startButton.isInitialized) return
-        startButton.text = if (coreId == "drastic") "▶  PLAY IN DRASTIC" else "▶  PLAY GAME"
-        startButton.isEnabled = stagedRom?.isFile == true &&
-            !coreStarted && !coreStarting && !startRequested
-        if (::changeCoreButton.isInitialized) refreshCoreControls()
-    }
-
     private fun startCoreIfReady() {
         if (startRequested && ::surface.isInitialized && surface.visibility != View.VISIBLE) {
             surface.visibility = View.VISIBLE
@@ -666,7 +509,6 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         coreStarting = true
         status.text = "Loading " + romTitle + " into " + coreId + "…"
         downloadButton.isEnabled = false
-        installButton.isEnabled = false
 
         // Core initialization and retro_load_game() are third-party native code.
         // Never run them on Android's UI thread: a slow or stuck core must not
@@ -719,8 +561,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 saveStateButton.isEnabled = true
                 loadStateButton.isEnabled = true
                 downloadButton.isEnabled = false
-                installButton.isEnabled = false
-                status.text = romTitle + " • Running" + (rommSyncNotice?.let { "\n" + it } ?: "")
+                        status.text = romTitle + " • Running" + (rommSyncNotice?.let { "\n" + it } ?: "")
                 Thread({
                     var next = SystemClock.elapsedRealtime()
                     val frameIntervalMs = engine.nativeFrameIntervalMillis().coerceIn(5L, 100L)
@@ -1256,7 +1097,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         startCoreIfReady()
     }
     override fun onPause() {
-        ArcadeAudio.fadeOut(500L)
+        ArcadeAudio.stopMusic()
         hideGameMenu()
         stopCore()
         super.onPause()
@@ -1269,5 +1110,5 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         super.onDestroy()
     }
 
-    companion object { private const val REQUEST_CORE = 4102; private const val REQUEST_BIOS = 4103 }
+    companion object { }
 }
