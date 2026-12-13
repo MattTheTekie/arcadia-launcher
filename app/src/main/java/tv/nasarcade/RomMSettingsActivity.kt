@@ -6,7 +6,6 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.view.ViewGroup
-import android.widget.Toast
 import android.os.Handler
 import android.os.Looper
 import java.util.concurrent.Executors
@@ -20,7 +19,8 @@ object RomMSettingsActivity {
         val (savedUrl, savedToken) = repository.settings()
         val fields = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(20, 12, 20, 12)
+            setPadding(20, 16, 20, 16)
+            ArcadeUi.roundedPanel(this)
         }
         val layout = ScrollView(context).apply {
             isFillViewport = true
