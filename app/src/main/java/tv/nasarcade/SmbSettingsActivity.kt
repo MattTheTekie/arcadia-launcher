@@ -78,6 +78,7 @@ object SmbSettingsActivity {
             .setNegativeButton("Cancel", null)
             .create()
         dialog.setOnShowListener {
+            ArcadeUi.styleDialog(dialog)
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { button ->
                 persistSettings(notify = false)
                 button.isEnabled = false
