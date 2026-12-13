@@ -771,7 +771,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         }
         if (::status.isInitialized) status.visibility = android.view.View.VISIBLE
         if (::startButton.isInitialized) startButton.visibility = android.view.View.VISIBLE
-        if (::controlsScroll.isInitialized) controlsScroll.visibility = android.view.View.GONE
+        if (::controlsScroll.isInitialized) controlsScroll.visibility = android.view.View.VISIBLE
         if (::surface.isInitialized) surface.visibility = View.GONE
         if (!isFinishing && ::downloadButton.isInitialized) {
             refreshStartButton()
