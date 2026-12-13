@@ -62,7 +62,7 @@ class FlashpointActivity : AppCompatActivity() {
         root.addView(subtitle)
         query = EditText(this).apply {
             hint = "Search Flash games"
-            singleLine = true
+            setSingleLine(true)
             textSize = 16f
             setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY)
