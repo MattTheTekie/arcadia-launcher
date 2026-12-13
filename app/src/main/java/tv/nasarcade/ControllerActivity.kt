@@ -247,6 +247,11 @@ class ControllerActivity : AppCompatActivity() {
         return super.onGenericMotionEvent(event)
     }
 
+    override fun onUserLeaveHint() {
+        ArcadeAudio.stopMusic()
+        super.onUserLeaveHint()
+    }
+
     override fun onDestroy() {
         closeConnection()
         io.shutdownNow()
