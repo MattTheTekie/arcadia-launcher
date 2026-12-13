@@ -157,8 +157,6 @@ class MainActivity : AppCompatActivity() {
                 putExtra("system", game.system)
                 putExtra("romPath", game.remoteRomPath)
                 putExtra("coreId", game.coreId)
-                game.rommId?.let { putExtra("rommId", it) }
-                game.rommFileName?.let { putExtra("rommFileName", it) }
             })
         }
         featuredAdapter = GameAdapter(
@@ -242,7 +240,6 @@ class MainActivity : AppCompatActivity() {
             "REFRESH GAME LIBRARY",
             "CONTROLLER SETTINGS",
             "SMB NETWORK SHARE",
-            "ROMM GAME SERVER"
         )
         val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle("SETUP")
@@ -253,7 +250,6 @@ class MainActivity : AppCompatActivity() {
                     0 -> scanLibrary()
                     1 -> startActivity(Intent(this, ControllerActivity::class.java))
                     2 -> SmbSettingsActivity.show(this) { scanLibrary() }
-                    3 -> RomMSettingsActivity.show(this) { scanLibrary() }
                 }
             }
             .setNegativeButton("CLOSE", null)
@@ -275,7 +271,6 @@ class MainActivity : AppCompatActivity() {
         val matches = if (terms.isEmpty()) base else base.filter { game ->
             val searchable = listOf(
                 game.title, game.system, game.coreId, game.remoteRomPath,
-                game.rommFileName.orEmpty()
             ).joinToString(" ").lowercase()
             terms.all { searchable.contains(it) }
         }
@@ -502,17 +497,6 @@ class MainActivity : AppCompatActivity() {
                     .onFailure { errors += "SMB: ${it.message ?: "connection error"}" }.getOrNull()
             } else null
 
-            val rommConfigured = runCatching { RomMRepository(this).configured() }.getOrDefault(false)
-            val rommGames: List<Game>? = if (rommConfigured) {
-                runCatching { RomMRepository(this).scan().mapNotNull { RomScanner.fromRomM(it) } }
-                    .onFailure { errors += "RomM: ${it.message ?: "connection error"}" }.getOrNull()
-            } else null
-
-            runCatching { if (smbGames != null) database.replaceSource("smb", smbGames) }
-                .onFailure { errors += "SMB catalog: ${it.message ?: "database error"}" }
-            runCatching { if (rommGames != null) database.replaceSource("romm", rommGames) }
-                .onFailure { errors += "RomM catalog: ${it.message ?: "database error"}" }
-
             val cached = runCatching { database.allGames() }.getOrDefault(allGames)
             runOnUiThread {
                 hideLoading()
@@ -524,7 +508,7 @@ class MainActivity : AppCompatActivity() {
                         "${allGames.size} saved games • " + errors.joinToString(" • ")
                     errors.isNotEmpty() -> errors.joinToString("\n")
                     allGames.isNotEmpty() -> "${allGames.size} games saved on this device"
-                    else -> "No games yet. Connect SMB or RomM, then scan."
+                    else -> "No games yet. Configure your SMB network share, then scan."
                 }
             }
         }
