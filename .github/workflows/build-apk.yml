@@ -54,5 +54,6 @@ jobs:
           prerelease: false
           make_latest: true
           overwrite_files: true
-          generate_release_notes: true
+          generate_release_notes: false
+          body: Automated Arcadia Launcher build. See the repository commit history for changes.
           files: app/build/outputs/apk/release/app-release.apk
