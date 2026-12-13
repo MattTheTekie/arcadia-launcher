@@ -69,7 +69,7 @@ object ArcadeAudio {
                         }
                     }
 
-                    media = MediaPlayer().apply {
+                    val prepared = MediaPlayer().apply {
                         setAudioAttributes(
                             AudioAttributes.Builder()
                                 .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -81,15 +81,16 @@ object ArcadeAudio {
                         setVolume(0.78f, 0.78f)
                         prepare()
                     }
+                    media = prepared
                     synchronized(this) {
                         if (request != generation) {
-                            media.release()
+                            prepared.release()
                             return@Thread
                         }
                         player?.release()
-                        player = media
+                        player = prepared
                         currentTrack = track
-                        media.start()
+                        prepared.start()
                         loading = false
                     }
                     return@Thread
