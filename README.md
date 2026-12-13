@@ -1,6 +1,6 @@
 # NAS Arcade
 
-Android TV game-library frontend for ROMs hosted on an SMB share. Version 0.4.0 • Minimum Android version: 7.1 (API 25).
+Android TV game-library frontend for ROMs hosted on an SMB share. Version 0.13.1 • Minimum Android version: 7.1 (API 25).
 
 ## What is implemented
 
@@ -15,6 +15,8 @@ Android TV game-library frontend for ROMs hosted on an SMB share. Version 0.4.0 
 - RomM library integration using a Client API Token: browse the RomM ROM catalogue and download the selected ROM directly to local app cache before emulation. ZIP ROM archives are extracted locally with path-traversal and expanded-size limits; multi-file CUE/M3U bundles keep their companion tracks together. RomM's device-sync API registers NAS Arcade as a device, negotiates SRAM saves, uploads/downloads versions, preserves conflicting local SRAM copies as archive saves, and completes the sync session. Five manual save-state slots and automatic resume states are supported locally; RomM snapshot/channel state-bank synchronization is not yet implemented. RomM tokens and SMB passwords are encrypted with separate Android Keystore AES-GCM keys.
 - CI builds the arm64 FCEUmm NES libretro core from pinned upstream source and packages it in the APK. NES games mapped to FCEUmm can use that bundled core without manual installation.
 - The player offers an in-app **Download libretro core** catalog backed by the official Libretro Android buildbot. It downloads the device/app-ABI-matched ZIP, safely extracts the shared library, and installs it under the core ID expected by the frontend. The catalog includes FCEUmm, Snes9x, Gambatte, mGBA, Genesis Plus GX, PCSX ReARMed, and melonDS.
+- Flashpoint catalogue entries are downloaded into app-private storage and handed to the official **native Ruffle Android app** using Android's content-URI intent. The WebView/CDN Flash player is no longer used. Install the official Ruffle app (package `rs.ruffle`) separately; it requires Android 8.0/API 26 or newer. Ruffle's Android app is an early-stage standalone application, not an embeddable library, and its upstream project still lists gamepad support as unfinished.
+- Nintendo DS offers **melonDS (libretro)** and, when detected as installed, **DraStic (external app)** in the per-game emulator selector. DraStic is launched as an Android app and is not downloaded or loaded as a libretro shared library.
 - **Import core file (.so)** remains available for compatible third-party core builds. Imported files must match the running app ABI and selected core ID.
 - The player includes a multi-select **Import BIOS / Firmware** action that copies user-supplied firmware into the private system directory used by libretro cores. BIOS files are never bundled.
 
