@@ -196,9 +196,9 @@ val labels = arrayOf("Off", "Light", "Medium", "Heavy")
                         engine.nativeSetCrtScanlines(scanlineStrength)
                         text = "CRT DISPLAY  ·  " + labels[which]
                         dialog.dismiss()
-                    }.setNegativeButton("CLOSE", null).create().also {
-                        it.setOnShowListener { ArcadeUi.styleDialog(it) }
-                        it.show()
+                    }.setNegativeButton("CLOSE", null).create().also { dialog ->
+                        dialog.setOnShowListener { ArcadeUi.styleDialog(dialog) }
+                        dialog.show()
                     }
             }
         }
@@ -501,7 +501,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             status.text = "Stop the current game before changing its core."
             return
         }
-        val choices = CoreDownloader.optionsForSystem(systemName, coreId).filterNot { it.external }
+        val choices = CoreDownloader.optionsForSystem(systemName, coreId).filterNot { it.isExternalApp }
         if (choices.isEmpty()) {
             startRequested = false
             refreshStartButton()
