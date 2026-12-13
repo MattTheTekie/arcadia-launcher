@@ -10,7 +10,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <application
         android:theme="@style/AppTheme"
-        android:label="NAS Arcade"
+        android:label="Arcadia Launcher"
         android:allowBackup="false"
         android:icon="@drawable/ic_nas_arcade"
         android:banner="@drawable/tv_banner"
