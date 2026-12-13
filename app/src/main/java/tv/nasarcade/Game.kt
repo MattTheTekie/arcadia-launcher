@@ -5,8 +5,6 @@ data class Game(
     val system: String,
     val remoteRomPath: String,
     val coreId: String,
-    val rommId: Long? = null,
-    val rommFileName: String? = null,
     val flashpointZipUrl: String? = null,
     val flashpointLaunchCommand: String? = null,
     val flashpointDeveloper: String? = null,
