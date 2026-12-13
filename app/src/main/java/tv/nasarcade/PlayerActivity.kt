@@ -455,11 +455,13 @@ showControllerPairing() }
             refreshStartButton()
             status.text = "Opening " + romTitle + " in DraStic…"
         } catch (_: android.content.ActivityNotFoundException) {
+            drasticLaunched = false
             ArcadeAudio.startMusic(this)
             startRequested = false
             refreshStartButton()
             status.text = "DraStic is not installed. Install the DraStic Nintendo DS emulator, then press PLAY GAME again."
         } catch (e: Exception) {
+            drasticLaunched = false
             ArcadeAudio.startMusic(this)
             startRequested = false
             refreshStartButton()
