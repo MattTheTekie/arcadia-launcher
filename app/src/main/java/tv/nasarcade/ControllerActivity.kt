@@ -172,8 +172,12 @@ class ControllerActivity : AppCompatActivity() {
     }
 
     private fun connect(host: String, tcpPort: Int, pin: String, controllerPort: Int) {
-        if (host.isBlank() || tcpPort !in 1..65535 || !pin.matches(Regex("\\d{6}"))) {
-            status.text = "Enter a valid TV IP, port (1–65535) and six-digit pairing PIN."
+        val octets = host.split(".")
+        val validIpv4 = octets.size == 4 && octets.all { part ->
+            part.isNotEmpty() && part.all { it.isDigit() } && part.toIntOrNull()?.let { it in 0..255 } == true
+        }
+        if (!validIpv4 || tcpPort !in 1..65535 || !pin.matches(Regex("\\d{6}"))) {
+            status.text = "Enter a valid IPv4 address, port (1–65535) and six-digit pairing PIN."
             return
         }
         status.text = "Connecting to TV…"
