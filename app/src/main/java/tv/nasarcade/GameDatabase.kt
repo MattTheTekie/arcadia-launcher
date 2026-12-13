@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 
 /** Persistent, indexed catalog of games discovered from SMB and RomM. */
 class GameDatabase(context: Context) :
-    SQLiteOpenHelper(context, "nas_arcade_library.db", null, 3) {
+    SQLiteOpenHelper(context, "nas_arcade_library.db", null, 4) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
@@ -28,6 +28,27 @@ class GameDatabase(context: Context) :
         db.execSQL("CREATE INDEX games_system_idx ON games(system COLLATE NOCASE)")
         db.execSQL("CREATE INDEX games_last_played_idx ON games(last_played DESC)")
         createFavoritesTable(db)
+        createRecentTable(db)
+    }
+
+    private fun createRecentTable(db) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS recent_games (
+                remote_path TEXT PRIMARY KEY NOT NULL,
+                title TEXT NOT NULL,
+                system TEXT NOT NULL,
+                core_id TEXT NOT NULL,
+                romm_id INTEGER,
+                romm_file_name TEXT,
+                flashpoint_zip_url TEXT,
+                flashpoint_launch_command TEXT,
+                flashpoint_developer TEXT,
+                flashpoint_description TEXT,
+                flashpoint_tags TEXT,
+                played_at INTEGER NOT NULL
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS recent_played_idx ON recent_games(played_at DESC)")
     }
 
     private fun createFavoritesTable(db: SQLiteDatabase) {
@@ -57,6 +78,17 @@ class GameDatabase(context: Context) :
             db.execSQL("CREATE INDEX games_last_played_idx ON games(last_played DESC)")
         }
         if (oldVersion < 3) createFavoritesTable(db)
+        if (oldVersion < 4) {
+            createRecentTable(db)
+            db.execSQL("""
+                INSERT OR REPLACE INTO recent_games
+                (remote_path, title, system, core_id, romm_id, romm_file_name,
+                 played_at)
+                SELECT remote_path, title, system, core_id, romm_id, romm_file_name,
+                       last_played
+                FROM games WHERE last_played > 0
+            """.trimIndent())
+        }
     }
 
     @Synchronized
@@ -128,24 +160,28 @@ class GameDatabase(context: Context) :
     }
 
     @Synchronized
-    fun recentlyPlayed(limit: Int = 30): List<Game> {
-        val result = mutableListOf<Game>()
-        readableDatabase.query(
-            "games",
-            arrayOf("title", "system", "remote_path", "core_id", "romm_id", "romm_file_name"),
-            "last_played > 0", null, null, null, "last_played DESC",
-            limit.coerceIn(1, 100).toString()
-        ).use { cursor ->
-            while (cursor.moveToNext()) {
-                val rommIndex = cursor.getColumnIndexOrThrow("romm_id")
-                val fileIndex = cursor.getColumnIndexOrThrow("romm_file_name")
-                result += Game(cursor.getString(0), cursor.getString(1), cursor.getString(2),
-                    cursor.getString(3), if (cursor.isNull(rommIndex)) null else cursor.getLong(rommIndex),
-                    if (cursor.isNull(fileIndex)) null else cursor.getString(fileIndex))
-            }
+    fun recordPlay(game: Game) {
+        recordPlay(game.remoteRomPath)
+        val values = ContentValues().apply {
+            put("remote_path", game.remoteRomPath)
+            put("title", game.title)
+            put("system", game.system)
+            put("core_id", game.coreId)
+            if (game.rommId == null) putNull("romm_id") else put("romm_id", game.rommId)
+            if (game.rommFileName == null) putNull("romm_file_name") else put("romm_file_name", game.rommFileName)
+            put("flashpoint_zip_url", game.flashpointZipUrl)
+            put("flashpoint_launch_command", game.flashpointLaunchCommand)
+            put("flashpoint_developer", game.flashpointDeveloper)
+            put("flashpoint_description", game.flashpointDescription)
+            put("flashpoint_tags", game.flashpointTags)
+            put("played_at", System.currentTimeMillis())
         }
-        return result
+        writableDatabase.insertWithOnConflict("recent_games", null, values, SQLiteDatabase.CONFLICT_REPLACE)
     }
+
+    @Synchronized
+    fun recentlyPlayed(limit: Int = 30): List<Game> =
+        readGameRows("recent_games", "played_at DESC", limit)
 
     /** Replace one source after a successful scan without touching other sources. */
     @Synchronized
