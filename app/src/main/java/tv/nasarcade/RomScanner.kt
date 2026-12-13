@@ -127,6 +127,35 @@ object RomScanner {
         "saturn" to SystemInfo("Sega Saturn", "yabasanshiro")
     )
 
+    /** Resolve stale library metadata against the selected console and ROM extension. */
+    fun defaultCoreFor(system: String, romPath: String, fallback: String): String {
+        val name = system.lowercase()
+        return when {
+            "nintendo ds" in name || name == "nds" -> "drastic"
+            "nintendo entertainment" in name || "famicom" in name || name == "nes" -> "fceumm"
+            "super nintendo" in name || "super famicom" in name -> "snes9x"
+            "game boy advance" in name -> "mgba"
+            "game boy color" in name || "game boy" in name -> "gambatte"
+            "nintendo 64" in name -> "mupen64plus_next"
+            "mega drive" in name || "genesis" in name || "master system" in name || "game gear" in name -> "genesis_plus_gx"
+            "32x" in name || "sega cd" in name -> "picodrive"
+            "playstation portable" in name -> "ppsspp"
+            "playstation" in name -> "pcsx_rearmed"
+            "dreamcast" in name -> "flycast"
+            "atari 2600" in name -> "stella"
+            "atari 5200" in name -> "atari800"
+            "atari 7800" in name -> "prosystem"
+            "atari lynx" in name -> "handy"
+            "atari jaguar" in name -> "virtualjaguar"
+            "virtual boy" in name -> "mednafen_vb"
+            "pc engine" in name || "turbografx" in name || "supergrafx" in name -> "beetle_pce_fast"
+            "commodore 64" in name -> "vice_x64"
+            "amiga" in name -> "puae"
+            "spectrum" in name -> "fuse"
+            else -> systems[romPath.substringAfterLast('.', "").lowercase()]?.core ?: fallback
+        }
+    }
+
     fun fromRomM(entry: RomMEntry): Game? {
         val extension = entry.fileName.substringAfterLast('.', "").lowercase()
         // A CUE sheet references companion track files; downloading it alone is not playable.
