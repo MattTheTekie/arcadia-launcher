@@ -21,6 +21,23 @@ class SetupActivity : AppCompatActivity() {
     private lateinit var status: TextView
     private lateinit var refreshButton: Button
     private lateinit var setupScroll: android.widget.ScrollView
+    private var lastBackSoundAt = 0L
+
+    private fun playBackSoundOnce() {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastBackSoundAt > 250L) ArcadeAudio.backSound()
+        lastBackSoundAt = now
+    }
+
+    override fun onBackPressed() {
+        playBackSoundOnce()
+        super.onBackPressed()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
+        if (keyCode == android.view.KeyEvent.KEYCODE_BACK && event?.repeatCount == 0) playBackSoundOnce()
+        return super.onKeyDown(keyCode, event)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
