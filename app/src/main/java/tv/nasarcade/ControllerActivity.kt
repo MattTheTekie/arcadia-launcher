@@ -165,7 +165,7 @@ class ControllerActivity : AppCompatActivity() {
                 val options = ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
                     .setPrompt("Point camera at the TV QR code • move closer until it fills the frame")
                     .setBeepEnabled(true)
-                    .setOrientationLocked(true)
+                    .setOrientationLocked(false)
                     .setBarcodeImageEnabled(false)
                 qrScanLauncher.launch(options)
             }
