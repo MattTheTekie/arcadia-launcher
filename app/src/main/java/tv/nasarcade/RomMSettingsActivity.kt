@@ -85,7 +85,18 @@ object RomMSettingsActivity {
                     status.setTextColor(android.graphics.Color.rgb(245, 125, 115))
                 }
             }.setNegativeButton("CLOSE", null).create()
-        dialog.setOnShowListener { ArcadeUi.styleDialog(dialog) }
+        dialog.setOnShowListener {
+            ArcadeUi.styleDialog(dialog)
+            dialog.window?.decorView?.let { decor ->
+                fun silence(view: android.view.View) {
+                    view.isSoundEffectsEnabled = false
+                    if (view is ViewGroup) {
+                        for (index in 0 until view.childCount) silence(view.getChildAt(index))
+                    }
+                }
+                silence(decor)
+            }
+        }
         dialog.show()
     }
 }
