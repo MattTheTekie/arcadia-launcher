@@ -235,13 +235,13 @@ object ArcadeAudio {
 
     @Synchronized fun startMusic(context: Context) {
         mutedForGameplay = false
-        startFallbackMusic()
         val existing = player
         if (existing != null) {
             if (!existing.isPlaying) runCatching { existing.start() }
             fadeTo(MUSIC_VOLUME, 850L, false)
             return
         }
+        startFallbackMusic()
         // Fade in the synthesized boot cue while the online soundtrack loads.
         fadeTo(MUSIC_VOLUME, 850L, false)
         if (loading) return
