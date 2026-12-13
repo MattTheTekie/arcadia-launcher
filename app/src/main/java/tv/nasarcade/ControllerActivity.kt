@@ -212,49 +212,68 @@ class ControllerActivity : AppCompatActivity() {
             isSoundEffectsEnabled = false
         }
         controls.addView(preset, LinearLayout.LayoutParams(-1, dp(48)))
-        val gamepad = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; isSoundEffectsEnabled = false }
+        val gamepad = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(16), dp(10), dp(16))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(26).toFloat()
+                setColor(android.graphics.Color.rgb(17, 27, 42))
+                setStroke(dp(1), android.graphics.Color.rgb(43, 61, 82))
+            }
+            isSoundEffectsEnabled = false
+        }
         val dpad = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; isSoundEffectsEnabled = false }
         fun button(label: String, id: Int, parent: LinearLayout, height: Int = 58, weight: Float = 1f) {
+            val circular = id in setOf(0, 1, 4, 5, 6, 7, 8, 9)
             val b = Button(this).apply {
                 text = label
                 isAllCaps = false
-                textSize = 13f
+                textSize = if (circular) 16f else 11f
                 isSoundEffectsEnabled = false
                 setTextColor(android.graphics.Color.rgb(238, 244, 250))
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    cornerRadius = dp(14).toFloat()
-                    setColor(android.graphics.Color.rgb(27, 40, 57))
-                    setStroke(dp(1), android.graphics.Color.rgb(55, 75, 96))
+                    shape = if (circular) android.graphics.drawable.GradientDrawable.OVAL else android.graphics.drawable.GradientDrawable.RECTANGLE
+                    cornerRadius = if (circular) dp(height / 2).toFloat() else dp(18).toFloat()
+                    setColor(if (circular) android.graphics.Color.rgb(37, 58, 79) else android.graphics.Color.rgb(27, 40, 57))
+                    setStroke(dp(1), android.graphics.Color.rgb(65, 93, 117))
                 }
                 minHeight = 0
                 minimumHeight = 0
-                setPadding(dp(4), dp(3), dp(4), dp(3))
+                minWidth = 0
+                minimumWidth = 0
+                setPadding(dp(3), dp(3), dp(3), dp(3))
                 setOnTouchListener { _, event ->
                     when (event.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> send(id, true)
-                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> send(id, false)
+                        MotionEvent.ACTION_DOWN -> { alpha = 0.72f; send(id, true) }
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { alpha = 1f; send(id, false) }
                     }
                     true
                 }
             }
             val horizontal = parent.orientation == LinearLayout.HORIZONTAL
-            parent.addView(b, LinearLayout.LayoutParams(if (horizontal) 0 else -1, dp(height), if (horizontal) weight else 0f).apply {
-                if (horizontal) marginEnd = dp(5) else bottomMargin = dp(5)
-            })
+            val params = if (circular) {
+                LinearLayout.LayoutParams(dp(height), dp(height)).apply { marginEnd = dp(5); bottomMargin = dp(4) }
+            } else if (horizontal) {
+                LinearLayout.LayoutParams(0, dp(height), weight).apply { marginEnd = dp(5) }
+            } else {
+                LinearLayout.LayoutParams(-1, dp(height)).apply { bottomMargin = dp(5) }
+            }
+            parent.addView(b, params)
         }
-        button("▲", 4, dpad, 54)
-        val leftRight = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isSoundEffectsEnabled = false }
-        button("◀", 6, leftRight, 58); button("▶", 7, leftRight, 58)
+        button("▲", 4, dpad, 52)
+        val leftRight = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; isSoundEffectsEnabled = false }
+        button("◀", 6, leftRight, 52); button("▶", 7, leftRight, 52)
         dpad.addView(leftRight)
-        button("▼", 5, dpad, 54)
-        gamepad.addView(dpad, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
+        button("▼", 5, dpad, 52)
+        gamepad.addView(dpad, LinearLayout.LayoutParams(dp(124), -2).apply { marginEnd = dp(8) })
         val face = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; isSoundEffectsEnabled = false }
-        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isSoundEffectsEnabled = false }
-        val bottom = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isSoundEffectsEnabled = false }
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; isSoundEffectsEnabled = false }
+        val bottom = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; isSoundEffectsEnabled = false }
         val faceButtons = mutableListOf<Button>()
         fun faceButton(label: String, id: Int, row: LinearLayout) {
             val before = row.childCount
-            button(label, id, row, 62)
+            button(label, id, row, 56)
             faceButtons += row.getChildAt(before) as Button
         }
         faceButton("Y / △", 1, top); faceButton("X / □", 9, top)
