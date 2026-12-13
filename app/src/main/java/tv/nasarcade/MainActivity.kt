@@ -413,6 +413,8 @@ class MainActivity : AppCompatActivity() {
         val mode = if (sortDescending) "Z–A" else "A–Z"
         sortButton.text = ""
         sortButton.setCompoundDrawablesWithIntrinsicBounds(getDrawable(R.drawable.ic_sort_arcade), null, null, null)
+        sortButton.isEnabled = selectedSystem != RECENTS_CATEGORY
+        sortButton.alpha = if (sortButton.isEnabled) 1f else 0.45f
         sortButton.contentDescription = if (selectedSystem == RECENTS_CATEGORY) {
             "Recents are sorted by last played"
         } else if (sortDescending) "Sort games Z to A" else "Sort games A to Z"
@@ -495,6 +497,7 @@ class MainActivity : AppCompatActivity() {
                 setOnClickListener {
                     ArcadeAudio.confirmSound()
                     selectedSystem = system
+                    updateSortLabel()
                     rebuildConsoleCategories()
                     val focusIndex = categories.indexOf(system)
                     categoryRow.post { categoryRow.getChildAt(focusIndex)?.requestFocus() }
