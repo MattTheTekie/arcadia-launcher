@@ -218,7 +218,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             holder.addCallback(this@PlayerActivity)
             isFocusable = true
             isFocusableInTouchMode = true
-            alpha = 0f
+            visibility = View.GONE
         }
         val gameHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -355,7 +355,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         root.addView(controllerHint, LinearLayout.LayoutParams(-1, -2))
         root.addView(setupToggle, LinearLayout.LayoutParams(-1, -2))
         root.addView(controlsScroll, LinearLayout.LayoutParams(-1, (238f * resources.displayMetrics.density).toInt()))
-        root.addView(surface, LinearLayout.LayoutParams(-1, dp(1)))
+        root.addView(surface, LinearLayout.LayoutParams(-1, 0, 1f))
         playerFrame = FrameLayout(this)
         playerFrame.addView(root, FrameLayout.LayoutParams(-1, -1))
         gameMenu = buildGameMenu().apply { visibility = View.GONE; alpha = 0f }
@@ -674,6 +674,9 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
     }
 
     private fun startCoreIfReady() {
+        if (startRequested && ::surface.isInitialized && surface.visibility != View.VISIBLE) {
+            surface.visibility = View.VISIBLE
+        }
         // Surface callbacks can arrive before/after the Start button depending
         // on Activity recreation. Trust the Surface validity as well as the
         // callback flag so a ready SurfaceView cannot leave the game waiting.
@@ -730,8 +733,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 startButton.visibility = android.view.View.GONE
                 setupToggle.visibility = android.view.View.GONE
                 controlsScroll.visibility = android.view.View.GONE
-                surface.layoutParams = LinearLayout.LayoutParams(-1, -1)
-                surface.alpha = 1f
+                surface.visibility = View.VISIBLE
                 engine.nativeSetCrtScanlines(scanlineStrength)
                 engine.nativeLoadState(autoStateFile().absolutePath)
                 ArcadeAudio.fadeOut(900L)
@@ -784,10 +786,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         if (::startButton.isInitialized) startButton.visibility = android.view.View.VISIBLE
         if (::setupToggle.isInitialized) setupToggle.visibility = android.view.View.VISIBLE
         if (::controlsScroll.isInitialized) controlsScroll.visibility = android.view.View.GONE
-        if (::surface.isInitialized) {
-            surface.alpha = 0f
-            surface.layoutParams = LinearLayout.LayoutParams(-1, (resources.displayMetrics.density).toInt().coerceAtLeast(1))
-        }
+        if (::surface.isInitialized) surface.visibility = View.GONE
         if (!isFinishing && ::downloadButton.isInitialized) {
             refreshStartButton()
             refreshCoreControls()
