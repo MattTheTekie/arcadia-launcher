@@ -29,7 +29,8 @@
                 android:layout_weight="1" android:orientation="vertical">
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:text="ARCADIA LAUNCHER" android:textColor="#F5F6FA" android:textSize="20sp"
-                    android:textStyle="bold"/>
+                    android:textStyle="bold" android:fontFamily="monospace"
+                    android:letterSpacing="0.12"/>
                 <TextView android:id="@+id/status" android:layout_width="wrap_content"
                     android:layout_height="wrap_content" android:text="Loading your library…"
                     android:textColor="#AAB4C3" android:textSize="10sp" android:maxLines="1"/>
