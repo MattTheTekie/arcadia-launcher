@@ -835,11 +835,15 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
     }
 
     private fun chooseStateSlot(save: Boolean) {
-        AlertDialog.Builder(this).setTitle(if (save) "Save to slot" else "Load slot")
-            .setItems((1..5).map { "Slot $it" }.toTypedArray()) { _, index ->
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(if (save) "SAVE STATE" else "LOAD STATE")
+            .setMessage("Choose a save slot for this game.")
+            .setItems((1..5).map { "SLOT $it" }.toTypedArray()) { _, index ->
                 val slot = index + 1
                 if (save) saveStateSlot(slot) else loadStateSlot(slot)
-            }.setNegativeButton("Cancel", null).show()
+            }.setNegativeButton("CLOSE", null).create()
+        dialog.setOnShowListener { ArcadeUi.styleDialog(dialog) }
+        dialog.show()
     }
 
     private fun saveStateSlot(slot: Int) {
@@ -892,14 +896,17 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         val labels = arrayOf("Off", "Light", "Medium", "Heavy")
         val values = intArrayOf(0, 25, 55, 85)
         val selected = values.indexOf(scanlineStrength).coerceAtLeast(0)
-        AlertDialog.Builder(this).setTitle("CRT scanline shader")
+        val dialog = AlertDialog.Builder(this).setTitle("CRT DISPLAY")
+            .setMessage("Choose the strength of the retro scanline effect.")
             .setSingleChoiceItems(labels, selected) { dialog, which ->
                 scanlineStrength = values[which]
                 getSharedPreferences("video", MODE_PRIVATE).edit()
                     .putInt("crt_scanlines", scanlineStrength).apply()
                 engine.nativeSetCrtScanlines(scanlineStrength)
                 dialog.dismiss()
-            }.setNegativeButton("Cancel", null).show()
+            }.setNegativeButton("CLOSE", null).create()
+        dialog.setOnShowListener { ArcadeUi.styleDialog(dialog) }
+        dialog.show()
     }
 
     private fun showControllerPairing() {
@@ -919,9 +926,11 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 ).also { it.start() }
             }
             val server = controllerServer!!
-            AlertDialog.Builder(this).setTitle("Local phone controllers")
-                .setMessage("Connect a phone running NAS Arcade to this same Wi-Fi network.\n\nTV address: ${server.address}\nPort: ${server.port}\nPairing PIN: ${server.pin}\n\nUp to three extra controllers can join. No cloud relay or video streaming is used.")
-                .setPositiveButton("Done", null).show()
+            val dialog = AlertDialog.Builder(this).setTitle("PHONE CONTROLLERS")
+                .setMessage("Connect a phone running NAS Arcade to this same Wi-Fi network.\n\nTV ADDRESS: ${server.address}\nPORT: ${server.port}\nPAIRING PIN: ${server.pin}\n\nUp to three extra controllers can join. No cloud relay or video streaming is used.")
+                .setPositiveButton("DONE", null).create()
+            dialog.setOnShowListener { ArcadeUi.styleDialog(dialog) }
+            dialog.show()
         } catch (e: Exception) { status.text = "Could not start local controller server: " + e.message }
     }
 
@@ -1070,13 +1079,16 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             val code = mappedKeyCode(id)
             "$label  •  ${KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_")}"
         }.toTypedArray()
-        AlertDialog.Builder(this).setTitle("Controller mapping")
+        val dialog = AlertDialog.Builder(this).setTitle("CONTROLLER MAPPING")
+            .setMessage("Select a control to assign a different controller button.")
             .setItems(labels) { _, index -> captureControllerKey(actions.keys.elementAt(index), actions.values.elementAt(index)) }
-            .setNeutralButton("Reset defaults") { _, _ ->
+            .setNeutralButton("RESET DEFAULTS") { _, _ ->
                 getSharedPreferences("controller", MODE_PRIVATE).edit().clear().apply()
                 status.text = "Controller mapping reset to defaults."
             }
-            .setNegativeButton("Done", null).show()
+            .setNegativeButton("DONE", null).create()
+        dialog.setOnShowListener { ArcadeUi.styleDialog(dialog) }
+        dialog.show()
     }
 
     private fun mappedKeyCode(button: Int): Int {
@@ -1110,6 +1122,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 true
             } else false
         }
+        dialog.setOnShowListener { ArcadeUi.styleDialog(dialog) }
         dialog.show()
     }
 
