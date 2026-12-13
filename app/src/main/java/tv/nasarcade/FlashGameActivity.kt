@@ -92,16 +92,10 @@ class FlashGameActivity : AppCompatActivity() {
     private fun sendMouse(action: Int, button: Int) {
         if (!::web.isInitialized) return
         val now = android.os.SystemClock.uptimeMillis()
-        val mouseAction = when (action) {
-            MotionEvent.ACTION_DOWN -> MotionEvent.ACTION_BUTTON_PRESS
-            MotionEvent.ACTION_UP -> MotionEvent.ACTION_BUTTON_RELEASE
-            else -> MotionEvent.ACTION_HOVER_MOVE
+        val event = MotionEvent.obtain(now, now, action, pointerX, pointerY, 0).apply {
+            source = android.view.InputDevice.SOURCE_TOUCHSCREEN
         }
-        val event = MotionEvent.obtain(now, now, mouseAction, pointerX, pointerY, 0).apply {
-            source = android.view.InputDevice.SOURCE_MOUSE
-            actionButton = button
-        }
-        web.dispatchGenericMotionEvent(event)
+        web.dispatchTouchEvent(event)
         event.recycle()
     }
 
