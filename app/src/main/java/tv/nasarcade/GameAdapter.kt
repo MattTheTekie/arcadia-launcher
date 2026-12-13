@@ -11,13 +11,16 @@ import androidx.recyclerview.widget.RecyclerView
 class GameAdapter(
     private var games: List<Game>,
     private val onClick: (Game) -> Unit,
-    private val onFocus: (Game) -> Unit = {}
+    private val onFocus: (Game) -> Unit = {},
+    private val onFavoriteToggle: (Game, Boolean) -> Unit = { _, _ -> },
+    private val isFavorite: (Game) -> Boolean = { false }
 ) : RecyclerView.Adapter<GameAdapter.Holder>() {
     class Holder(v: View) : RecyclerView.ViewHolder(v) {
         val title: TextView = v.findViewById(R.id.gameTitle)
         val system: TextView = v.findViewById(R.id.gameSystem)
         val art: ImageView = v.findViewById(R.id.gameArtwork)
         val placeholder: TextView = v.findViewById(R.id.artPlaceholder)
+        val favorite: TextView = v.findViewById(R.id.favoriteToggle)
     }
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
         Holder(LayoutInflater.from(parent.context).inflate(R.layout.item_game, parent, false))
@@ -27,6 +30,13 @@ class GameAdapter(
         holder.title.text = game.title
         holder.system.text = game.system.uppercase()
         holder.placeholder.text = game.title.take(1).uppercase()
+        val favorite = isFavorite(game)
+        holder.favorite.text = if (favorite) "★" else "☆"
+        holder.favorite.contentDescription = if (favorite) "Remove from favorites" else "Add to favorites"
+        holder.favorite.setOnClickListener {
+            ArcadeAudio.confirmSound()
+            onFavoriteToggle(game, !favorite)
+        }
         ArtworkLoader.load(holder.itemView.context, game, holder.art, ArtworkLoader.Kind.SNAP, holder.placeholder)
         holder.itemView.setOnClickListener { ArcadeAudio.uiSound(true); onClick(game) }
         holder.itemView.setOnKeyListener { view, keyCode, event ->
