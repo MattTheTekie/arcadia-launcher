@@ -147,18 +147,28 @@ class LocalControllerServer(
         fun localIpv4Address(): String = try {
             NetworkInterface.getNetworkInterfaces().toList()
                 .filter { it.isUp && !it.isLoopback }
-                .flatMap { it.inetAddresses.toList() }
-                .filterIsInstance<Inet4Address>()
-                .filter { !it.isLoopbackAddress }
-                .sortedBy { address ->
+                .filterNot { it.name.lowercase().let { name ->
+                    name.startsWith("tun") || name.startsWith("ppp") || name.startsWith("rmnet") ||
+                        name.startsWith("docker") || name.startsWith("veth") || name.startsWith("wg") ||
+                        name.startsWith("tailscale")
+                } }
+                .flatMap { network ->
+                    network.inetAddresses.toList().filterIsInstance<Inet4Address>()
+                        .filter { !it.isLoopbackAddress }
+                        .map { address -> network.name to address }
+                }
+                .sortedBy { (interfaceName, address) ->
                     val value = address.hostAddress ?: ""
                     when {
-                        value.startsWith("192.168.") || value.startsWith("10.") -> 0
-                        value.startsWith("172.") && (value.split(".").getOrNull(1)?.toIntOrNull()?.let { it in 16..31 } == true) -> 0
-                        else -> 1
+                        interfaceName.startsWith("wlan", ignoreCase = true) ||
+                            interfaceName.startsWith("eth", ignoreCase = true) ||
+                            interfaceName.startsWith("en", ignoreCase = true) -> 0
+                        value.startsWith("192.168.") || value.startsWith("10.") -> 1
+                        value.startsWith("172.") && (value.split(".").getOrNull(1)?.toIntOrNull()?.let { it in 16..31 } == true) -> 2
+                        else -> 3
                     }
                 }
-                .firstOrNull()?.hostAddress ?: "Find TV IP in network settings"
+                .firstOrNull()?.second?.hostAddress ?: "Find TV IP in network settings"
         } catch (_: Exception) { "Find TV IP in network settings" }
     }
 }
