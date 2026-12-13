@@ -52,8 +52,10 @@ object RomMSettingsActivity {
         }
         fields.addView(url, LinearLayout.LayoutParams(-1, 54).apply { bottomMargin = 10 })
         fields.addView(token, LinearLayout.LayoutParams(-1, 54))
-        AlertDialog.Builder(context).setTitle("RomM library connection").setView(layout)
-            .setPositiveButton("Save & Test") { _, _ ->
+        val dialog = AlertDialog.Builder(context).setTitle("ROMM SERVER")
+            .setMessage("Connect your RomM library to browse and launch your collection.")
+            .setView(layout)
+            .setPositiveButton("SAVE & TEST") { _, _ ->
                 try {
                     repository.saveSettings(url.text.toString(), token.text.toString())
                     Toast.makeText(context, "Testing RomM connection…", Toast.LENGTH_SHORT).show()
@@ -71,6 +73,8 @@ object RomMSettingsActivity {
                 } catch (e: Exception) {
                     Toast.makeText(context, e.message ?: "Invalid RomM settings", Toast.LENGTH_LONG).show()
                 }
-            }.setNegativeButton("Cancel", null).show()
+            }.setNegativeButton("CLOSE", null).create()
+        dialog.setOnShowListener { ArcadeUi.styleDialog(dialog) }
+        dialog.show()
     }
 }
