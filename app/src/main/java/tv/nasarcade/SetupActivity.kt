@@ -124,6 +124,11 @@ class SetupActivity : AppCompatActivity() {
         }
     }
 
+    override fun onUserLeaveHint() {
+        ArcadeAudio.stopMusic()
+        super.onUserLeaveHint()
+    }
+
     override fun onDestroy() {
         io.shutdownNow()
         super.onDestroy()
