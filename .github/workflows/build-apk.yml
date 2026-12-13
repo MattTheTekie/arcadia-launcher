@@ -1,22 +1,21 @@
-name: Build Android APK
+name: Build and publish signed Android APK
 
 on:
   push:
-    branches: [ main ]
-  pull_request:
-    branches: [ main ]
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 concurrency:
-  group: nas-arcade-${{ github.ref }}
+  group: nas-arcade-release-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  build:
-    name: Build signed release APK
+  release:
+    name: Build and publish signed release APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -44,34 +43,24 @@ jobs:
           mkdir -p app/src/main/jniLibs/arm64-v8a app/src/main/assets/licenses
           install -m 0644 fceumm-src/fceumm_libretro.so app/src/main/jniLibs/arm64-v8a/libfceumm_libretro.so
           install -m 0644 fceumm-src/Copying app/src/main/assets/licenses/FCEUMM-COPYING.txt
-          tar --exclude=.git -czf fceumm-source-arm64.tar.gz fceumm-src
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.2.1'
       - name: Run unit tests
         run: gradle --no-daemon :app:testDebugUnitTest
-      - name: Build signed APKs
+      - name: Build signed release APK
         run: gradle --no-daemon :app:assembleRelease
-      - name: Verify APK signatures
+      - name: Verify APK signature
         shell: bash
         run: |
           set -euo pipefail
           APKSIGNER="$ANDROID_SDK_ROOT/build-tools/34.0.0/apksigner"
           "$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
-      - name: Upload FCEUmm corresponding source
-        uses: actions/upload-artifact@v4
+      - name: Publish APK to GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          name: fceumm-source-arm64
-          path: fceumm-source-arm64.tar.gz
-          if-no-files-found: error
-          retention-days: 90
-
-      - name: Upload signed release APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: nas-arcade-signed-release-apk
-          path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: error
-          retention-days: 90
+          tag_name: ${{ github.ref_name }}
+          name: NAS Arcade ${{ github.ref_name }}
+          generate_release_notes: true
+          files: app/build/outputs/apk/release/app-release.apk
