@@ -188,8 +188,8 @@ class MainActivity : AppCompatActivity() {
         } else {
             status.text = "Connect a library to add games."
         }
+        // Load the Flashpoint archive during startup alongside connected game libraries.
         scanLibrary()
-        // Flashpoint indexing is deferred until its category is opened to keep startup lightweight.
     }
 
     private fun showBootSequence() {
@@ -491,7 +491,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun scanLibrary() {
         status.text = "Refreshing connected libraries…"
-        showLoading("LOADING YOUR GAME LIBRARY…")
+        showLoading("LOADING GAME LIBRARY & FLASHPOINT…")
         io.execute {
             val errors = mutableListOf<String>()
             val prefs = getSharedPreferences("smb", MODE_PRIVATE)
@@ -512,10 +512,22 @@ class MainActivity : AppCompatActivity() {
                 .onFailure { errors += "SMB catalog: ${it.message ?: "database error"}" }
             runCatching { if (rommGames != null) database.replaceSource("romm", rommGames) }
                 .onFailure { errors += "RomM catalog: ${it.message ?: "database error"}" }
+
+            // Fetch the default Flashpoint/Flash catalog on startup and keep the last
+            // successful cache if the archive is temporarily unavailable.
+            runCatching { FlashpointCatalog.search("") }
+                .onSuccess { games ->
+                    runCatching { database.upsertFlashpoint(games) }
+                        .onFailure { errors += "Flashpoint cache: ${it.message ?: "database error"}" }
+                }
+                .onFailure { errors += "Flashpoint: ${it.message ?: "network error"}" }
+
             val cached = runCatching { database.allGames() }.getOrDefault(allGames)
+            val cachedFlashpoint = runCatching { database.allFlashpointGames() }.getOrDefault(flashpointGames)
             runOnUiThread {
                 hideLoading()
                 allGames = cached
+                flashpointGames = cachedFlashpoint
                 rebuildConsoleCategories()
                 filterLibrary(searchField.text.toString())
                 status.text = when {
