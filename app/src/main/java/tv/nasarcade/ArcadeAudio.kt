@@ -172,7 +172,17 @@ object ArcadeAudio {
 
     /** Start an original synthesized chiptune immediately, so the boot screen is never silent. */
     @Synchronized private fun startFallbackMusic() {
-        if (fallbackPlayer?.playState == AudioTrack.PLAYSTATE_PLAYING) return
+        val existing = fallbackPlayer
+        if (existing != null) {
+            if (existing.playState != AudioTrack.PLAYSTATE_PLAYING) {
+                runCatching {
+                    existing.setVolume(0f)
+                    existing.play()
+                    fallbackVolume = 0f
+                }
+            }
+            return
+        }
         runCatching {
             val sampleRate = 22050
             val seconds = 8
