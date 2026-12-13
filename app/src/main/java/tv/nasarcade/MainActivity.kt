@@ -35,7 +35,7 @@ class MainActivity : AppCompatActivity() {
     private val overlayHandler = Handler(Looper.getMainLooper())
     private var overlayHide: Runnable? = null
     private var selectedSystem: String? = RECENTS_CATEGORY
-    private var loadingDialog: androidx.appcompat.app.AlertDialog? = null
+    private var loadingOverlay: FrameLayout? = null
     private val displayLimit = 250
     private val defaultLimit = 60
     private var allGames: List<Game> = emptyList()
@@ -119,7 +119,7 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.navSettings).setOnClickListener {
             ArcadeAudio.confirmSound()
-            showLibrarySetup()
+            startActivity(Intent(this, SetupActivity::class.java))
         }
         window.decorView.systemUiVisibility = (android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
 
@@ -165,11 +165,6 @@ class MainActivity : AppCompatActivity() {
             }
             override fun afterTextChanged(s: Editable?) = Unit
         })
-        findViewById<Button>(R.id.searchButton).setOnClickListener {
-            ArcadeAudio.confirmSound()
-            if (selectedSystem.equals("Flashpoint", true)) searchFlashpoint(searchField.text.toString())
-            else filterLibrary(searchField.text.toString())
-        }
         searchField.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) {
                 if (selectedSystem.equals("Flashpoint", true)) searchFlashpoint(searchField.text.toString())
@@ -179,13 +174,12 @@ class MainActivity : AppCompatActivity() {
         }
         sortButton.setOnClickListener {
             ArcadeAudio.confirmSound()
-            sortMode = (sortMode + 1) % 3
-            updateSortLabel()
             filterLibrary(searchField.text.toString())
         }
 
         updateSortLabel()
         allGames = runCatching { database.allGames() }.getOrDefault(emptyList())
+        flashpointGames = runCatching { database.allFlashpointGames() }.getOrDefault(emptyList())
         if (allGames.isNotEmpty()) {
             updateShelves(allGames)
             status.text = "${allGames.size} games saved on this device • checking sources…"
@@ -266,20 +260,7 @@ class MainActivity : AppCompatActivity() {
             ).joinToString(" ").lowercase()
             terms.all { searchable.contains(it) }
         }
-        val sorted = when (sortMode) {
-            1 -> matches.sortedByDescending { it.title.lowercase() }
-            2 -> {
-                if (flashMode) matches.sortedBy { (it.flashpointDeveloper ?: "").lowercase() }
-                else {
-                    val recentOrder = runCatching {
-                        database.recentlyPlayed(5000).mapIndexed { i, game -> game.remoteRomPath to i }.toMap()
-                    }.getOrDefault(emptyMap())
-                    matches.sortedWith(compareBy<Game> { recentOrder[it.remoteRomPath] ?: Int.MAX_VALUE }
-                        .thenBy { it.title.lowercase() })
-                }
-            }
-            else -> matches.sortedBy { it.title.lowercase() }
-        }
+        val sorted = matches.sortedBy { it.title.lowercase() }
         val limited = if (query.isNotBlank()) sorted.take(displayLimit) else sorted
         featuredAdapter.submit(limited)
         status.text = when {
@@ -302,37 +283,85 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showLoading(message: String) {
-        loadingDialog?.dismiss()
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(28, 24, 28, 24)
+        loadingOverlay?.let { (it.parent as? FrameLayout)?.removeView(it) }
+        val host = findViewById<FrameLayout>(android.R.id.content)
+        val overlay = FrameLayout(this).apply {
+            isClickable = true
+            isFocusable = true
+            elevation = 1000f
+            setBackgroundColor(android.graphics.Color.rgb(5, 8, 15))
         }
-        content.addView(android.widget.ProgressBar(this), LinearLayout.LayoutParams(42, 42))
-        content.addView(TextView(this).apply {
-            text = message
-            setTextColor(android.graphics.Color.WHITE)
-            textSize = 14f
-            setPadding(18, 0, 0, 0)
-        }, LinearLayout.LayoutParams(0, -2, 1f))
-        loadingDialog = androidx.appcompat.app.AlertDialog.Builder(this)
-            .setView(content)
-            .setCancelable(false)
-            .create().also { dialog ->
-                dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-                dialog.show()
-                dialog.window?.setBackgroundDrawable(android.graphics.Color.TRANSPARENT.let {
-                    android.graphics.drawable.GradientDrawable().apply {
-                        setColor(android.graphics.Color.rgb(18, 27, 42))
-                        cornerRadius = 18f * resources.displayMetrics.density
-                    }
-                })
+        overlay.addView(RetroParticleView(this), FrameLayout.LayoutParams(-1, -1))
+        overlay.addView(View(this).apply {
+            setBackgroundColor(android.graphics.Color.argb(118, 3, 7, 15))
+        }, FrameLayout.LayoutParams(-1, -1))
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(34, 30, 34, 30)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(android.graphics.Color.argb(232, 10, 18, 31))
+                cornerRadius = 22f * resources.displayMetrics.density
+                setStroke((2 * resources.displayMetrics.density).toInt(), android.graphics.Color.rgb(43, 205, 198))
             }
+        }
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.ic_nas_arcade)
+            contentDescription = "NAS Arcade loading"
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        panel.addView(logo, LinearLayout.LayoutParams(104, 104))
+        val title = TextView(this).apply {
+            text = "NAS ARCADE"
+            textSize = 17f
+            typeface = Typeface.create("monospace", Typeface.BOLD)
+            letterSpacing = 0.12f
+            gravity = Gravity.CENTER
+            setTextColor(android.graphics.Color.rgb(73, 232, 211))
+            setPadding(0, 16, 0, 8)
+        }
+        panel.addView(title, LinearLayout.LayoutParams(-1, -2))
+        val detail = TextView(this).apply {
+            text = message
+            textSize = 12f
+            typeface = Typeface.create("monospace", Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(android.graphics.Color.rgb(220, 230, 240))
+            setPadding(0, 4, 0, 18)
+        }
+        panel.addView(detail, LinearLayout.LayoutParams(-1, -2))
+        val progress = android.widget.ProgressBar(this).apply { isIndeterminate = true }
+        panel.addView(progress, LinearLayout.LayoutParams((220 * resources.displayMetrics.density).toInt(), 5))
+        val hint = TextView(this).apply {
+            text = "LOADING • PLEASE WAIT"
+            textSize = 9f
+            typeface = Typeface.MONOSPACE
+            gravity = Gravity.CENTER
+            setTextColor(android.graphics.Color.rgb(115, 151, 169))
+            setPadding(0, 18, 0, 0)
+        }
+        panel.addView(hint, LinearLayout.LayoutParams(-1, -2))
+        overlay.addView(panel, FrameLayout.LayoutParams(
+            minOf((440 * resources.displayMetrics.density).toInt(), resources.displayMetrics.widthPixels - 48),
+            -2, Gravity.CENTER
+        ))
+        host.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+        loadingOverlay = overlay
+        logo.startAnimation(android.view.animation.AnimationUtils.loadAnimation(this, android.R.anim.fade_in).apply {
+            duration = 900
+            repeatCount = android.view.animation.Animation.INFINITE
+            repeatMode = android.view.animation.Animation.REVERSE
+        })
+        overlay.alpha = 0f
+        overlay.animate().alpha(1f).setDuration(180).start()
     }
 
     private fun hideLoading() {
-        loadingDialog?.dismiss()
-        loadingDialog = null
+        val overlay = loadingOverlay ?: return
+        loadingOverlay = null
+        overlay.animate().alpha(0f).setDuration(140).withEndAction {
+            (overlay.parent as? FrameLayout)?.removeView(overlay)
+        }.start()
     }
 
     private fun searchFlashpoint(rawQuery: String) {
@@ -343,7 +372,9 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 hideLoading()
                 if (result.isSuccess) {
-                    flashpointGames = result.getOrDefault(emptyList())
+                    val found = result.getOrDefault(emptyList())
+                    runCatching { database.upsertFlashpoint(found) }
+                    flashpointGames = runCatching { database.allFlashpointGames() }.getOrDefault(found)
                     rebuildConsoleCategories()
                     filterLibrary(rawQuery)
                     if (flashpointGames.isEmpty()) status.text = "No playable Flash entries matched that search."
@@ -355,11 +386,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateSortLabel() {
-        sortButton.text = when (sortMode) {
-            1 -> "SORT  Z–A"
-            2 -> "SORT  RECENT / DEV"
-            else -> "SORT  A–Z"
-        }
+        sortButton.text = "SORT"
+        sortButton.contentDescription = "Sort games A to Z"
     }
 
     private fun showTrackOverlay(title: String, artist: String) {
@@ -512,8 +540,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         overlayHide?.let { overlayHandler.removeCallbacks(it) }
-        loadingDialog?.dismiss()
-        loadingDialog = null
+        loadingOverlay?.let { (it.parent as? FrameLayout)?.removeView(it) }
+        loadingOverlay = null
         ArcadeAudio.setTrackListener(null)
         io.shutdown()
         super.onDestroy()
