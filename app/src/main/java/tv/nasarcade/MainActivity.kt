@@ -45,9 +45,31 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Put the animated backdrop and launcher UI in an explicit layered container.
         setContentView(R.layout.activity_main)
-        findViewById<FrameLayout>(android.R.id.content).addView(
-            RetroParticleView(this), 0, FrameLayout.LayoutParams(-1, -1)
+        window.setBackgroundDrawableResource(android.R.color.black)
+        val contentHost = findViewById<FrameLayout>(android.R.id.content)
+        val launcherUi = contentHost.getChildAt(0)
+        contentHost.removeView(launcherUi)
+        val launcherFrame = FrameLayout(this).apply {
+            setBackgroundColor(android.graphics.Color.rgb(8, 9, 13))
+            clipChildren = true
+            clipToPadding = true
+        }
+        launcherFrame.addView(
+            RetroParticleView(this),
+            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+        )
+        launcherUi?.let {
+            it.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            launcherFrame.addView(
+                it,
+                FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+            )
+        }
+        contentHost.addView(
+            launcherFrame,
+            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
         )
         ArcadeAudio.startMusic(this)
         showBootSequence()
