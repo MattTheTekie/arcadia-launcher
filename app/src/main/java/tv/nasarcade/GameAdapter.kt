@@ -31,6 +31,8 @@ class GameAdapter(
         holder.system.text = game.system.uppercase()
         holder.placeholder.text = game.title.take(1).uppercase()
         val favorite = isFavorite(game)
+        holder.itemView.isSoundEffectsEnabled = false
+        holder.favorite.isSoundEffectsEnabled = false
         holder.favorite.text = if (favorite) "★" else "☆"
         holder.favorite.contentDescription = if (favorite) "Remove from favorites" else "Add to favorites"
         holder.favorite.setOnClickListener {
