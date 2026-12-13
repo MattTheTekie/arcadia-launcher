@@ -15,6 +15,8 @@ import android.widget.Spinner
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import com.google.zxing.integration.android.IntentIntegrator
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.io.BufferedWriter
@@ -42,6 +44,20 @@ class ControllerActivity : AppCompatActivity() {
     private lateinit var preset: Spinner
     private var selectedControllerPort = 2
     private val presets = listOf("SNES", "MEGA DRIVE", "PS1", "N64", "DS TOUCH")
+    private val qrScanLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val scanned = IntentIntegrator.parseActivityResult(result.resultCode, result.data)?.contents
+        if (!scanned.isNullOrBlank()) {
+            runCatching {
+                val uri = android.net.Uri.parse(scanned)
+                require(uri.scheme == "arcadia" && uri.host == "pair")
+                val host = requireNotNull(uri.getQueryParameter("host"))
+                val port = uri.getQueryParameter("port")?.toIntOrNull() ?: LocalControllerServer.DEFAULT_PORT
+                val pin = requireNotNull(uri.getQueryParameter("pin"))
+                Triple(host, port, pin)
+            }.onSuccess { (host, port, pin) -> connect(host, port, pin, 2) }
+                .onFailure { status.text = "QR scan failed: ${it.message ?: "invalid code"}" }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -111,7 +127,7 @@ class ControllerActivity : AppCompatActivity() {
     private fun askConnection() {
         val density = resources.displayMetrics.density
         val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((20*density).toInt(), 8, (20*density).toInt(), 8) }
-        val host = EditText(this).apply { hint = "TV IP address"; setSingleLine(); isSoundEffectsEnabled = false }
+        val host = EditText(this).apply { hint = "TV IP address"; setSingleLine(); inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL; keyListener = android.text.method.DigitsKeyListener.getInstance("0123456789."); isSoundEffectsEnabled = false }
         val port = EditText(this).apply {
             hint = "TV network port (45821)"
             setSingleLine()
@@ -139,6 +155,12 @@ class ControllerActivity : AppCompatActivity() {
                 val slotNumber = when (slot.selectedItemPosition) { 1 -> 1; 2 -> 3; else -> 2 }
                 connect(host.text.toString().trim(), port.text.toString().trim().toIntOrNull() ?: -1,
                     pin.text.toString().trim(), slotNumber)
+            }
+            .setNeutralButton("SCAN QR") { _, _ ->
+                val intent = IntentIntegrator(this).setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
+                    .setPrompt("Scan the QR code shown on your TV").setBeepEnabled(false)
+                    .setOrientationLocked(false).createScanIntent()
+                qrScanLauncher.launch(intent)
             }
             .setNegativeButton("CANCEL", null).create()
         dialog.setOnShowListener {
