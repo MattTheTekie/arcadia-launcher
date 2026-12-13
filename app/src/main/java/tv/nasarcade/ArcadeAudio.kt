@@ -395,18 +395,12 @@ object ArcadeAudio {
         shuffleCycleInitialized = false
     }
 
-    /** Short synthesized chiptune sweeps; focus movement remains silent. */
-    @Synchronized fun confirmSound() {
-        playUiSweep(520.0, 920.0, 92)
-    }
+    /** UI interaction sounds are disabled; background music remains enabled. */
+    @Synchronized fun confirmSound() = Unit
 
-    @Synchronized fun backSound() {
-        playUiSweep(720.0, 310.0, 118)
-    }
+    @Synchronized fun backSound() = Unit
 
-    @Synchronized fun uiSound(important: Boolean = true) {
-        if (important) confirmSound()
-    }
+    @Synchronized fun uiSound(important: Boolean = true) = Unit
 
     private fun playUiSweep(startHz: Double, endHz: Double, durationMs: Int) {
         runCatching {
