@@ -95,7 +95,6 @@ class MainActivity : AppCompatActivity() {
         // Disable framework navigation/focus sounds at the window root as well as
         // the content tree. Android TV can dispatch focus sounds from the decor view.
         disableSoundEffectsRecursively(window.decorView)
-        ArcadeAudio.startMusic(this)
         showBootSequence()
         status = findViewById(R.id.status)
         searchField = findViewById(R.id.searchField)
