@@ -16,7 +16,8 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import com.google.zxing.integration.android.IntentIntegrator
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.io.BufferedWriter
@@ -44,8 +45,8 @@ class ControllerActivity : AppCompatActivity() {
     private lateinit var preset: Spinner
     private var selectedControllerPort = 2
     private val presets = listOf("SNES", "MEGA DRIVE", "PS1", "N64", "DS TOUCH")
-    private val qrScanLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val scanned = IntentIntegrator.parseActivityResult(result.resultCode, result.data)?.contents
+    private val qrScanLauncher = registerForActivityResult(ScanContract()) { result ->
+        val scanned = result.contents
         if (!scanned.isNullOrBlank()) {
             runCatching {
                 val uri = android.net.Uri.parse(scanned)
@@ -157,10 +158,10 @@ class ControllerActivity : AppCompatActivity() {
                     pin.text.toString().trim(), slotNumber)
             }
             .setNeutralButton("SCAN QR") { _, _ ->
-                val intent = IntentIntegrator(this).setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
+                val options = ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
                     .setPrompt("Scan the QR code shown on your TV").setBeepEnabled(false)
-                    .setOrientationLocked(false).createScanIntent()
-                qrScanLauncher.launch(intent)
+                    .setOrientationLocked(false)
+                qrScanLauncher.launch(options)
             }
             .setNegativeButton("CANCEL", null).create()
         dialog.setOnShowListener {
