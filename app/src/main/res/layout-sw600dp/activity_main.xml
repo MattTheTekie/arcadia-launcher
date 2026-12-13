@@ -6,7 +6,7 @@
         android:orientation="vertical" android:gravity="center_horizontal"
         android:paddingTop="18dp" android:paddingBottom="14dp" android:background="#10141E">
         <ImageView android:layout_width="68dp" android:layout_height="68dp"
-            android:contentDescription="NAS Arcade logo" android:src="@drawable/ic_nas_arcade"
+            android:contentDescription="Arcadia Launcher logo" android:src="@drawable/ic_nas_arcade"
             android:scaleType="fitCenter" android:background="@drawable/bg_logo_badge" android:padding="7dp"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:gravity="center" android:text="ARCADE" android:textColor="#35D0D2"
@@ -28,7 +28,7 @@
             <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
                 android:layout_weight="1" android:orientation="vertical">
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="NAS ARCADE" android:textColor="#F5F6FA" android:textSize="22sp"
+                    android:text="ARCADIA LAUNCHER" android:textColor="#F5F6FA" android:textSize="22sp"
                     android:textStyle="bold"/>
                 <TextView android:id="@+id/status" android:layout_width="wrap_content"
                     android:layout_height="wrap_content" android:text="Loading your library…"
@@ -43,14 +43,11 @@
             android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="7dp">
             <EditText android:id="@+id/searchField" style="@style/ArcadeEditText"
                 android:layout_width="0dp" android:layout_height="46dp" android:layout_weight="1"
-                android:hint="Search your games and systems" android:drawableStart="@android:drawable/ic_menu_search"
+                android:hint="SEARCH YOUR GAMES" android:drawableStart="@drawable/ic_search_arcade"
                 android:drawablePadding="12dp" android:background="@drawable/bg_search_field"
                 android:paddingStart="14dp" android:paddingEnd="14dp"
                 android:imeOptions="actionSearch" android:inputType="text"
                 android:importantForAutofill="no"/>
-            <Button android:id="@+id/searchButton" android:text="SEARCH"
-                style="@style/UtilityButton" android:layout_width="112dp" android:layout_height="44dp"
-                android:layout_marginStart="10dp"/>
         </LinearLayout>
         <LinearLayout android:layout_width="match_parent" android:layout_height="46dp"
             android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="7dp">
@@ -59,8 +56,8 @@
                 <LinearLayout android:id="@+id/consoleCategories" android:layout_width="wrap_content"
                     android:layout_height="wrap_content" android:orientation="horizontal"/>
             </HorizontalScrollView>
-            <Button android:id="@+id/sortButton" android:text="SORT  A–Z"
-                style="@style/UtilityButton" android:layout_width="144dp" android:layout_height="40dp"
+            <Button android:id="@+id/sortButton" android:text=""
+                style="@style/UtilityButton" android:layout_width="48dp" android:layout_height="40dp"
                 android:layout_marginStart="10dp"/>
         </LinearLayout>
         <androidx.recyclerview.widget.RecyclerView android:id="@+id/featuredList"
