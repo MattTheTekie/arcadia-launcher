@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 
 /** Persistent, indexed catalog of games discovered from SMB and RomM. */
 class GameDatabase(context: Context) :
-    SQLiteOpenHelper(context, "nas_arcade_library.db", null, 4) {
+    SQLiteOpenHelper(context, "nas_arcade_library.db", null, 5) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
@@ -18,6 +18,11 @@ class GameDatabase(context: Context) :
                 core_id TEXT NOT NULL,
                 romm_id INTEGER,
                 romm_file_name TEXT,
+                flashpoint_zip_url TEXT,
+                flashpoint_launch_command TEXT,
+                flashpoint_developer TEXT,
+                flashpoint_description TEXT,
+                flashpoint_tags TEXT,
                 source TEXT NOT NULL DEFAULT 'smb',
                 scanned_at INTEGER NOT NULL,
                 last_played INTEGER NOT NULL DEFAULT 0,
@@ -88,6 +93,13 @@ class GameDatabase(context: Context) :
                        last_played
                 FROM games WHERE last_played > 0
             """.trimIndent())
+        }
+        if (oldVersion < 5) {
+            db.execSQL("ALTER TABLE games ADD COLUMN flashpoint_zip_url TEXT")
+            db.execSQL("ALTER TABLE games ADD COLUMN flashpoint_launch_command TEXT")
+            db.execSQL("ALTER TABLE games ADD COLUMN flashpoint_developer TEXT")
+            db.execSQL("ALTER TABLE games ADD COLUMN flashpoint_description TEXT")
+            db.execSQL("ALTER TABLE games ADD COLUMN flashpoint_tags TEXT")
         }
     }
 
@@ -246,11 +258,49 @@ class GameDatabase(context: Context) :
     }
 
     @Synchronized
+    fun allFlashpointGames(): List<Game> = allGames().filter { it.isFlashpoint }
+
+    /** Persist every Flashpoint search result so the archive index survives app restarts. */
+    @Synchronized
+    fun upsertFlashpoint(games: List<Game>) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val now = System.currentTimeMillis()
+            games.filter { it.isFlashpoint }.distinctBy { it.remoteRomPath }.forEach { game ->
+                val values = ContentValues().apply {
+                    put("remote_path", game.remoteRomPath)
+                    put("title", game.title)
+                    put("system", "Flashpoint")
+                    put("core_id", game.coreId)
+                    putNull("romm_id")
+                    putNull("romm_file_name")
+                    put("flashpoint_zip_url", game.flashpointZipUrl)
+                    put("flashpoint_launch_command", game.flashpointLaunchCommand)
+                    put("flashpoint_developer", game.flashpointDeveloper)
+                    put("flashpoint_description", game.flashpointDescription)
+                    put("flashpoint_tags", game.flashpointTags)
+                    put("source", "flashpoint")
+                    put("scanned_at", now)
+                    put("last_played", 0L)
+                    put("play_count", 0)
+                }
+                db.insertWithOnConflict("games", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    @Synchronized
     fun allGames(): List<Game> {
         val result = mutableListOf<Game>()
         readableDatabase.query(
             "games",
-            arrayOf("title", "system", "remote_path", "core_id", "romm_id", "romm_file_name"),
+            arrayOf("title", "system", "remote_path", "core_id", "romm_id", "romm_file_name",
+                "flashpoint_zip_url", "flashpoint_launch_command", "flashpoint_developer",
+                "flashpoint_description", "flashpoint_tags"),
             null, null, null, null, "title COLLATE NOCASE ASC"
         ).use { cursor ->
             while (cursor.moveToNext()) {
@@ -262,7 +312,12 @@ class GameDatabase(context: Context) :
                     remoteRomPath = cursor.getString(2),
                     coreId = cursor.getString(3),
                     rommId = if (cursor.isNull(rommIndex)) null else cursor.getLong(rommIndex),
-                    rommFileName = if (cursor.isNull(fileIndex)) null else cursor.getString(fileIndex)
+                    rommFileName = if (cursor.isNull(fileIndex)) null else cursor.getString(fileIndex),
+                    flashpointZipUrl = cursor.getString(6),
+                    flashpointLaunchCommand = cursor.getString(7),
+                    flashpointDeveloper = cursor.getString(8),
+                    flashpointDescription = cursor.getString(9),
+                    flashpointTags = cursor.getString(10)
                 )
             }
         }
