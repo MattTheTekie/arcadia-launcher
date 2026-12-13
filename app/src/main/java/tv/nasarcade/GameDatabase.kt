@@ -78,10 +78,11 @@ class GameDatabase(context: Context) :
 
     override fun onOpen(db: SQLiteDatabase) {
         super.onOpen(db)
-        // Remove legacy RomM catalog, favorites, and play history from existing installs.
-        db.delete("games", "source = ?", arrayOf("romm"))
-        db.delete("recent_games", "remote_path LIKE 'romm://%'", null)
-        db.delete("favorite_games", "remote_path LIKE 'romm://%'", null)
+        // Remove legacy RomM and Flashpoint catalog entries from existing installs.
+        // MainActivity builds system tabs from the remaining game rows.
+        db.delete("games", "source IN (?, ?) OR system = ? COLLATE NOCASE OR remote_path LIKE 'flashpoint://%'", arrayOf("romm", "flashpoint", "Flashpoint"))
+        db.delete("recent_games", "remote_path LIKE 'romm://%' OR remote_path LIKE 'flashpoint://%'", null)
+        db.delete("favorite_games", "remote_path LIKE 'romm://%' OR remote_path LIKE 'flashpoint://%'", null)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
