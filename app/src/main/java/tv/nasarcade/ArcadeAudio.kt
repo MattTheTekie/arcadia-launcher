@@ -180,6 +180,9 @@ object ArcadeAudio {
             // A soundtrack that has naturally finished must stay finished, not restart.
             if (existing.playState == AudioTrack.PLAYSTATE_PAUSED) {
                 runCatching {
+                    // A fresh foreground starts this one-shot theme at its beginning.
+                    existing.setLoopPoints(0, 0, 0)
+                    existing.setPlaybackHeadPosition(0)
                     existing.setVolume(0f)
                     existing.play()
                     fallbackVolume = 0f
@@ -191,7 +194,7 @@ object ArcadeAudio {
             val sampleRate = 22050
             val seconds = 8
             val samples = ShortArray(sampleRate * seconds)
-            // A looping, upbeat retro arpeggio in C major; each beat changes the bass note.
+            // A short, one-shot retro arpeggio in C major; it must never loop.
             val melody = intArrayOf(523, 659, 784, 659, 587, 698, 880, 698,
                 523, 659, 784, 988, 880, 784, 659, 587)
             val bass = intArrayOf(131, 165, 196, 147)
@@ -223,8 +226,9 @@ object ArcadeAudio {
                 .setTransferMode(AudioTrack.MODE_STATIC)
                 .build()
             audio.write(samples, 0, samples.size)
-            // Play the theme once from start to finish; do not loop it indefinitely.
-            audio.setLoopPoints(0, samples.size, 0)
+            // Explicitly disable looping using Android's documented no-loop setting.
+            audio.setLoopPoints(0, 0, 0)
+            audio.setPlaybackHeadPosition(0)
             audio.setVolume(0f)
             audio.play()
             fallbackPlayer = audio
