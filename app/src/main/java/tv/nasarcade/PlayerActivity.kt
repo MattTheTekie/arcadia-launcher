@@ -800,12 +800,12 @@ showControllerPairing() }
                 .appendQueryParameter("host", server.address)
                 .appendQueryParameter("port", server.port.toString())
                 .appendQueryParameter("pin", server.pin).build().toString()
-            val matrix = com.google.zxing.MultiFormatWriter().encode(payload, com.google.zxing.BarcodeFormat.QR_CODE, 480, 480)
-            val pixels = IntArray(480 * 480) { index ->
-                if (matrix[index % 480, index / 480]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+            val matrix = com.google.zxing.MultiFormatWriter().encode(payload, com.google.zxing.BarcodeFormat.QR_CODE, 720, 720)
+            val pixels = IntArray(720 * 720) { index ->
+                if (matrix[index % 720, index / 720]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
             }
-            val qrBitmap = android.graphics.Bitmap.createBitmap(480, 480, android.graphics.Bitmap.Config.ARGB_8888)
-                .apply { setPixels(pixels, 0, 480, 0, 0, 480, 480) }
+            val qrBitmap = android.graphics.Bitmap.createBitmap(720, 720, android.graphics.Bitmap.Config.ARGB_8888)
+                .apply { setPixels(pixels, 0, 720, 0, 0, 720, 720) }
             val pairingContent = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = android.view.Gravity.CENTER
@@ -814,7 +814,7 @@ showControllerPairing() }
                     setImageBitmap(qrBitmap)
                     contentDescription = "Scan to pair Arcadia phone controller"
                     scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-                }, LinearLayout.LayoutParams((220 * density).toInt(), (220 * density).toInt()))
+                }, LinearLayout.LayoutParams((360 * density).toInt(), (360 * density).toInt()))
                 addView(android.widget.TextView(this@PlayerActivity).apply {
                     text = "TV: ${server.address}   PORT: ${server.port}\nPAIRING PIN: ${server.pin}\n\nScan with the phone controller, or enter these details manually."
                     textSize = 13f
@@ -825,7 +825,13 @@ showControllerPairing() }
             }
             val dialog = AlertDialog.Builder(this).setTitle("PHONE CONTROLLERS")
                 .setView(pairingContent).setPositiveButton("DONE", null).create()
-            dialog.setOnShowListener { ArcadeUi.styleDialog(dialog) }
+            dialog.setOnShowListener {
+                ArcadeUi.styleDialog(dialog)
+                dialog.window?.setLayout(
+                    (resources.displayMetrics.widthPixels * 0.88f).toInt(),
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            }
             dialog.show()
         } catch (e: Exception) { status.text = "Could not start local controller server: " + e.message }
     }
