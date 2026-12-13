@@ -359,8 +359,12 @@ object ArcadeAudio {
     /** Resume the same track after gameplay or an external emulator returns. */
     @Synchronized fun fadeIn(durationMs: Long = 850L) {
         mutedForGameplay = false
-        val media = player ?: return
-        if (!media.isPlaying) runCatching { media.start() }
+        val media = player
+        if (media != null) {
+            if (!media.isPlaying) runCatching { media.start() }
+        } else {
+            startFallbackMusic()
+        }
         fadeTo(MUSIC_VOLUME, durationMs, false)
     }
 
