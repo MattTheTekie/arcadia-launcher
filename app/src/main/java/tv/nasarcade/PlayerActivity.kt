@@ -320,10 +320,10 @@ showControllerPairing() }
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
                         val displayName = "NASArcade_${romKey}_${safeName}"
                         val values = ContentValues().apply {
-                            put(MediaStore.Downloads.DISPLAY_NAME, displayName)
-                            put(MediaStore.Downloads.MIME_TYPE, "application/octet-stream")
-                            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/NAS Arcade")
-                            put(MediaStore.Downloads.IS_PENDING, 1)
+                            put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
+                            put(MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream")
+                            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/NAS Arcade")
+                            put(MediaStore.MediaColumns.IS_PENDING, 1)
                         }
                         val sharedUri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                             ?: throw IllegalStateException("Android could not create a shared ROM file for DraStic.")
@@ -332,7 +332,7 @@ showControllerPairing() }
                                 playableRom.inputStream().use { input -> input.copyTo(output) }
                             }
                             contentResolver.update(sharedUri, ContentValues().apply {
-                                put(MediaStore.Downloads.IS_PENDING, 0)
+                                put(MediaStore.MediaColumns.IS_PENDING, 0)
                             }, null, null)
                         } catch (e: Exception) {
                             contentResolver.delete(sharedUri, null, null)
