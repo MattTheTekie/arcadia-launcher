@@ -37,9 +37,11 @@ object ArcadeAudio {
     private val fadeHandler = Handler(Looper.getMainLooper())
     private var fadeTask: Runnable? = null
     private var currentVolume = 0f
+    @Volatile private var mutedForGameplay = false
     private const val MUSIC_VOLUME = 0.72f
 
     @Synchronized fun startMusic(context: Context) {
+        mutedForGameplay = false
         val existing = player
         if (existing != null) {
             if (!existing.isPlaying) runCatching { existing.start() }
@@ -104,9 +106,11 @@ object ArcadeAudio {
                         player = prepared
                         currentTrack = track
                         currentVolume = 0f
-                        prepared.start()
                         loading = false
-                        fadeTo(MUSIC_VOLUME, 850L, false)
+                        if (!mutedForGameplay) {
+                            prepared.start()
+                            fadeTo(MUSIC_VOLUME, 850L, false)
+                        }
                     }
                     return@Thread
                 } catch (_: Throwable) {
@@ -120,11 +124,13 @@ object ArcadeAudio {
 
     /** Fade the launcher soundtrack down and pause it without discarding the cached player. */
     @Synchronized fun fadeOut(durationMs: Long = 650L) {
+        mutedForGameplay = true
         fadeTo(0f, durationMs, true)
     }
 
     /** Resume the same track after gameplay or an external emulator returns. */
     @Synchronized fun fadeIn(durationMs: Long = 850L) {
+        mutedForGameplay = false
         val media = player ?: return
         if (!media.isPlaying) runCatching { media.start() }
         fadeTo(MUSIC_VOLUME, durationMs, false)
@@ -160,6 +166,7 @@ object ArcadeAudio {
     @Synchronized fun stopMusic() {
         generation++
         loading = false
+        mutedForGameplay = true
         fadeTask?.let { fadeHandler.removeCallbacks(it) }
         fadeTask = null
         runCatching { player?.stop(); player?.release() }
