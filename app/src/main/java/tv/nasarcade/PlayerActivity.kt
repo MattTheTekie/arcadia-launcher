@@ -1143,12 +1143,14 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (!menuVisible && coreStarted && keyCode == KeyEvent.KEYCODE_BACK) {
+            ArcadeAudio.backSound()
             showGameMenu()
             return true
         }
         if (menuVisible) {
             if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_BUTTON_B ||
                 keyCode == KeyEvent.KEYCODE_BUTTON_2 || keyCode == KeyEvent.KEYCODE_ESCAPE) {
+                ArcadeAudio.backSound()
                 hideGameMenu()
                 return true
             }
