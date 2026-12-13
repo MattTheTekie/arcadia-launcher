@@ -78,9 +78,6 @@ object CoreDownloader {
 
     fun installed(context: android.content.Context, coreId: String): Boolean =
         if (coreId == "drastic") true else File(context.filesDir, "cores/" + coreId + ".so").let { it.isFile && it.length() > 0L }
-    fun installed(context: android.content.Context, coreId: String): Boolean =
-        File(context.filesDir, "cores/" + coreId + ".so").let { it.isFile && it.length() > 0L }
-
     fun download(context: android.content.Context, option: CoreOption): File {
         require(options.any { it == option } && !option.external) { "This core is provided by an external emulator and cannot be downloaded here." }
         val abi = selectAbi(Build.SUPPORTED_ABIS.toList(), android.os.Process.is64Bit())
