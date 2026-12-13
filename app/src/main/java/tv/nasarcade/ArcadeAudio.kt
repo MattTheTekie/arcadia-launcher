@@ -243,18 +243,126 @@ object ArcadeAudio {
     }
 
     @Synchronized fun startMusic(context: Context) {
-        // Keep one uninterrupted launcher theme from the loading screen through
-        // the Home and Setup activities. Do not replace it when catalogue downloads
-        // finish or when another launcher Activity resumes.
         mutedForGameplay = false
-        startFallbackMusic()
-        // The launcher uses its synthesized one-shot theme; publish a real label
-        // so the existing NOW PLAYING overlay can fade in/out for this soundtrack too.
-        if (currentTrack == null) {
-            currentTrack = Track("arcadia-theme", "Arcadia 8-bit Theme", "NAS Arcade")
-            currentTrack?.let(::publishTrack)
+        val existing = player
+        if (existing != null) {
+            if (!existing.isPlaying) runCatching { existing.start() }
+            fadeTo(MUSIC_VOLUME, 850L, false)
+            return
         }
+        if (!hasPlayedRemoteTrack) startFallbackMusic()
+        // Use the synthesized cue only until the first valid catalogue track is ready.
         fadeTo(MUSIC_VOLUME, 850L, false)
+        if (loading) return
+        loading = true
+        val request = ++generation
+        val app = context.applicationContext
+        cachedCatalogue(app)
+        refreshCatalogue(app)
+        val candidates = nextShuffleBatch()
+        Thread({
+            for ((index, track) in candidates.withIndex()) {
+                var media: MediaPlayer? = null
+                try {
+                    synchronized(this) { if (request != generation) return@Thread }
+                    val cache = File(app.filesDir, "nas-arcade-${track.id}.audio")
+                    if (!cache.isFile || cache.length() < 12_000L) {
+                        val connection = (URL(DOWNLOAD_BASE + track.id).openConnection() as HttpURLConnection).apply {
+                            connectTimeout = 15000
+                            readTimeout = 30000
+                            instanceFollowRedirects = true
+                            requestMethod = "GET"
+                            setRequestProperty("User-Agent", "NAS-Arcade/1.0 (Android TV)")
+                            setRequestProperty("Referer", CATALOG_URL)
+                        }
+                        try {
+                            connection.connect()
+                            check(connection.responseCode in 200..299) {
+                                "NullRights returned HTTP ${connection.responseCode}"
+                            }
+                            val temp = File(app.cacheDir, "nas-arcade-${track.id}.part")
+                            connection.inputStream.use { input ->
+                                temp.outputStream().use { output -> input.copyTo(output) }
+                            }
+                            check(temp.length() > 12_000L) { "Soundtrack download was incomplete" }
+                            if (cache.exists()) cache.delete()
+                            check(temp.renameTo(cache)) { "Could not cache soundtrack" }
+                        } finally {
+                            connection.disconnect()
+                        }
+                    }
+
+                    val metadata = MediaMetadataRetriever()
+                    val durationMs = try {
+                        metadata.setDataSource(cache.absolutePath)
+                        metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                    } finally {
+                        runCatching { metadata.release() }
+                    }
+                    check(durationMs >= 20_000L) { "Downloaded track is not a complete audio recording" }
+
+                    val prepared = MediaPlayer().apply {
+                        setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_MEDIA)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                                .build()
+                        )
+                        setDataSource(cache.absolutePath)
+                        // Advance through the shuffled catalogue instead of repeating one song.
+                        isLooping = false
+                        setVolume(0f, 0f)
+                        prepare()
+                    }
+                    fun advanceAfterTrack() {
+                        synchronized(this@ArcadeAudio) {
+                            if (player === prepared) {
+                                runCatching { prepared.release() }
+                                player = null
+                                currentTrack = null
+                                currentVolume = 0f
+                                loading = false
+                                if (!mutedForGameplay) startMusic(app)
+                            }
+                        }
+                    }
+                    prepared.setOnCompletionListener { advanceAfterTrack() }
+                    prepared.setOnErrorListener { _, _, _ ->
+                        advanceAfterTrack()
+                        true
+                    }
+                    media = prepared
+                    synchronized(this) {
+                        if (request != generation) {
+                            prepared.release()
+                            return@Thread
+                        }
+                        player?.release()
+                        player = prepared
+                        currentTrack = track
+                        hasPlayedRemoteTrack = true
+                        playedTrackIds.add(track.id)
+                        publishTrack(track)
+                        addUnseenTracksToQueue(candidates.drop(index + 1))
+                        currentVolume = 0f
+                        loading = false
+                        if (!mutedForGameplay) {
+                            prepared.start()
+                            fadeTo(MUSIC_VOLUME, 850L, false)
+                        }
+                    }
+                    return@Thread
+                } catch (_: Throwable) {
+                    runCatching { media?.release() }
+                    synchronized(this) {
+                        playedTrackIds.add(track.id)
+                        trackQueue.removeAll { it.id in playedTrackIds }
+                    }
+                    // Don't retry a broken track during this app session; keep cycling through the rest.
+                }
+            }
+            synchronized(this) { if (request == generation) loading = false }
+        }, "NASArcadeMusicDownload").apply { isDaemon = true; start() }
     }
 
     @Synchronized fun setTrackListener(listener: ((String, String) -> Unit)?) {
