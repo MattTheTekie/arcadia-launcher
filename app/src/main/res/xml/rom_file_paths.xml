@@ -2,4 +2,5 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <cache-path name="staged_roms" path="."/>
     <files-path name="drastic_roms" path="drastic/"/>
+    <files-path name="flashpoint_games" path="flashpoint/"/>
 </paths>
