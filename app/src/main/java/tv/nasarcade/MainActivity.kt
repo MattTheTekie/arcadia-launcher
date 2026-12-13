@@ -44,6 +44,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(R.layout.activity_main)
         ArcadeAudio.startMusic(this)
         showBootSequence()
@@ -75,6 +76,7 @@ class MainActivity : AppCompatActivity() {
         iconButton(R.id.setupButton, R.drawable.ic_nav_settings)
         iconButton(R.id.scanButton, R.drawable.ic_action_refresh)
         iconButton(R.id.controllerButton, R.drawable.ic_action_controller)
+        iconButton(R.id.flashpointButton, R.drawable.ic_nav_games)
         findViewById<Button>(R.id.navHome).setOnClickListener { ArcadeAudio.confirmSound(); mainScroll.smoothScrollTo(0, 0) }
         findViewById<Button>(R.id.navLibrary).setOnClickListener {
             ArcadeAudio.confirmSound()
@@ -121,6 +123,10 @@ class MainActivity : AppCompatActivity() {
             showLibrarySetup()
         }
         findViewById<Button>(R.id.scanButton).setOnClickListener { ArcadeAudio.confirmSound(); scanLibrary() }
+        findViewById<Button>(R.id.flashpointButton).setOnClickListener {
+            ArcadeAudio.confirmSound()
+            startActivity(Intent(this, FlashpointActivity::class.java))
+        }
         findViewById<Button>(R.id.controllerButton).setOnClickListener {
             ArcadeAudio.confirmSound()
             startActivity(Intent(this, ControllerActivity::class.java))
