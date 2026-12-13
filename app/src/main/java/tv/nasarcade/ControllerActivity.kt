@@ -329,26 +329,29 @@ class ControllerActivity : AppCompatActivity() {
     }
 
     private fun sendLine(line: String) {
-        var failure: String? = null
-        synchronized(writerLock) {
-            val socket = controllerSocket
-            val out = writer
-            if (!connected || socket == null || out == null) return
-            try {
-                if (socket.isClosed || !socket.isConnected || socket.isOutputShutdown) {
-                    failure = "TV socket is already closed"
-                } else {
-                    out.write(line)
-                    out.newLine()
-                    out.flush()
+        // Touch listeners run on the UI thread. Never write/flush a socket there:
+        // Android StrictMode throws NetworkOnMainThreadException for those writes.
+        if (!connected) return
+        io.execute {
+            var failure: String? = null
+            synchronized(writerLock) {
+                val socket = controllerSocket
+                val out = writer
+                if (!connected || socket == null || out == null) return@execute
+                try {
+                    if (socket.isClosed || !socket.isConnected || socket.isOutputShutdown) {
+                        failure = "TV socket is already closed"
+                    } else {
+                        out.write(line)
+                        out.newLine()
+                        out.flush()
+                    }
+                } catch (e: Exception) {
+                    failure = e.javaClass.simpleName + (e.message?.let { ": $it" } ?: "")
                 }
-            } catch (e: java.io.IOException) {
-                failure = e.javaClass.simpleName + (e.message?.let { ": $it" } ?: "")
-            } catch (e: Exception) {
-                failure = e.javaClass.simpleName + (e.message?.let { ": $it" } ?: "")
             }
+            failure?.let(::connectionLost)
         }
-        failure?.let(::connectionLost)
     }
 
     private fun connectionLost(reason: String) {
