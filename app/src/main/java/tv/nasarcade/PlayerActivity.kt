@@ -1214,6 +1214,11 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             return super.onKeyDown(keyCode, event)
         }
         if (!coreStarted && !coreStarting && (keyCode == KeyEvent.KEYCODE_BUTTON_A || keyCode == KeyEvent.KEYCODE_BUTTON_1 || keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER)) {
+            val focused = currentFocus
+            if (focused is Button && focused.isEnabled) {
+                focused.performClick()
+                return true
+            }
             if (::startButton.isInitialized && startButton.isEnabled) {
                 startButton.performClick()
                 return true
