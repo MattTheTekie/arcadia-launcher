@@ -27,6 +27,7 @@ class LibretroEngine {
     external fun nativeSetCrtScanlines(strength: Int)
     external fun nativeSaveState(path: String): Boolean
     external fun nativeLoadState(path: String): Boolean
+    external fun nativeReset(): Boolean
     external fun nativeStop(saveFile: String)
 
     @Suppress("unused")
