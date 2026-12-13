@@ -446,15 +446,24 @@ showControllerPairing() }
             return
         }
         try {
-            // DraStic's legacy Android activity expects a real shared-storage
-            // file path. The ROM is staged under /storage/emulated/0/DraStic/,
-            // not in this app's private cache. Pass that file directly instead
-            // of a launcher-owned FileProvider URI.
-            val romUri = Uri.fromFile(rom)
+            // Android 10+ can share the MediaStore item directly. On Android 7-9,
+            // DraStic needs the real shared-storage file URI; permit that legacy
+            // URI only for this explicit handoff to DraStic (and restore policy
+            // immediately after startActivity).
+            val modernStorage = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q
+            val romUri = if (modernStorage) {
+                drasticRomUri ?: throw IllegalStateException("Shared DraStic ROM URI is missing.")
+            } else {
+                Uri.fromFile(rom)
+            }
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setClassName("com.dsemu.drastic", "com.dsemu.drastic.DraSticActivity")
                 setDataAndType(romUri, "application/octet-stream")
                 addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                if (modernStorage) {
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    clipData = ClipData.newUri(contentResolver, rom.name, romUri)
+                }
             }
             ArcadeAudio.fadeOut(850L)
             getSharedPreferences("drastic_handoff", MODE_PRIVATE).edit()
@@ -463,7 +472,19 @@ showControllerPairing() }
                 .putString("uri", drasticRomUri?.toString())
                 .commit()
             drasticLaunched = true
-            startActivity(intent)
+            if (modernStorage) {
+                startActivity(intent)
+            } else {
+                val previousPolicy = android.os.StrictMode.getVmPolicy()
+                try {
+                    android.os.StrictMode.setVmPolicy(
+                        android.os.StrictMode.VmPolicy.Builder().permitFileUriExposure().build()
+                    )
+                    startActivity(intent)
+                } finally {
+                    android.os.StrictMode.setVmPolicy(previousPolicy)
+                }
+            }
             startRequested = false
             refreshStartButton()
             status.text = "Opening " + romTitle + " in DraStic…"
