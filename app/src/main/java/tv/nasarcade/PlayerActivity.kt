@@ -106,8 +106,16 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         status = TextView(this).apply {
             text = "PREPARING YOUR GAME"
             textSize = 13f
-            setTextColor(Color.rgb(150, 174, 190))
-            setPadding(4, 4, 4, 10)
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(205, 218, 231))
+            gravity = Gravity.CENTER_VERTICAL
+            val density = resources.displayMetrics.density
+            setPadding((16 * density).toInt(), (12 * density).toInt(), (16 * density).toInt(), (12 * density).toInt())
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(16, 27, 42))
+                cornerRadius = 12f * density
+                setStroke(density.toInt(), Color.rgb(39, 62, 78))
+            }
         }
         downloadButton = Button(this).apply {
             text = "Download required game core"
@@ -318,7 +326,16 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         }
         root.addView(gameHeader, LinearLayout.LayoutParams(-1, 78))
         root.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 5 })
-        root.addView(startButton, LinearLayout.LayoutParams(-1, 62).apply { topMargin = 4; bottomMargin = 3 })
+        root.addView(startButton, LinearLayout.LayoutParams(-1, 66).apply { topMargin = 8; bottomMargin = 3 })
+        val controllerHint = TextView(this).apply {
+            text = "CONTROLLER: PRESS A  •  REMOTE: PRESS OK"
+            textSize = 10f
+            letterSpacing = 0.08f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(105, 139, 157))
+            setPadding(0, 2, 0, 8)
+        }
+        root.addView(controllerHint, LinearLayout.LayoutParams(-1, -2))
         root.addView(setupToggle, LinearLayout.LayoutParams(-1, -2))
         root.addView(controlsScroll, LinearLayout.LayoutParams(-1, (238f * resources.displayMetrics.density).toInt()))
         root.addView(surface, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -362,6 +379,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     else if (coreFile!!.exists()) status.text = romTitle + " is ready. Press Start Game when you are ready."
                     else status.text = romTitle + " is ready. Download or import the " + coreId + " core, then press Start Game."
                     refreshStartButton()
+                    if (stagedRom?.isFile == true) startButton.requestFocus()
                 }
             } catch (e: Exception) {
                 runOnUiThread { status.text = "Could not download ROM:\n" + e.message }
