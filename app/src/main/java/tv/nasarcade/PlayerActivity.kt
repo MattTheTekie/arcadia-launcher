@@ -294,6 +294,7 @@ showControllerPairing() }
         gameMenu = buildGameMenu().apply { visibility = View.GONE; alpha = 0f }
         playerFrame.addView(gameMenu, FrameLayout.LayoutParams(-1, -1))
         styleButtonsRecursively(root)
+        disableSoundEffectsRecursively(root)
         refreshCoreControls()
         setContentView(playerFrame)
         window.decorView.systemUiVisibility = (android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
@@ -928,6 +929,11 @@ showControllerPairing() }
     }
 
     /** Apply one consistent focusable button style across the player UI. */
+    private fun disableSoundEffectsRecursively(view: View) {
+        view.isSoundEffectsEnabled = false
+        if (view is ViewGroup) for (index in 0 until view.childCount) disableSoundEffectsRecursively(view.getChildAt(index))
+    }
+
     private fun styleButtonsRecursively(view: View) {
         if (view is Button) stylePlayerButton(view, view === startButton)
         if (view is ViewGroup) {
@@ -949,6 +955,7 @@ showControllerPairing() }
             addState(intArrayOf(-android.R.attr.state_enabled), shape(Color.rgb(22, 26, 35), Color.TRANSPARENT))
             addState(intArrayOf(), shape(normalFill, Color.TRANSPARENT))
         }
+        button.isSoundEffectsEnabled = false
         button.background = selector
         button.backgroundTintList = null
         button.stateListAnimator = null
@@ -1128,6 +1135,7 @@ showControllerPairing() }
     }
     override fun onResume() {
         super.onResume()
+        disableSoundEffectsRecursively(window.decorView)
         ArcadeAudio.startMusic(this)
         startCoreIfReady()
     }
