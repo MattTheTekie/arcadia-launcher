@@ -16,14 +16,15 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import java.io.BufferedReader
 import java.io.InputStreamReader
-import java.io.PrintWriter
+import java.io.BufferedWriter
+import java.io.OutputStreamWriter
 import java.net.Socket
 import java.util.concurrent.Executors
 
 /** Touch controller client for a TV running Arcadia Launcher on the same LAN. */
 class ControllerActivity : AppCompatActivity() {
     private val io = Executors.newSingleThreadExecutor()
-    @Volatile private var writer: PrintWriter? = null
+    @Volatile private var writer: BufferedWriter? = null
     @Volatile private var controllerSocket: Socket? = null
     @Volatile private var connected = false
     private val writerLock = Any()
@@ -161,8 +162,9 @@ class ControllerActivity : AppCompatActivity() {
                     connect(java.net.InetSocketAddress(host, tcpPort), 7000)
                 }
                 candidate = socket
-                val out = PrintWriter(socket.getOutputStream(), true)
-                out.println("PIN $pin PORT $controllerPort")
+                val out = BufferedWriter(OutputStreamWriter(socket.getOutputStream(), Charsets.UTF_8))
+                out.write("PIN $pin PORT $controllerPort\n")
+                out.flush()
                 val response = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8)).readLine()
                 if (response?.startsWith("OK ") != true) throw IllegalStateException(when (response) {
                     "FULL" -> "Controller $controllerPort is already occupied. Choose another slot."
@@ -319,29 +321,47 @@ class ControllerActivity : AppCompatActivity() {
     }
 
     private fun sendPointer(x: Float, y: Float, pressed: Boolean) {
-        if (!connected) return
-        synchronized(writerLock) {
-            try {
-                writer?.println("P ${x.toInt()} ${y.toInt()} " + if (pressed) "1" else "0")
-                if (writer == null || writer?.checkError() == true) connectionLost()
-            } catch (_: Exception) { connectionLost() }
-        }
+        sendLine("P ${x.toInt()} ${y.toInt()} ${if (pressed) 1 else 0}")
     }
 
     private fun send(id: Int, down: Boolean) {
-        if (!connected) return
+        sendLine("B $id ${if (down) 1 else 0}")
+    }
+
+    private fun sendLine(line: String) {
+        var failed = false
         synchronized(writerLock) {
+            val socket = controllerSocket
+            val out = writer
+            if (!connected || socket == null || out == null) return
             try {
-                writer?.println("B $id " + if (down) "1" else "0")
-                if (writer == null || writer?.checkError() == true) connectionLost()
-            } catch (_: Exception) { connectionLost() }
+                if (socket.isClosed || !socket.isConnected || socket.isOutputShutdown) {
+                    failed = true
+                } else {
+                    out.write(line)
+                    out.newLine()
+                    out.flush()
+                }
+            } catch (_: java.io.IOException) {
+                failed = true
+            } catch (_: Exception) {
+                failed = true
+            }
         }
+        if (failed) connectionLost()
     }
 
     private fun connectionLost() {
-        connected = false
+        synchronized(writerLock) {
+            if (!connected) return
+            connected = false
+            try { writer?.close() } catch (_: Exception) { }
+            writer = null
+            try { controllerSocket?.close() } catch (_: Exception) { }
+            controllerSocket = null
+        }
         runOnUiThread {
-            status.text = "Controller connection lost. Reconnect to the TV."
+            status.text = "Controller connection lost. Check that the TV game is still running, then reconnect."
             controls.visibility = View.GONE
         }
     }
@@ -404,8 +424,17 @@ class ControllerActivity : AppCompatActivity() {
         val adjusted = if (kotlin.math.abs(value) < 0.15f) 0f else value.coerceIn(-1f, 1f)
         if (!connected) return
         synchronized(writerLock) {
-            try { writer?.println("A $stick $axis ${(adjusted * 32767f).toInt()}") }
-            catch (_: Exception) { connectionLost() }
+            try {
+                val socket = controllerSocket
+                val out = writer
+                if (socket == null || out == null || socket.isClosed || socket.isOutputShutdown) {
+                    connectionLost()
+                } else {
+                    out.write("A $stick $axis ${(adjusted * 32767f).toInt()}")
+                    out.newLine()
+                    out.flush()
+                }
+            } catch (_: Exception) { connectionLost() }
         }
     }
 
