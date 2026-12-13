@@ -1,7 +1,7 @@
 <resources>
     <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowBackground">#08090D</item>
-        <item name="android:fontFamily">sans</item>
+        <!-- Avoid forcing a framework font-family through AppCompat on older Android TV builds. -->
         <item name="android:colorAccent">#22C7CF</item>
         <item name="colorAccent">#22C7CF</item>
         <item name="editTextStyle">@style/ArcadeEditText</item>
