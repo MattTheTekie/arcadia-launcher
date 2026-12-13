@@ -166,6 +166,7 @@ object ArcadeAudio {
     private val fadeHandler = Handler(Looper.getMainLooper())
     private var fadeTask: Runnable? = null
     private var currentVolume = 0f
+    private var fallbackVolume = 0f
     @Volatile private var mutedForGameplay = false
     private const val MUSIC_VOLUME = 0.72f
 
@@ -209,15 +210,17 @@ object ArcadeAudio {
                 .build()
             audio.write(samples, 0, samples.size)
             audio.setLoopPoints(0, samples.size, -1)
-            audio.setVolume(MUSIC_VOLUME)
+            audio.setVolume(0f)
             audio.play()
             fallbackPlayer = audio
+            fallbackVolume = 0f
         }
     }
 
     @Synchronized private fun stopFallbackMusic() {
         runCatching { fallbackPlayer?.pause(); fallbackPlayer?.flush(); fallbackPlayer?.release() }
         fallbackPlayer = null
+        fallbackVolume = 0f
     }
 
     @Synchronized fun startMusic(context: Context) {
@@ -225,11 +228,12 @@ object ArcadeAudio {
         startFallbackMusic()
         val existing = player
         if (existing != null) {
-            stopFallbackMusic()
             if (!existing.isPlaying) runCatching { existing.start() }
-            fadeTo(MUSIC_VOLUME, 700L, false)
+            fadeTo(MUSIC_VOLUME, 850L, false)
             return
         }
+        // Fade in the synthesized boot cue while the online soundtrack loads.
+        fadeTo(MUSIC_VOLUME, 850L, false)
         if (loading) return
         loading = true
         val request = ++generation
@@ -302,7 +306,6 @@ object ArcadeAudio {
                         }
                         player?.release()
                         player = prepared
-                        stopFallbackMusic()
                         currentTrack = track
                         playedTrackIds.add(track.id)
                         publishTrack(track)
@@ -352,24 +355,36 @@ object ArcadeAudio {
     }
 
     @Synchronized private fun fadeTo(target: Float, durationMs: Long, pauseAtEnd: Boolean) {
-        val media = player ?: return
+        val media = player
+        val fallback = fallbackPlayer
+        if (media == null && fallback == null) return
         fadeTask?.let { fadeHandler.removeCallbacks(it) }
-        val from = currentVolume
+        val mediaFrom = currentVolume
+        val fallbackFrom = fallbackVolume
+        val fallbackTarget = if (media != null) 0f else target
         val startedAt = SystemClock.uptimeMillis()
         val duration = durationMs.coerceAtLeast(1L)
         val task = object : Runnable {
             override fun run() {
                 synchronized(this@ArcadeAudio) {
-                    if (player !== media) return
+                    if (player !== media || fallbackPlayer !== fallback) return
                     val progress = ((SystemClock.uptimeMillis() - startedAt).toFloat() / duration).coerceIn(0f, 1f)
-                    val volume = from + (target - from) * progress
-                    currentVolume = volume
-                    runCatching { media.setVolume(volume, volume) }
+                    val mediaVolume = mediaFrom + (target - mediaFrom) * progress
+                    val fallbackNow = fallbackFrom + (fallbackTarget - fallbackFrom) * progress
+                    currentVolume = mediaVolume
+                    fallbackVolume = fallbackNow
+                    if (media != null) runCatching { media.setVolume(mediaVolume, mediaVolume) }
+                    if (fallback != null) runCatching { fallback.setVolume(fallbackNow) }
                     if (progress < 1f) {
                         fadeHandler.postDelayed(this, 16L)
                     } else {
                         fadeTask = null
-                        if (pauseAtEnd && target == 0f) runCatching { media.pause() }
+                        if (pauseAtEnd && target == 0f) {
+                            runCatching { media?.pause() }
+                            runCatching { fallback?.pause() }
+                        } else if (media != null && fallback != null && fallbackTarget == 0f) {
+                            stopFallbackMusic()
+                        }
                     }
                     Unit
                 }
@@ -390,6 +405,7 @@ object ArcadeAudio {
         stopFallbackMusic()
         currentTrack = null
         currentVolume = 0f
+        fallbackVolume = 0f
         trackQueue.clear()
         playedTrackIds.clear()
         shuffleCycleInitialized = false
