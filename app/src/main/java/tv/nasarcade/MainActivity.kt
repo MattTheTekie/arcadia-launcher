@@ -110,6 +110,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.navHome).setOnClickListener {
             ArcadeAudio.confirmSound()
             selectedSystem = RECENTS_CATEGORY
+            updateSortLabel()
             searchField.text.clear()
             rebuildConsoleCategories()
             filterLibrary("")
