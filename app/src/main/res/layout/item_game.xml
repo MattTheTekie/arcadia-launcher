@@ -43,6 +43,20 @@
         android:textSize="10sp"
         android:textStyle="bold"/>
     <TextView
+        android:id="@+id/favoriteToggle"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:layout_gravity="top|start"
+        android:layout_margin="7dp"
+        android:gravity="center"
+        android:background="@drawable/platform_badge"
+        android:text="☆"
+        android:textColor="#FFE27A"
+        android:textSize="25sp"
+        android:focusable="true"
+        android:clickable="true"
+        android:contentDescription="Toggle favorite"/>
+    <TextView
         android:id="@+id/gameTitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
