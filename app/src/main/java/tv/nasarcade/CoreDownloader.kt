@@ -17,6 +17,8 @@ object CoreDownloader {
         CoreOption("nestopia", "Nintendo NES — Nestopia", "nestopia"),
         CoreOption("quicknes", "Nintendo NES — QuickNES", "quicknes"),
         CoreOption("snes9x", "Super Nintendo — Snes9x", "snes9x"),
+        CoreOption("snes9x2010", "Super Nintendo — Snes9x 2010", "snes9x2010"),
+        CoreOption("snes9x2005_plus", "Super Nintendo — Snes9x 2005 Plus", "snes9x2005_plus"),
         CoreOption("gambatte", "Game Boy / Color — Gambatte", "gambatte"),
         CoreOption("sameboy", "Game Boy / Color — SameBoy", "sameboy"),
         CoreOption("mgba", "Game Boy Advance — mGBA", "mgba"),
@@ -52,7 +54,8 @@ object CoreDownloader {
         val allowed = when {
             "nintendo ds" in name || name == "nds" -> setOf("drastic", "melonds")
             "nintendo entertainment" in name || "famicom" in name || name == "nes" -> setOf("fceumm", "nestopia", "quicknes")
-            "super nintendo" in name || "super famicom" in name || name == "snes" -> setOf("snes9x")
+            "playstation 2" in name || name == "ps2" -> emptySet()
+            "super nintendo" in name || "super famicom" in name || name == "snes" -> setOf("snes9x", "snes9x2010", "snes9x2005_plus")
             "game boy advance" in name || name == "gba" -> setOf("mgba", "gpsp")
             "game boy" in name || name == "gbc" || name == "gb" -> setOf("gambatte", "sameboy")
             "nintendo 64" in name || name == "n64" -> setOf("mupen64plus_next", "parallel_n64")
