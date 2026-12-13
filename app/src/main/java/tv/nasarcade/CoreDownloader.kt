@@ -27,7 +27,6 @@ object CoreDownloader {
         CoreOption("picodrive", "Sega 32X / Sega CD — PicoDrive", "picodrive"),
         CoreOption("pcsx_rearmed", "PlayStation — PCSX ReARMed", "pcsx_rearmed"),
         CoreOption("beetle_psx", "PlayStation — Beetle PSX", "mednafen_psx"),
-        CoreOption("drastic", "Nintendo DS — DraStic (external app)", "", true),
         CoreOption("melonds", "Nintendo DS — melonDS (libretro)", "melonds"),
         CoreOption("mupen64plus_next", "Nintendo 64 — Mupen64Plus-Next", "mupen64plus_next"),
         CoreOption("parallel_n64", "Nintendo 64 — ParaLLEl N64", "parallel_n64"),
@@ -52,7 +51,7 @@ object CoreDownloader {
     fun optionsForSystem(system: String, currentCoreId: String): List<CoreOption> {
         val name = system.lowercase()
         val allowed = when {
-            "nintendo ds" in name || name == "nds" -> setOf("drastic", "melonds")
+            "nintendo ds" in name || name == "nds" -> setOf("melonds")
             "nintendo entertainment" in name || "famicom" in name || name == "nes" -> setOf("fceumm", "nestopia", "quicknes")
             "playstation 2" in name || name == "ps2" -> emptySet()
             "super nintendo" in name || "super famicom" in name || name == "snes" -> setOf("snes9x", "snes9x2010", "snes9x2005_plus")
@@ -80,7 +79,7 @@ object CoreDownloader {
     }
 
     fun installed(context: android.content.Context, coreId: String): Boolean =
-        if (coreId == "drastic") true else File(context.filesDir, "cores/" + coreId + ".so").let { it.isFile && it.length() > 0L }
+        File(context.filesDir, "cores/" + coreId + ".so").let { it.isFile && it.length() > 0L }
     fun download(context: android.content.Context, option: CoreOption): File {
         require(options.any { it == option } && !option.isExternalApp) { "This core is provided by an external emulator and cannot be downloaded here." }
         val abi = selectAbi(Build.SUPPORTED_ABIS.toList(), android.os.Process.is64Bit())
