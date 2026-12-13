@@ -1,6 +1,6 @@
 package tv.nasarcade
 
-import android.app.AlertDialog
+import androidx.appcompat.app.AlertDialog
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
@@ -30,10 +30,28 @@ class ControllerActivity : AppCompatActivity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(18, 18, 18, 18)
+            setPadding(22, 22, 22, 22)
+            setBackgroundColor(android.graphics.Color.rgb(8, 13, 22))
         }
-        status = TextView(this).apply { text = "Connect to NAS Arcade on your local Wi-Fi"; textSize = 18f }
-        val connect = Button(this).apply { text = "Connect to TV"; setOnClickListener { ArcadeAudio.uiSound(true); askConnection() } }
+        status = TextView(this).apply {
+            text = "CONNECT YOUR PHONE CONTROLLER"
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setTextColor(android.graphics.Color.rgb(224, 235, 245))
+            setPadding(18, 20, 18, 20)
+            ArcadeUi.roundedPanel(this)
+        }
+        val connect = Button(this).apply {
+            text = "Connect to TV"
+            isAllCaps = false
+            textSize = 15f
+            setTextColor(android.graphics.Color.rgb(8, 22, 28))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = 14f * resources.displayMetrics.density
+                setColor(android.graphics.Color.rgb(71, 220, 205))
+            }
+            setOnClickListener { ArcadeAudio.confirmSound(); askConnection() }
+        }
         controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = android.view.View.GONE }
         root.addView(status)
         root.addView(connect)
@@ -46,9 +64,13 @@ class ControllerActivity : AppCompatActivity() {
         val host = EditText(this).apply { hint = "TV IP address"; setSingleLine() }
         val pin = EditText(this).apply { hint = "6-digit pairing PIN"; setSingleLine(); inputType = android.text.InputType.TYPE_CLASS_NUMBER }
         layout.addView(host); layout.addView(pin)
-        AlertDialog.Builder(this).setTitle("Pair local controller").setView(layout)
-            .setPositiveButton("Connect") { _, _ -> connect(host.text.toString().trim(), pin.text.toString().trim()) }
-            .setNegativeButton("Cancel", null).show()
+        val dialog = AlertDialog.Builder(this).setTitle("PAIR CONTROLLER")
+            .setMessage("Enter the TV's local network address and the pairing PIN shown in NAS Arcade.")
+            .setView(layout)
+            .setPositiveButton("CONNECT") { _, _ -> connect(host.text.toString().trim(), pin.text.toString().trim()) }
+            .setNegativeButton("CLOSE", null).create()
+        dialog.setOnShowListener { ArcadeUi.styleDialog(dialog) }
+        dialog.show()
     }
 
     private fun connect(host: String, pin: String) {
@@ -101,7 +123,11 @@ class ControllerActivity : AppCompatActivity() {
                 isAllCaps = false
                 textSize = 13f
                 setTextColor(android.graphics.Color.rgb(238, 244, 250))
-                backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(32, 48, 66))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = 13f * resources.displayMetrics.density
+                    setColor(android.graphics.Color.rgb(27, 40, 57))
+                    setStroke((resources.displayMetrics.density).toInt().coerceAtLeast(1), android.graphics.Color.rgb(55, 75, 96))
+                }
                 minHeight = 0
                 minimumHeight = 0
                 setPadding(5, 4, 5, 4)
@@ -118,7 +144,7 @@ class ControllerActivity : AppCompatActivity() {
                 if (horizontal) 0 else LinearLayout.LayoutParams.MATCH_PARENT,
                 76,
                 if (horizontal) 1f else 0f
-            ))
+            ).apply { if (horizontal) marginEnd = (6 * resources.displayMetrics.density).toInt() })
         }
         touchButton("↑", 4, center)
         val middle = LinearLayout(this)
