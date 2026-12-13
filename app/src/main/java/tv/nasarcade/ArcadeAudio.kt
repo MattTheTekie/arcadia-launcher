@@ -109,6 +109,7 @@ object ArcadeAudio {
                                 loading = false
                                 if (!mutedForGameplay) startMusic(app)
                             }
+                            Unit
                         }
                     }
                     media = prepared
