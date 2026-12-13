@@ -345,6 +345,38 @@ showControllerPairing() }
         }
     }
 
+    private fun refreshStartButton() {
+        if (!::startButton.isInitialized) return
+        val ready = stagedRom?.isFile == true
+        val external = coreId == "drastic"
+        val installed = external || coreFile?.isFile == true
+        startButton.text = when {
+            coreStarted -> "GAME RUNNING"
+            coreStarting -> "STARTING GAME…"
+            !ready -> "LOADING GAME…"
+            !installed -> "DOWNLOAD CORE FIRST"
+            external -> "PLAY GAME IN DRASTIC"
+            else -> "PLAY GAME"
+        }
+        startButton.isEnabled = ready && installed && !coreStarted && !coreStarting
+        if (::downloadButton.isInitialized) downloadButton.isEnabled = ready && !external && !coreStarted && !coreStarting
+    }
+
+    override fun surfaceCreated(holder: SurfaceHolder) {
+        surfaceReady = holder.surface.isValid
+        startCoreIfReady()
+    }
+
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+        surfaceReady = holder.surface.isValid && width > 0 && height > 0
+        startCoreIfReady()
+    }
+
+    override fun surfaceDestroyed(holder: SurfaceHolder) {
+        surfaceReady = false
+        if (coreStarted) stopCore()
+    }
+
     /** Launch the separately installed DraStic DS emulator with the staged ROM. */
     private fun launchDrastic() {
         val rom = stagedRom
