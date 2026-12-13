@@ -42,6 +42,7 @@ class SetupActivity : AppCompatActivity() {
             typeface = Typeface.create("monospace", Typeface.BOLD)
             setTextColor(Color.rgb(63, 232, 211))
             letterSpacing = 0.12f
+            gravity = Gravity.CENTER
         }
         root.addView(title, LinearLayout.LayoutParams(-1, -2))
         root.addView(TextView(this).apply {
@@ -113,7 +114,9 @@ class SetupActivity : AppCompatActivity() {
             isFillViewport = true
             val density = resources.displayMetrics.density
             val contentWidth = minOf((720 * density).toInt(), resources.displayMetrics.widthPixels - (48 * density).toInt())
-            addView(root, android.widget.ScrollView.LayoutParams(contentWidth, -2))
+            addView(root, android.widget.ScrollView.LayoutParams(contentWidth, -2).apply {
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            })
             descendantFocusability = android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS
             isSoundEffectsEnabled = false
         }
