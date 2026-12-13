@@ -1077,18 +1077,47 @@ showControllerPairing() }
 
     private fun captureControllerKey(button: Int, label: String) {
         captureMappingFor = button
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("Map $label")
-            .setMessage("Press the button or direction on the connected controller.")
-            .setNegativeButton("Cancel", null)
-            .create()
-        mappingCaptureDialog = dialog
-        dialog.setOnKeyListener { _, keyCode, event ->
-            if (event.action == KeyEvent.ACTION_DOWN && keyCode != KeyEvent.KEYCODE_BACK) {
-                finishControllerMapping(keyCode)
-                true
-            } else false
+        // A separate Dialog window receives controller input before the Activity's
+        // dispatchKeyEvent. Intercept at the dialog itself so D-pad focus navigation
+        // cannot consume the button the player is trying to bind.
+        val dialog = object : AlertDialog(this) {
+            override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                if (captureMappingFor != null && event.action == KeyEvent.ACTION_DOWN &&
+                    event.keyCode != KeyEvent.KEYCODE_BACK) {
+                    finishControllerMapping(event.keyCode)
+                    return true
+                }
+                return super.dispatchKeyEvent(event)
+            }
+
+            override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {
+                if (captureMappingFor != null && event.action == android.view.MotionEvent.ACTION_MOVE &&
+                    (event.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK) ||
+                     event.isFromSource(android.view.InputDevice.SOURCE_GAMEPAD))) {
+                    val keyCode = when {
+                        event.getAxisValue(android.view.MotionEvent.AXIS_HAT_Y) < -0.5f ||
+                            event.getAxisValue(android.view.MotionEvent.AXIS_Y) < -0.7f -> KeyEvent.KEYCODE_DPAD_UP
+                        event.getAxisValue(android.view.MotionEvent.AXIS_HAT_Y) > 0.5f ||
+                            event.getAxisValue(android.view.MotionEvent.AXIS_Y) > 0.7f -> KeyEvent.KEYCODE_DPAD_DOWN
+                        event.getAxisValue(android.view.MotionEvent.AXIS_HAT_X) < -0.5f ||
+                            event.getAxisValue(android.view.MotionEvent.AXIS_X) < -0.7f -> KeyEvent.KEYCODE_DPAD_LEFT
+                        event.getAxisValue(android.view.MotionEvent.AXIS_HAT_X) > 0.5f ||
+                            event.getAxisValue(android.view.MotionEvent.AXIS_X) > 0.7f -> KeyEvent.KEYCODE_DPAD_RIGHT
+                        else -> null
+                    }
+                    if (keyCode != null) {
+                        finishControllerMapping(keyCode)
+                        return true
+                    }
+                }
+                return super.dispatchGenericMotionEvent(event)
+            }
+        }.apply {
+            setTitle("Map $label")
+            setMessage("Press the button or direction on the connected controller.")
+            setButton(AlertDialog.BUTTON_NEGATIVE, "Cancel") { _, _ -> dismiss() }
         }
+        mappingCaptureDialog = dialog
         dialog.setOnDismissListener {
             if (mappingCaptureDialog === dialog) {
                 mappingCaptureDialog = null
