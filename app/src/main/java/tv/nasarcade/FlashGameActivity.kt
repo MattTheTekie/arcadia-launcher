@@ -93,6 +93,11 @@ class FlashGameActivity : AppCompatActivity() {
             .show()
     }
 
+    override fun onUserLeaveHint() {
+        ArcadeAudio.stopMusic()
+        super.onUserLeaveHint()
+    }
+
     companion object {
         private const val RUFFLE_PACKAGE = "rs.ruffle"
         private const val RUFFLE_RELEASES = "https://github.com/ruffle-rs/ruffle-android/releases/latest"
