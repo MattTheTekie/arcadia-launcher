@@ -186,15 +186,19 @@ chooseStateSlot(save = false) }
 val labels = arrayOf("Off", "Light", "Medium", "Heavy")
                 val values = intArrayOf(0, 25, 55, 85)
                 val selected = values.indexOf(scanlineStrength).coerceAtLeast(0)
-                AlertDialog.Builder(this@PlayerActivity).setTitle("CRT scanline shader")
+                AlertDialog.Builder(this@PlayerActivity).setTitle("CRT DISPLAY")
+                    .setMessage("Choose the strength of the retro CRT scanline effect.")
                     .setSingleChoiceItems(labels, selected) { dialog, which ->
                         scanlineStrength = values[which]
                         getSharedPreferences("video", MODE_PRIVATE).edit()
                             .putInt("crt_scanlines", scanlineStrength).apply()
                         engine.nativeSetCrtScanlines(scanlineStrength)
-                        text = "CRT Scanlines: " + labels[which]
+                        text = "CRT DISPLAY  ·  " + labels[which]
                         dialog.dismiss()
-                    }.setNegativeButton("Cancel", null).show()
+                    }.setNegativeButton("CLOSE", null).create().also {
+                        it.setOnShowListener { ArcadeUi.styleDialog(it) }
+                        it.show()
+                    }
             }
         }
         controllerButton = Button(this).apply {
@@ -344,15 +348,6 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         root.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 5 })
         root.addView(startButton, LinearLayout.LayoutParams(-1, 66).apply { topMargin = 8; bottomMargin = 3 })
         root.addView(changeCoreButton, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(5); bottomMargin = dp(2) })
-        val controllerHint = TextView(this).apply {
-            text = "CONTROLLER: PRESS A  •  REMOTE: PRESS OK"
-            textSize = 10f
-            letterSpacing = 0.08f
-            gravity = Gravity.CENTER
-            setTextColor(Color.rgb(105, 139, 157))
-            setPadding(0, 2, 0, 8)
-        }
-        root.addView(controllerHint, LinearLayout.LayoutParams(-1, -2))
         root.addView(setupToggle, LinearLayout.LayoutParams(-1, -2))
         root.addView(controlsScroll, LinearLayout.LayoutParams(-1, (238f * resources.displayMetrics.density).toInt()))
         root.addView(surface, LinearLayout.LayoutParams(-1, 0, 1f))
