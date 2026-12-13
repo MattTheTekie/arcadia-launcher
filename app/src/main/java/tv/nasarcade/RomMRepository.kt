@@ -93,7 +93,7 @@ class RomMRepository(private val context: Context) {
         } finally { connection.disconnect() }
     }
 
-    private fun extractRomArchive(archive: File): File = RomArchive.extract(archive)
+    private fun extractRomArchive(archive: File): File = RomArchive.extract(archive, entry.fileName.substringAfterLast('.', ""))
 
     private fun request(path: String): Any {
         val connection = open(path)
