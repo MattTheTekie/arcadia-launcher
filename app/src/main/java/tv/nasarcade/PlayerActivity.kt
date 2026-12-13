@@ -438,10 +438,12 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             refreshStartButton()
             status.text = "Opening " + romTitle + " in DraStic…"
         } catch (_: android.content.ActivityNotFoundException) {
+            ArcadeAudio.startMusic(this)
             startRequested = false
             refreshStartButton()
             status.text = "DraStic is not installed. Install the DraStic Nintendo DS emulator, then press PLAY GAME again."
         } catch (e: Exception) {
+            ArcadeAudio.startMusic(this)
             startRequested = false
             refreshStartButton()
             status.text = "Could not open DraStic: " + (e.message ?: "launch failed")
