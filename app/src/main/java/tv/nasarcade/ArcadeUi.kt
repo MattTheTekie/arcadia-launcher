@@ -10,6 +10,7 @@ object ArcadeUi {
         (value * dialog.context.resources.displayMetrics.density).toInt()
 
     fun styleDialog(dialog: AlertDialog) {
+        dialog.window?.decorView?.let(::disableSoundEffectsRecursively)
         val density = dialog.context.resources.displayMetrics.density
         dialog.window?.setBackgroundDrawable(GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
@@ -32,6 +33,13 @@ object ArcadeUi {
             divider = android.graphics.drawable.ColorDrawable(Color.rgb(39, 54, 72))
             dividerHeight = dp(dialog, 1)
             setBackgroundColor(Color.TRANSPARENT)
+        }
+    }
+
+    private fun disableSoundEffectsRecursively(view: android.view.View) {
+        view.isSoundEffectsEnabled = false
+        if (view is android.view.ViewGroup) {
+            for (index in 0 until view.childCount) disableSoundEffectsRecursively(view.getChildAt(index))
         }
     }
 
