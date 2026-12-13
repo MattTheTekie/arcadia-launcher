@@ -94,9 +94,14 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         romKey = MessageDigest.getInstance("SHA-256")
             .digest(romPath.toByteArray(Charsets.UTF_8))
             .take(8).joinToString("") { "%02x".format(it) }
-        coreId = getSharedPreferences("game_cores", MODE_PRIVATE).getString(
+        val savedCore = getSharedPreferences("game_cores", MODE_PRIVATE).getString(
             romKey, RomScanner.defaultCoreFor(systemName, romPath, coreId)
         ) ?: coreId
+        // DraStic is a standalone app, not a libretro core. Migrate old DS selections to melonDS.
+        coreId = if (savedCore == "drastic") "melonds" else savedCore
+        if (savedCore == "drastic") {
+            getSharedPreferences("game_cores", MODE_PRIVATE).edit().putString(romKey, coreId).apply()
+        }
         saveFile = File(filesDir, "saves/" + baseName + "_" + romKey + ".srm")
         coreFile = File(filesDir, "cores/" + coreId + ".so")
         if (coreId == "fceumm") {
