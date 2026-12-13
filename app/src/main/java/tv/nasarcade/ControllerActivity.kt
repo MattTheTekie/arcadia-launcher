@@ -329,29 +329,29 @@ class ControllerActivity : AppCompatActivity() {
     }
 
     private fun sendLine(line: String) {
-        var failed = false
+        var failure: String? = null
         synchronized(writerLock) {
             val socket = controllerSocket
             val out = writer
             if (!connected || socket == null || out == null) return
             try {
                 if (socket.isClosed || !socket.isConnected || socket.isOutputShutdown) {
-                    failed = true
+                    failure = "TV socket is already closed"
                 } else {
                     out.write(line)
                     out.newLine()
                     out.flush()
                 }
-            } catch (_: java.io.IOException) {
-                failed = true
-            } catch (_: Exception) {
-                failed = true
+            } catch (e: java.io.IOException) {
+                failure = e.javaClass.simpleName + (e.message?.let { ": $it" } ?: "")
+            } catch (e: Exception) {
+                failure = e.javaClass.simpleName + (e.message?.let { ": $it" } ?: "")
             }
         }
-        if (failed) connectionLost()
+        failure?.let(::connectionLost)
     }
 
-    private fun connectionLost() {
+    private fun connectionLost(reason: String) {
         synchronized(writerLock) {
             if (!connected) return
             connected = false
@@ -361,7 +361,7 @@ class ControllerActivity : AppCompatActivity() {
             controllerSocket = null
         }
         runOnUiThread {
-            status.text = "Controller connection lost. Check that the TV game is still running, then reconnect."
+            status.text = "Controller connection lost ($reason). Check the TV game and network, then reconnect."
             controls.visibility = View.GONE
         }
     }
