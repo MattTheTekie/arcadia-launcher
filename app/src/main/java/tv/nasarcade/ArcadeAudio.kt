@@ -10,17 +10,25 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Launcher soundtrack sourced from nullrights.com.
- * Track: "Summer Park - 8bit tune (loop)" by Scribe.
- * Source listing: https://nullrights.com/track/c0s6f5mrta
- * License: CC0 1.0 (public domain dedication).
+ * Rotating launcher soundtrack from NullRights' public CC0 chiptune catalogue.
+ * Each catalogue entry is dedicated to CC0 1.0; downloads are cached locally.
  */
 object ArcadeAudio {
-    private const val TRACK_URL = "https://nullrights.com/download/c0s6f5mrta"
-    private const val TRACK_FILE = "nas-arcade-menu-theme.mp3"
+    private data class Track(val id: String, val title: String, val artist: String)
+
+    private val tracks = listOf(
+        Track("c0s6f5mrta", "Summer Park - 8bit tune (loop)", "Scribe"),
+        Track("zdspb89csg", "Drozerix - Computer Adventures", "Drozerix"),
+        Track("v0q3hsvhlz", "Retro", "Unknown artist"),
+        Track("9wkenesrgo", "Melodic Power Track C64 Style", "skrjablin"),
+        Track("z8qduohv73", "Melodic Adventure Theme and Rhythmic Variation C64 Style", "skrjablin")
+    )
+    private const val CATALOG_URL = "https://nullrights.com/genre/chiptune"
+    private const val DOWNLOAD_BASE = "https://nullrights.com/download/"
 
     @Volatile private var loading = false
     @Volatile private var generation = 0
+    @Volatile private var currentTrack: Track? = null
     private var player: MediaPlayer? = null
     private var tones: ToneGenerator? = null
 
@@ -30,66 +38,67 @@ object ArcadeAudio {
         val request = ++generation
         val app = context.applicationContext
         Thread({
-            var downloaded: File? = null
-            try {
-                val cache = File(app.filesDir, TRACK_FILE)
-                if (!cache.isFile || cache.length() < 16_000L) {
-                    val connection = (URL(TRACK_URL).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 15000
-                        readTimeout = 30000
-                        instanceFollowRedirects = true
-                        requestMethod = "GET"
-                        setRequestProperty("User-Agent", "NAS-Arcade/1.0 (Android TV)")
-                    }
-                    try {
-                        connection.connect()
-                        check(connection.responseCode in 200..299) { "Music server returned HTTP ${connection.responseCode}" }
-                        val temp = File(app.cacheDir, TRACK_FILE + ".part")
-                        connection.inputStream.use { input ->
-                            temp.outputStream().use { output -> input.copyTo(output) }
+            for (track in tracks.shuffled()) {
+                var media: MediaPlayer? = null
+                try {
+                    synchronized(this) { if (request != generation) return@Thread }
+                    val cache = File(app.filesDir, "nas-arcade-${track.id}.audio")
+                    if (!cache.isFile || cache.length() < 12_000L) {
+                        val connection = (URL(DOWNLOAD_BASE + track.id).openConnection() as HttpURLConnection).apply {
+                            connectTimeout = 15000
+                            readTimeout = 30000
+                            instanceFollowRedirects = true
+                            requestMethod = "GET"
+                            setRequestProperty("User-Agent", "NAS-Arcade/1.0 (Android TV)")
+                            setRequestProperty("Referer", CATALOG_URL)
                         }
-                        check(temp.length() > 16_000L) { "Downloaded soundtrack is empty or incomplete" }
-                        if (cache.exists()) cache.delete()
-                        check(temp.renameTo(cache)) { "Could not cache soundtrack" }
-                    } finally {
-                        connection.disconnect()
+                        try {
+                            connection.connect()
+                            check(connection.responseCode in 200..299) {
+                                "NullRights returned HTTP ${connection.responseCode}"
+                            }
+                            val temp = File(app.cacheDir, "nas-arcade-${track.id}.part")
+                            connection.inputStream.use { input ->
+                                temp.outputStream().use { output -> input.copyTo(output) }
+                            }
+                            check(temp.length() > 12_000L) { "Soundtrack download was incomplete" }
+                            if (cache.exists()) cache.delete()
+                            check(temp.renameTo(cache)) { "Could not cache soundtrack" }
+                        } finally {
+                            connection.disconnect()
+                        }
                     }
-                }
-                downloaded = cache
-                synchronized(this) {
-                    if (request != generation) return@Thread
-                }
-                val media = MediaPlayer()
-                media.setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .build()
-                )
-                media.setDataSource(cache.absolutePath)
-                media.isLooping = true
-                media.setVolume(0.85f, 0.85f)
-                media.setOnErrorListener { mp, _, _ ->
-                    runCatching { mp.reset(); mp.release() }
-                    synchronized(this) { if (player === mp) player = null }
-                    true
-                }
-                media.prepare()
-                synchronized(this) {
-                    if (request != generation) {
-                        media.release()
-                        return@Thread
+
+                    media = MediaPlayer().apply {
+                        setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_MEDIA)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                                .build()
+                        )
+                        setDataSource(cache.absolutePath)
+                        isLooping = true
+                        setVolume(0.78f, 0.78f)
+                        prepare()
                     }
-                    player?.release()
-                    player = media
-                    media.start()
-                    loading = false
-                }
-            } catch (_: Throwable) {
-                synchronized(this) {
-                    if (request == generation) loading = false
+                    synchronized(this) {
+                        if (request != generation) {
+                            media.release()
+                            return@Thread
+                        }
+                        player?.release()
+                        player = media
+                        currentTrack = track
+                        media.start()
+                        loading = false
+                    }
+                    return@Thread
+                } catch (_: Throwable) {
+                    runCatching { media?.release() }
+                    // Try another verified CC0 catalogue track if this endpoint is unavailable.
                 }
             }
+            synchronized(this) { if (request == generation) loading = false }
         }, "NASArcadeMusicDownload").apply { isDaemon = true; start() }
     }
 
@@ -98,6 +107,7 @@ object ArcadeAudio {
         loading = false
         runCatching { player?.stop(); player?.release() }
         player = null
+        currentTrack = null
     }
 
     @Synchronized fun uiSound(important: Boolean = false) {
