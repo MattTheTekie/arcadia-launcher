@@ -33,15 +33,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var sortButton: Button
     private lateinit var musicOverlay: TextView
     private val overlayHandler = Handler(Looper.getMainLooper())
-    private var flashpointSearchToken = 0
-    private var flashpointSearchRunnable: Runnable? = null
     private var overlayHide: Runnable? = null
     private var selectedSystem: String? = RECENTS_CATEGORY
     private var loadingOverlay: FrameLayout? = null
     private val displayLimit = 250
     private val defaultLimit = 60
     private var allGames: List<Game> = emptyList()
-    private var flashpointGames: List<Game> = emptyList()
     private val io = Executors.newSingleThreadExecutor()
     private val database by lazy { GameDatabase(this) }
     private var bootComplete = false
@@ -155,27 +152,14 @@ class MainActivity : AppCompatActivity() {
 
         val openGame: (Game) -> Unit = { game ->
             database.recordPlay(game)
-            if (game.isFlashpoint) {
-                startActivity(Intent(this, FlashpointActivity::class.java).apply {
-                    putExtra("flashpointId", game.remoteRomPath.substringAfter("flashpoint://"))
-                    putExtra("title", game.title)
-                    putExtra("developer", game.flashpointDeveloper.orEmpty())
-                    putExtra("description", game.flashpointDescription.orEmpty())
-                    putExtra("launchCommand", game.flashpointLaunchCommand.orEmpty())
-                    putExtra("gameZipUrl", game.flashpointZipUrl.orEmpty())
-                    putExtra("platform", "Flash")
-                    putExtra("tags", game.flashpointTags.orEmpty())
-                })
-            } else {
-                startActivity(Intent(this, PlayerActivity::class.java).apply {
-                    putExtra("title", game.title)
-                    putExtra("system", game.system)
-                    putExtra("romPath", game.remoteRomPath)
-                    putExtra("coreId", game.coreId)
-                    game.rommId?.let { putExtra("rommId", it) }
-                    game.rommFileName?.let { putExtra("rommFileName", it) }
-                })
-            }
+            startActivity(Intent(this, PlayerActivity::class.java).apply {
+                putExtra("title", game.title)
+                putExtra("system", game.system)
+                putExtra("romPath", game.remoteRomPath)
+                putExtra("coreId", game.coreId)
+                game.rommId?.let { putExtra("rommId", it) }
+                game.rommFileName?.let { putExtra("rommFileName", it) }
+            })
         }
         featuredAdapter = GameAdapter(
             emptyList(), openGame,
@@ -193,24 +177,13 @@ class MainActivity : AppCompatActivity() {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                 val query = s?.toString().orEmpty()
                 filterLibrary(query)
-                if (selectedSystem.equals("Flashpoint", true) || selectedSystem == ALL_CATEGORY) {
-                    flashpointSearchRunnable?.let { overlayHandler.removeCallbacks(it) }
-                    if (query.trim().isNotEmpty()) {
-                        val task = Runnable { searchFlashpoint(query, showProgress = false) }
-                        flashpointSearchRunnable = task
-                        overlayHandler.postDelayed(task, 500L)
-                    }
-                }
             }
             override fun afterTextChanged(s: Editable?) = Unit
         })
         searchField.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) {
                 val query = searchField.text.toString()
-                if (selectedSystem.equals("Flashpoint", true) ||
-                    selectedSystem == ALL_CATEGORY || selectedSystem == RECENTS_CATEGORY) {
-                    searchFlashpoint(query)
-                } else filterLibrary(query)
+                filterLibrary(query)
                 true
             } else false
         }
@@ -223,7 +196,6 @@ class MainActivity : AppCompatActivity() {
 
         updateSortLabel()
         allGames = runCatching { database.allGames() }.getOrDefault(emptyList())
-        flashpointGames = runCatching { database.allFlashpointGames() }.getOrDefault(emptyList())
         if (allGames.isNotEmpty()) {
             updateShelves(allGames)
             status.text = "${allGames.size} games saved on this device • checking sources…"
@@ -293,22 +265,18 @@ class MainActivity : AppCompatActivity() {
 
     private fun filterLibrary(rawQuery: String) {
         val query = rawQuery.trim()
-        val flashMode = selectedSystem.equals("Flashpoint", true)
         val base = when {
-            flashMode -> flashpointGames
             selectedSystem == FAVORITES_CATEGORY -> database.favoriteGames()
             selectedSystem == RECENTS_CATEGORY && query.isBlank() -> database.recentlyPlayed(defaultLimit)
             selectedSystem == RECENTS_CATEGORY && query.isNotBlank() -> allGames
-            selectedSystem == ALL_CATEGORY || selectedSystem == null -> (allGames + flashpointGames)
-                .distinctBy { it.remoteRomPath }
+            selectedSystem == ALL_CATEGORY || selectedSystem == null -> allGames
             else -> allGames.filter { it.system.equals(selectedSystem, true) }
         }
         val terms = query.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
         val matches = if (terms.isEmpty()) base else base.filter { game ->
             val searchable = listOf(
                 game.title, game.system, game.coreId, game.remoteRomPath,
-                game.rommFileName.orEmpty(), game.flashpointDeveloper.orEmpty(),
-                game.flashpointTags.orEmpty(), game.flashpointDescription.orEmpty()
+                game.rommFileName.orEmpty()
             ).joinToString(" ").lowercase()
             terms.all { searchable.contains(it) }
         }
@@ -323,8 +291,6 @@ class MainActivity : AppCompatActivity() {
         val limited = if (query.isNotBlank()) sorted.take(displayLimit) else sorted
         featuredAdapter.submit(limited)
         status.text = when {
-            flashMode && query.isBlank() -> "${limited.size} Flashpoint games • search the archive for more"
-            flashMode -> "${limited.size} results for “$query”"
             selectedSystem == RECENTS_CATEGORY && query.isBlank() && limited.isEmpty() -> "NO RECENT GAMES YET • PLAY A GAME TO SEE IT HERE"
             selectedSystem == RECENTS_CATEGORY && query.isBlank() -> "RECENTLY PLAYED • ${limited.size} games"
             selectedSystem == FAVORITES_CATEGORY && query.isBlank() -> "FAVORITES • ${limited.size} games"
@@ -424,31 +390,6 @@ class MainActivity : AppCompatActivity() {
         }.start()
     }
 
-    private fun searchFlashpoint(rawQuery: String, showProgress: Boolean = true) {
-        val token = ++flashpointSearchToken
-        if (showProgress) {
-            status.text = "Searching the Flashpoint archive…"
-            showLoading("SEARCHING FLASHPOINT…")
-        }
-        io.execute {
-            val result = runCatching { FlashpointCatalog.search(rawQuery) }
-            runOnUiThread {
-                if (token != flashpointSearchToken) return@runOnUiThread
-                if (showProgress) hideLoading()
-                if (result.isSuccess) {
-                    val found = result.getOrDefault(emptyList())
-                    runCatching { database.upsertFlashpoint(found) }
-                    flashpointGames = runCatching { database.allFlashpointGames() }.getOrDefault(found)
-                    rebuildConsoleCategories()
-                    filterLibrary(rawQuery)
-                    if (flashpointGames.isEmpty()) status.text = "No playable Flash entries matched that search."
-                } else {
-                    status.text = "Flashpoint search failed: ${result.exceptionOrNull()?.message ?: "network error"}"
-                }
-            }
-        }
-    }
-
     private fun updateSortLabel() {
         val mode = if (sortDescending) "Z–A" else "A–Z"
         sortButton.text = ""
@@ -483,19 +424,17 @@ class MainActivity : AppCompatActivity() {
             .filter { it.isNotEmpty() }
             .groupingBy { it.lowercase() }
             .eachCount()
-        val systems = (allGames.map { it.system.trim() } + "Flashpoint")
+        val systems = allGames.map { it.system.trim() }
             .filter { it.isNotEmpty() }
             .distinctBy { it.lowercase() }
             .sortedBy { it.lowercase() }
-        val categories = listOf(RECENTS_CATEGORY, FAVORITES_CATEGORY, ALL_CATEGORY, "Flashpoint") +
-            systems.filterNot { it.equals("Flashpoint", true) }
+        val categories = listOf(RECENTS_CATEGORY, FAVORITES_CATEGORY, ALL_CATEGORY) + systems
         categoryRow.removeAllViews()
         categories.forEach { system ->
             val count = when (system) {
                 RECENTS_CATEGORY -> database.recentlyPlayed(defaultLimit).size
                 FAVORITES_CATEGORY -> database.favoriteGames().size
-                ALL_CATEGORY -> (allGames + flashpointGames).distinctBy { it.remoteRomPath }.size
-                "Flashpoint" -> flashpointGames.size
+                ALL_CATEGORY -> allGames.size
                 else -> systemCounts[system.lowercase()] ?: 0
             }
             val label = when (system) {
@@ -541,9 +480,7 @@ class MainActivity : AppCompatActivity() {
                     rebuildConsoleCategories()
                     val focusIndex = categories.indexOf(system)
                     categoryRow.post { categoryRow.getChildAt(focusIndex)?.requestFocus() }
-                    if (system.equals("Flashpoint", true) && flashpointGames.isEmpty()) {
-                        searchFlashpoint(searchField.text.toString())
-                    } else filterLibrary(searchField.text.toString())
+                    filterLibrary(searchField.text.toString())
                 }
             }
             categoryRow.addView(button, LinearLayout.LayoutParams(
@@ -555,7 +492,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun scanLibrary() {
         status.text = "Refreshing connected libraries…"
-        showLoading("LOADING GAME LIBRARY & FLASHPOINT…")
+        showLoading("LOADING GAME LIBRARY…")
         io.execute {
             val errors = mutableListOf<String>()
             val prefs = getSharedPreferences("smb", MODE_PRIVATE)
@@ -577,21 +514,10 @@ class MainActivity : AppCompatActivity() {
             runCatching { if (rommGames != null) database.replaceSource("romm", rommGames) }
                 .onFailure { errors += "RomM catalog: ${it.message ?: "database error"}" }
 
-            // Fetch the default Flashpoint/Flash catalog on startup and keep the last
-            // successful cache if the archive is temporarily unavailable.
-            runCatching { FlashpointCatalog.search("") }
-                .onSuccess { games ->
-                    runCatching { database.upsertFlashpoint(games) }
-                        .onFailure { errors += "Flashpoint cache: ${it.message ?: "database error"}" }
-                }
-                .onFailure { errors += "Flashpoint: ${it.message ?: "network error"}" }
-
             val cached = runCatching { database.allGames() }.getOrDefault(allGames)
-            val cachedFlashpoint = runCatching { database.allFlashpointGames() }.getOrDefault(flashpointGames)
             runOnUiThread {
                 hideLoading()
                 allGames = cached
-                flashpointGames = cachedFlashpoint
                 rebuildConsoleCategories()
                 filterLibrary(searchField.text.toString())
                 status.text = when {
@@ -612,7 +538,6 @@ class MainActivity : AppCompatActivity() {
         ArcadeAudio.startMusic(this)
         if (::categoryRow.isInitialized && ::searchField.isInitialized) {
             allGames = runCatching { database.allGames() }.getOrDefault(allGames)
-            flashpointGames = runCatching { database.allFlashpointGames() }.getOrDefault(flashpointGames)
             rebuildConsoleCategories()
             filterLibrary(searchField.text.toString())
         }
