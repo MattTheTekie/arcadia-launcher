@@ -77,6 +77,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         smb = SmbRepository(this)
         engine = LibretroEngine()
         romTitle = intent.getStringExtra("title") ?: "Game"
