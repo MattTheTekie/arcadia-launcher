@@ -91,12 +91,26 @@ class FlashGameActivity : AppCompatActivity() {
 
     private fun sendMouse(action: Int, button: Int) {
         if (!::web.isInitialized) return
-        val now = android.os.SystemClock.uptimeMillis()
-        val event = MotionEvent.obtain(now, now, action, pointerX, pointerY, 0).apply {
-            source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+        val type = when (action) {
+            MotionEvent.ACTION_DOWN -> "mousedown"
+            MotionEvent.ACTION_UP -> "mouseup"
+            else -> "mousemove"
         }
-        web.dispatchTouchEvent(event)
-        event.recycle()
+        val buttonIndex = when (button) {
+            MotionEvent.BUTTON_SECONDARY -> 2
+            MotionEvent.BUTTON_TERTIARY -> 1
+            else -> 0
+        }
+        val buttons = (if (leftHeld) 1 else 0) or
+            (if (middleHeld) 4 else 0) or (if (rightHeld) 2 else 0)
+        val x = pointerX.coerceIn(0f, web.width.toFloat())
+        val y = pointerY.coerceIn(0f, web.height.toFloat())
+        // Dispatch real DOM mouse events to the Ruffle canvas; touchscreen events
+        // are not interpreted as mouse clicks by many Flash titles.
+        val script = "(function(){const x=$x,y=$y;const target=document.elementFromPoint(x,y)||document.body;" +
+            "target.dispatchEvent(new MouseEvent('$type',{bubbles:true,cancelable:true,view:window," +
+            "clientX:x,clientY:y,button:$buttonIndex,buttons:$buttons}));})();"
+        web.evaluateJavascript(script, null)
     }
 
     private fun sendClickDown(button: Int) {
@@ -130,9 +144,15 @@ class FlashGameActivity : AppCompatActivity() {
             pointerX = (pointerX + x * speed * elapsed / 16f).coerceIn(0f, (web.width - 2).coerceAtLeast(1).toFloat())
             pointerY = (pointerY + y * speed * elapsed / 16f).coerceIn(0f, (web.height - 2).coerceAtLeast(1).toFloat())
             updatePointer()
-            if (leftHeld) sendMouse(MotionEvent.ACTION_MOVE, MotionEvent.BUTTON_PRIMARY)
-            else if (rightHeld) sendMouse(MotionEvent.ACTION_MOVE, MotionEvent.BUTTON_SECONDARY)
-            else if (middleHeld) sendMouse(MotionEvent.ACTION_MOVE, MotionEvent.BUTTON_TERTIARY)
+            sendMouse(
+                MotionEvent.ACTION_MOVE,
+                when {
+                    leftHeld -> MotionEvent.BUTTON_PRIMARY
+                    rightHeld -> MotionEvent.BUTTON_SECONDARY
+                    middleHeld -> MotionEvent.BUTTON_TERTIARY
+                    else -> 0
+                }
+            )
             val rx = event.getAxisValue(MotionEvent.AXIS_RX).takeIf { kotlin.math.abs(it) > 0.01f }
                 ?: event.getAxisValue(MotionEvent.AXIS_Z)
             val ry = event.getAxisValue(MotionEvent.AXIS_RY).takeIf { kotlin.math.abs(it) > 0.01f }
