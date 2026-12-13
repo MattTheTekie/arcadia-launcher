@@ -3,5 +3,7 @@
     <cache-path name="staged_roms" path="."/>
     <files-path name="drastic_roms" path="drastic/"/>
     <external-files-path name="external_downloads" path="Download/NAS Arcade/"/>
+    <!-- Pre-Android 10 DraStic handoff writes to shared-storage /DraStic/. -->
+    <external-path name="drastic_shared_storage" path="DraStic/"/>
     <files-path name="flashpoint_games" path="flashpoint/"/>
 </paths>
