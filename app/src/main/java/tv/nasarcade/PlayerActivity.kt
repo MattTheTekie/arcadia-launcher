@@ -819,6 +819,9 @@ showControllerPairing() }
                     },
                     onAnalog = { port, stick, axis, value ->
                         if (coreStarted) engine.nativeSetAnalog(port, stick, axis, value)
+                    },
+                    onPointer = { port, x, y, pressed ->
+                        if (coreStarted) engine.nativeSetPointer(port, x, y, pressed)
                     }
                 ).also { it.start() }
             }
