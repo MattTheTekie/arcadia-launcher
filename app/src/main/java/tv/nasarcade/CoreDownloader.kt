@@ -10,20 +10,28 @@ import java.util.zip.ZipInputStream
 
 /** Downloads known official Android libretro core builds from the Libretro buildbot. */
 object CoreDownloader {
-    data class CoreOption(val id: String, val title: String, val buildbotSlug: String)
+    data class CoreOption(val id: String, val title: String, val buildbotSlug: String, val external: Boolean = false)
 
     private val options = listOf(
         CoreOption("fceumm", "Nintendo NES — FCEUmm", "fceumm"),
+        CoreOption("nestopia", "Nintendo NES — Nestopia", "nestopia"),
+        CoreOption("quicknes", "Nintendo NES — QuickNES", "quicknes"),
         CoreOption("snes9x", "Super Nintendo — Snes9x", "snes9x"),
         CoreOption("gambatte", "Game Boy / Color — Gambatte", "gambatte"),
+        CoreOption("sameboy", "Game Boy / Color — SameBoy", "sameboy"),
         CoreOption("mgba", "Game Boy Advance — mGBA", "mgba"),
+        CoreOption("gpsp", "Game Boy Advance — gpSP", "gpsp"),
         CoreOption("genesis_plus_gx", "Mega Drive / Master System — Genesis Plus GX", "genesis_plus_gx"),
         CoreOption("picodrive", "Sega 32X / Sega CD — PicoDrive", "picodrive"),
         CoreOption("pcsx_rearmed", "PlayStation — PCSX ReARMed", "pcsx_rearmed"),
-        CoreOption("melonds", "Nintendo DS — melonDS", "melonds"),
+        CoreOption("beetle_psx", "PlayStation — Beetle PSX", "mednafen_psx"),
+        CoreOption("drastic", "Nintendo DS — DraStic (external app)", "", true),
+        CoreOption("melonds", "Nintendo DS — melonDS (libretro)", "melonds"),
         CoreOption("mupen64plus_next", "Nintendo 64 — Mupen64Plus-Next", "mupen64plus_next"),
+        CoreOption("parallel_n64", "Nintendo 64 — ParaLLEl N64", "parallel_n64"),
         CoreOption("mednafen_vb", "Nintendo Virtual Boy — Beetle VB", "mednafen_vb"),
         CoreOption("stella", "Atari 2600 — Stella", "stella"),
+        CoreOption("stella2014", "Atari 2600 — Stella 2014", "stella2014"),
         CoreOption("atari800", "Atari 5200 — Atari800", "atari800"),
         CoreOption("prosystem", "Atari 7800 — ProSystem", "prosystem"),
         CoreOption("handy", "Atari Lynx — Handy", "handy"),
@@ -37,12 +45,44 @@ object CoreDownloader {
     )
 
     fun all(): List<CoreOption> = options
-    fun optionsFor(coreId: String): List<CoreOption> = options.sortedBy { if (it.id == coreId) 0 else 1 }
+
+    /** Only show cores that are valid for the selected console family. */
+    fun optionsForSystem(system: String, currentCoreId: String): List<CoreOption> {
+        val name = system.lowercase()
+        val allowed = when {
+            "nintendo ds" in name || name == "nds" -> setOf("drastic", "melonds")
+            "nintendo entertainment" in name || "famicom" in name || name == "nes" -> setOf("fceumm", "nestopia", "quicknes")
+            "super nintendo" in name || "super famicom" in name || name == "snes" -> setOf("snes9x")
+            "game boy advance" in name || name == "gba" -> setOf("mgba", "gpsp")
+            "game boy" in name || name == "gbc" || name == "gb" -> setOf("gambatte", "sameboy")
+            "nintendo 64" in name || name == "n64" -> setOf("mupen64plus_next", "parallel_n64")
+            "mega drive" in name || "genesis" in name || "master system" in name || "game gear" in name -> setOf("genesis_plus_gx", "picodrive")
+            "32x" in name || "sega cd" in name -> setOf("picodrive")
+            "playstation portable" in name || name == "psp" -> setOf("ppsspp")
+            "playstation" in name || name == "psx" || name == "ps1" -> setOf("pcsx_rearmed", "beetle_psx")
+            "atari 2600" in name -> setOf("stella", "stella2014")
+            "atari 5200" in name -> setOf("atari800")
+            "atari 7800" in name -> setOf("prosystem")
+            "atari lynx" in name -> setOf("handy")
+            "atari jaguar" in name -> setOf("virtualjaguar")
+            "virtual boy" in name -> setOf("mednafen_vb")
+            "dreamcast" in name -> setOf("flycast")
+            "pc engine" in name || "turbografx" in name || "supergrafx" in name -> setOf("beetle_pce_fast")
+            "commodore 64" in name || name == "c64" -> setOf("vice_x64")
+            "amiga" in name -> setOf("puae")
+            "spectrum" in name -> setOf("fuse")
+            else -> if (options.any { it.id == currentCoreId }) setOf(currentCoreId) else emptySet()
+        }
+        return options.filter { it.id in allowed }.sortedBy { if (it.id == currentCoreId) 0 else 1 }
+    }
+
+    fun installed(context: android.content.Context, coreId: String): Boolean =
+        if (coreId == "drastic") true else File(context.filesDir, "cores/" + coreId + ".so").let { it.isFile && it.length() > 0L }
     fun installed(context: android.content.Context, coreId: String): Boolean =
         File(context.filesDir, "cores/" + coreId + ".so").let { it.isFile && it.length() > 0L }
 
     fun download(context: android.content.Context, option: CoreOption): File {
-        require(options.any { it == option }) { "Unknown core selection." }
+        require(options.any { it == option } && !option.external) { "This core is provided by an external emulator and cannot be downloaded here." }
         val abi = selectAbi(Build.SUPPORTED_ABIS.toList(), android.os.Process.is64Bit())
             ?: throw IllegalStateException("This Android app ABI is not supported by the Libretro buildbot.")
         val archiveUrl = "https://buildbot.libretro.com/nightly/android/latest/" + abi + "/" + option.buildbotSlug + "_libretro_android.so.zip"
