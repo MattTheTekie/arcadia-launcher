@@ -353,7 +353,7 @@ object ArcadeAudio {
                 val envelope = minOf(1.0, i / (sampleRate * 0.006)) *
                     minOf(1.0, (count - i).toDouble() / (sampleRate * 0.022))
                 val wave = kotlin.math.sin(phase) * 0.72 + kotlin.math.sin(phase * 2.0) * 0.18
-                pcm[i] = (wave * envelope * 5200.0).toInt().toShort()
+                pcm[i] = (wave * envelope * 15000.0).toInt().coerceIn(-32768, 32767).toShort()
             }
             val audio = AudioTrack.Builder()
                 .setAudioAttributes(AudioAttributes.Builder()
