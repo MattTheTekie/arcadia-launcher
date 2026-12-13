@@ -435,12 +435,61 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         }
     }
 
+    private fun refreshCoreControls() {
+        if (!::downloadButton.isInitialized) return
+        val external = coreId == "drastic"
+        downloadButton.text = if (external) "DRASTIC SELECTED" else if (coreFile?.isFile == true) "REINSTALL CORE" else "DOWNLOAD CORE"
+        downloadButton.isEnabled = stagedRom?.isFile == true && !external && !coreStarting && !coreStarted
+        installButton.isEnabled = stagedRom?.isFile == true && !external && !coreStarted
+        changeCoreButton.isEnabled = !coreStarted && !coreStarting
+    }
+
+    private fun chooseCoreSelection() {
+        if (coreStarted || coreStarting) {
+            status.text = "Stop the game before changing its emulator."
+            return
+        }
+        val choices = CoreDownloader.optionsForSystem(systemName, coreId)
+        if (choices.isEmpty()) {
+            status.text = "No downloadable core is currently configured for $systemName. You can import a compatible core file."
+            return
+        }
+        val labels = choices.map { option ->
+            when {
+                option.external -> option.title + if (option.id == coreId) "  •  CURRENT" else ""
+                option.id == coreId -> option.title + "  •  CURRENT"
+                CoreDownloader.installed(this, option.id) -> option.title + "  •  INSTALLED"
+                else -> option.title
+            }
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Choose emulator • $systemName")
+            .setItems(labels) { _, which ->
+                val selected = choices[which]
+                coreId = selected.id
+                coreFile = File(filesDir, "cores/" + coreId + ".so")
+                getSharedPreferences("game_cores", MODE_PRIVATE).edit().putString(romKey, coreId).apply()
+                startRequested = false
+                status.text = if (coreId == "drastic") {
+                    "DraStic selected. PLAY GAME will open the installed Nintendo DS emulator."
+                } else if (coreFile?.isFile == true) {
+                    selected.title + " selected and installed. Press PLAY GAME when ready."
+                } else {
+                    selected.title + " selected. Download this core before playing."
+                }
+                refreshCoreControls()
+                refreshStartButton()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     private fun chooseCoreDownload() {
         if (coreStarted) {
             status.text = "Stop the current game before changing its core."
             return
         }
-        val choices = CoreDownloader.optionsFor(coreId)
+        val choices = CoreDownloader.optionsForSystem(systemName, coreId).filterNot { it.external }
         val labels = choices.map { option ->
             option.title + if (CoreDownloader.installed(this, option.id)) " (Installed)" else ""
         }.toTypedArray()
@@ -478,6 +527,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                             installButton.isEnabled = false
                             status.text = if (startRequested) "Core installed. Starting " + romTitle + "…"
                                 else selected.title + " installed. Press Start Game when ready."
+                            refreshCoreControls()
                             refreshStartButton()
                             if (startRequested) startCoreIfReady()
                         }
@@ -595,8 +645,10 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
 
     private fun refreshStartButton() {
         if (!::startButton.isInitialized) return
+        startButton.text = if (coreId == "drastic") "▶  PLAY IN DRASTIC" else "▶  PLAY GAME"
         startButton.isEnabled = stagedRom?.isFile == true &&
             !coreStarted && !coreStarting && !startRequested
+        if (::changeCoreButton.isInitialized) refreshCoreControls()
     }
 
     private fun startCoreIfReady() {
