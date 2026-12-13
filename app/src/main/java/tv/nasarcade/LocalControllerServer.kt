@@ -33,6 +33,7 @@ class LocalControllerServer(
                     try {
                         val socket = server?.accept() ?: break
                         socket.tcpNoDelay = true
+                        socket.keepAlive = true
                         Thread({ handle(socket) }, "NAS-Controller-Client").start()
                     } catch (_: Exception) {
                         if (alive.get()) continue else break
@@ -91,20 +92,20 @@ class LocalControllerServer(
                         parts.size == 3 && parts[0] == "B" -> {
                             val button = parts[1].toIntOrNull() ?: continue
                             val down = when (parts[2]) { "1" -> true; "0" -> false; else -> continue }
-                            if (button in 0..RETRO_BUTTON_MAX) onButton(assigned, button, down)
+                            if (button in 0..RETRO_BUTTON_MAX) runCatching { onButton(assigned, button, down) }
                         }
                         parts.size == 4 && parts[0] == "A" -> {
                             val stick = parts[1].toIntOrNull() ?: continue
                             val axis = parts[2].toIntOrNull() ?: continue
                             val value = parts[3].toIntOrNull() ?: continue
                             if (stick in 0..1 && axis in 0..1)
-                                onAnalog(assigned, stick, axis, value.coerceIn(-32767, 32767))
+                                runCatching { onAnalog(assigned, stick, axis, value.coerceIn(-32767, 32767)) }
                         }
                         parts.size == 4 && parts[0] == "P" -> {
                             val x = parts[1].toIntOrNull() ?: continue
                             val y = parts[2].toIntOrNull() ?: continue
                             val pressed = when (parts[3]) { "1" -> true; "0" -> false; else -> continue }
-                            onPointer(assigned, x.coerceIn(-32768, 32767), y.coerceIn(-32768, 32767), pressed)
+                            runCatching { onPointer(assigned, x.coerceIn(-32768, 32767), y.coerceIn(-32768, 32767), pressed) }
                         }
                     }
                 }
@@ -117,9 +118,9 @@ class LocalControllerServer(
                 if (clients[assigned] === Thread.currentThread()) {
                     clients.remove(assigned)
                     sockets.remove(assigned)
-                    for (button in 0..RETRO_BUTTON_MAX) onButton(assigned, button, false)
-                    for (stick in 0..1) for (axis in 0..1) onAnalog(assigned, stick, axis, 0)
-                    onPointer(assigned, 0, 0, false)
+                    for (button in 0..RETRO_BUTTON_MAX) runCatching { onButton(assigned, button, false) }
+                    for (stick in 0..1) for (axis in 0..1) runCatching { onAnalog(assigned, stick, axis, 0) }
+                    runCatching { onPointer(assigned, 0, 0, false) }
                 }
             }
         }
@@ -134,9 +135,9 @@ class LocalControllerServer(
             sockets.clear()
             clients.clear()
             activePorts.forEach { port ->
-                for (button in 0..RETRO_BUTTON_MAX) onButton(port, button, false)
-                for (stick in 0..1) for (axis in 0..1) onAnalog(port, stick, axis, 0)
-                onPointer(port, 0, 0, false)
+                for (button in 0..RETRO_BUTTON_MAX) runCatching { onButton(port, button, false) }
+                for (stick in 0..1) for (axis in 0..1) runCatching { onAnalog(port, stick, axis, 0) }
+                runCatching { onPointer(port, 0, 0, false) }
             }
         }
     }
