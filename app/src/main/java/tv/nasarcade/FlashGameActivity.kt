@@ -1,202 +1,100 @@
 package tv.nasarcade
 
-import android.graphics.Color
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
-import android.view.Gravity
-import android.view.KeyEvent
-import android.view.MotionEvent
-import android.view.View
 import android.view.WindowManager
-import android.webkit.WebChromeClient
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.widget.FrameLayout
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
 import java.io.File
 
+/**
+ * Hands Flashpoint SWFs to the official native Ruffle Android application.
+ *
+ * Ruffle Android is currently distributed as an application rather than an embeddable
+ * Android library, so we use its documented ACTION_VIEW/content-URI entry point instead
+ * of silently falling back to a browser/WebView player.
+ */
 class FlashGameActivity : AppCompatActivity() {
-    private lateinit var web: WebView
-    private lateinit var pointer: TextView
-    private var pointerX = 0f
-    private var pointerY = 0f
-    private var leftHeld = false
-    private var rightHeld = false
-    private var middleHeld = false
-    private var slowPointer = false
-    private var lastMove = 0L
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val title = intent.getStringExtra("title") ?: "Flash Game"
-        val path = intent.getStringExtra("swfPath") ?: run { finish(); return }
-        val swf = File(path)
-        if (!swf.isFile) { finish(); return }
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
-        web = WebView(this).apply {
-            setBackgroundColor(Color.BLACK)
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.allowFileAccess = true
-            settings.allowContentAccess = true
-            settings.allowFileAccessFromFileURLs = true
-            settings.allowUniversalAccessFromFileURLs = true
-            settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-            webChromeClient = WebChromeClient()
-            isFocusable = true
-            isFocusableInTouchMode = true
+
+        val path = intent.getStringExtra("swfPath")
+        val swf = path?.let(::File)
+        if (swf == null || !swf.isFile) {
+            showMessage("Flash game file is missing. Return to Flashpoint and download it again.")
+            return
         }
-        root.addView(web, FrameLayout.LayoutParams(-1, -1))
-        pointer = TextView(this).apply {
-            text = "●"
-            textSize = 23f
-            setTextColor(Color.rgb(63, 232, 211))
-            setShadowLayer(5f, 1f, 1f, Color.BLACK)
-            isClickable = false
+
+        if (Build.VERSION.SDK_INT < 26) {
+            showMessage("The native Ruffle Android app requires Android 8.0 or newer. This device cannot run the native player.")
+            return
         }
-        root.addView(pointer, FrameLayout.LayoutParams(-2, -2).apply {
-            gravity = Gravity.TOP or Gravity.START
-        })
-        setContentView(root)
-        pointer.post {
-            pointerX = web.width / 2f
-            pointerY = web.height / 2f
-            updatePointer()
+
+        val uri = runCatching {
+            FileProvider.getUriForFile(this, "$packageName.files", swf)
+        }.getOrElse {
+            showMessage("NAS Arcade could not share this Flash game with Ruffle: ${it.message ?: "file access error"}")
+            return
         }
-        val base = swf.parentFile?.toURI()?.toString() ?: "file:///"
-        val safeSwfName = swf.name.replace("\\", "").replace("\"", "")
-        val html = """
-            <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-            <style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}#game{width:100%;height:100%;display:flex;align-items:center;justify-content:center}</style>
-            <script src="https://unpkg.com/@ruffle-rs/ruffle"></script></head>
-            <body><div id="game"></div><script>
-            window.RufflePlayer=window.RufflePlayer||{};
-            window.addEventListener("load",function(){
-              const r=window.RufflePlayer.newest();
-              const p=r.createPlayer(); p.style.width="100%";p.style.height="100%";
-              document.getElementById("game").appendChild(p);
-              p.load({url:"${safeSwfName}"});
-            });
-            </script></body></html>
-        """.trimIndent()
-        web.loadDataWithBaseURL(base, html, "text/html", "UTF-8", null)
-        web.requestFocus()
+
+        val launch = Intent(Intent.ACTION_VIEW).apply {
+            setPackage(RUFFLE_PACKAGE)
+            setDataAndType(uri, "application/x-shockwave-flash")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            startActivity(launch)
+            finish()
+        } catch (_: ActivityNotFoundException) {
+            showInstallPrompt()
+        } catch (e: Exception) {
+            showMessage("Could not open the native Ruffle player: ${e.message ?: "launch failed"}")
+        }
     }
 
-    private fun updatePointer() {
-        pointer.translationX = pointerX
-        pointer.translationY = pointerY
-    }
-
-    private fun sendMouse(action: Int, button: Int) {
-        if (!::web.isInitialized) return
-        val type = when (action) {
-            MotionEvent.ACTION_DOWN -> "mousedown"
-            MotionEvent.ACTION_UP -> "mouseup"
-            else -> "mousemove"
-        }
-        val buttonIndex = when (button) {
-            MotionEvent.BUTTON_SECONDARY -> 2
-            MotionEvent.BUTTON_TERTIARY -> 1
-            else -> 0
-        }
-        val buttons = (if (leftHeld) 1 else 0) or
-            (if (middleHeld) 4 else 0) or (if (rightHeld) 2 else 0)
-        val x = pointerX.coerceIn(0f, web.width.toFloat())
-        val y = pointerY.coerceIn(0f, web.height.toFloat())
-        // Dispatch real DOM mouse events to the Ruffle canvas; touchscreen events
-        // are not interpreted as mouse clicks by many Flash titles.
-        val script = "(function(){const x=$x,y=$y;const target=document.elementFromPoint(x,y)||document.body;" +
-            "target.dispatchEvent(new MouseEvent('$type',{bubbles:true,cancelable:true,view:window," +
-            "clientX:x,clientY:y,button:$buttonIndex,buttons:$buttons}));})();"
-        web.evaluateJavascript(script, null)
-    }
-
-    private fun sendClickDown(button: Int) {
-        when (button) {
-            MotionEvent.BUTTON_PRIMARY -> leftHeld = true
-            MotionEvent.BUTTON_SECONDARY -> rightHeld = true
-            MotionEvent.BUTTON_TERTIARY -> middleHeld = true
-        }
-        sendMouse(MotionEvent.ACTION_DOWN, button)
-    }
-
-    private fun sendClickUp(button: Int) {
-        when (button) {
-            MotionEvent.BUTTON_PRIMARY -> leftHeld = false
-            MotionEvent.BUTTON_SECONDARY -> rightHeld = false
-            MotionEvent.BUTTON_TERTIARY -> middleHeld = false
-        }
-        sendMouse(MotionEvent.ACTION_UP, button)
-    }
-
-    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
-        if (event.action == MotionEvent.ACTION_MOVE &&
-            (event.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK) ||
-             event.isFromSource(android.view.InputDevice.SOURCE_GAMEPAD))) {
-            val now = android.os.SystemClock.uptimeMillis()
-            val elapsed = if (lastMove == 0L) 16L else (now - lastMove).coerceIn(8L, 50L)
-            lastMove = now
-            val speed = if (slowPointer) 7f else 15f
-            val x = event.getAxisValue(MotionEvent.AXIS_X)
-            val y = event.getAxisValue(MotionEvent.AXIS_Y)
-            pointerX = (pointerX + x * speed * elapsed / 16f).coerceIn(0f, (web.width - 2).coerceAtLeast(1).toFloat())
-            pointerY = (pointerY + y * speed * elapsed / 16f).coerceIn(0f, (web.height - 2).coerceAtLeast(1).toFloat())
-            updatePointer()
-            sendMouse(
-                MotionEvent.ACTION_MOVE,
-                when {
-                    leftHeld -> MotionEvent.BUTTON_PRIMARY
-                    rightHeld -> MotionEvent.BUTTON_SECONDARY
-                    middleHeld -> MotionEvent.BUTTON_TERTIARY
-                    else -> 0
-                }
+    private fun showInstallPrompt() {
+        AlertDialog.Builder(this)
+            .setTitle("Native Ruffle is not installed")
+            .setMessage(
+                "NAS Arcade now sends Flashpoint games to the official native Ruffle Android player. " +
+                    "Install Ruffle, then open this Flashpoint game again. The browser-based player is no longer used."
             )
-            val rx = event.getAxisValue(MotionEvent.AXIS_RX).takeIf { kotlin.math.abs(it) > 0.01f }
-                ?: event.getAxisValue(MotionEvent.AXIS_Z)
-            val ry = event.getAxisValue(MotionEvent.AXIS_RY).takeIf { kotlin.math.abs(it) > 0.01f }
-                ?: event.getAxisValue(MotionEvent.AXIS_RZ)
-            if (kotlin.math.abs(rx) > 0.15f || kotlin.math.abs(ry) > 0.15f) {
-                web.scrollBy((rx * 18f).toInt(), (ry * 18f).toInt())
+            .setPositiveButton("GET RUFFLE") { _, _ ->
+                runCatching {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RUFFLE_RELEASES)))
+                }
+                finish()
             }
-            return true
-        }
-        return super.onGenericMotionEvent(event)
+            .setNegativeButton("CLOSE") { _, _ -> finish() }
+            .setOnCancelListener { finish() }
+            .show()
     }
 
-    private fun mappedMouseButton(code: Int): Int? = when (code) {
-        KeyEvent.KEYCODE_BUTTON_R1 -> MotionEvent.BUTTON_PRIMARY
-        KeyEvent.KEYCODE_BUTTON_L1 -> MotionEvent.BUTTON_SECONDARY
-        KeyEvent.KEYCODE_BUTTON_THUMBR -> MotionEvent.BUTTON_TERTIARY
-        else -> null
+    private fun showMessage(message: String) {
+        setContentView(TextView(this).apply {
+            text = message
+            textSize = 16f
+            setTextColor(android.graphics.Color.WHITE)
+            gravity = android.view.Gravity.CENTER
+            setPadding(28, 24, 28, 24)
+            setBackgroundColor(android.graphics.Color.rgb(7, 10, 18))
+        })
+        AlertDialog.Builder(this)
+            .setTitle("Flashpoint playback")
+            .setMessage(message)
+            .setPositiveButton("OK") { _, _ -> finish() }
+            .setOnCancelListener { finish() }
+            .show()
     }
 
-    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_BUTTON_THUMBL) { slowPointer = true; return true }
-        if (keyCode == KeyEvent.KEYCODE_BUTTON_L2) { web.scrollBy(0, -180); return true }
-        if (keyCode == KeyEvent.KEYCODE_BUTTON_R2) { web.scrollBy(0, 180); return true }
-        val button = mappedMouseButton(keyCode) ?: return if (keyCode == KeyEvent.KEYCODE_BACK) { finish(); true } else super.onKeyDown(keyCode, event)
-        if (event?.repeatCount == 0) sendClickDown(button)
-        return true
-    }
-
-    override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_BUTTON_THUMBL) { slowPointer = false; return true }
-        val button = mappedMouseButton(keyCode) ?: return super.onKeyUp(keyCode, event)
-        sendClickUp(button)
-        return true
-    }
-
-    override fun onPause() {
-        if (leftHeld) sendClickUp(MotionEvent.BUTTON_PRIMARY)
-        if (rightHeld) sendClickUp(MotionEvent.BUTTON_SECONDARY)
-        if (middleHeld) sendClickUp(MotionEvent.BUTTON_TERTIARY)
-        super.onPause()
-    }
-
-    override fun onDestroy() {
-        if (::web.isInitialized) { web.stopLoading(); web.destroy() }
-        super.onDestroy()
+    companion object {
+        private const val RUFFLE_PACKAGE = "rs.ruffle"
+        private const val RUFFLE_RELEASES = "https://github.com/ruffle-rs/ruffle-android/releases/latest"
     }
 }
