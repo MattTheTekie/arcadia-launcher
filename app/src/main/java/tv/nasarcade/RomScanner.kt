@@ -111,6 +111,7 @@ object RomScanner {
         "snes" to systems.getValue("sfc"), "super-nintendo" to systems.getValue("sfc"),
         "gb" to systems.getValue("gb"), "gbc" to systems.getValue("gbc"),
         "gba" to systems.getValue("gba"), "nds" to systems.getValue("nds"),
+        "nintendo-ds" to systems.getValue("nds"),
         "nintendo-64" to systems.getValue("n64"), "n64" to systems.getValue("n64"),
         "genesis" to systems.getValue("gen"), "megadrive" to systems.getValue("gen"),
         "mega-drive" to systems.getValue("gen"), "master-system" to systems.getValue("sms"),
@@ -122,6 +123,8 @@ object RomScanner {
         "amiga" to systems.getValue("adf"), "zx-spectrum" to systems.getValue("z80"),
         "playstation" to SystemInfo("PlayStation", "pcsx_rearmed"),
         "psx" to SystemInfo("PlayStation", "pcsx_rearmed"),
+        "playstation-2" to SystemInfo("PlayStation 2", "pcsx2"),
+        "ps2" to SystemInfo("PlayStation 2", "pcsx2"),
         "psp" to SystemInfo("PlayStation Portable", "ppsspp"),
         "dreamcast" to SystemInfo("Sega Dreamcast", "flycast"),
         "saturn" to SystemInfo("Sega Saturn", "yabasanshiro")
@@ -140,7 +143,7 @@ object RomScanner {
             "mega drive" in name || "genesis" in name || "master system" in name || "game gear" in name -> "genesis_plus_gx"
             "32x" in name || "sega cd" in name -> "picodrive"
             "playstation portable" in name -> "ppsspp"
-            "playstation 2" in name -> fallback
+            "playstation 2" in name -> "pcsx2"
             "playstation" in name -> "pcsx_rearmed"
             "dreamcast" in name -> "flycast"
             "atari 2600" in name -> "stella"
@@ -163,7 +166,7 @@ object RomScanner {
         // A CUE sheet references companion track files; downloading it alone is not playable.
         if (extension == "cue") return null
         val platform = entry.platform.lowercase().replace('_', '-').trim()
-        val info = systems[extension] ?: rommPlatforms[platform] ?: return null
+        val info = rommPlatforms[platform] ?: systems[extension] ?: return null
         return Game(entry.title, info.label, "romm://\${entry.id}/\${entry.fileName}",
             info.core, entry.id, entry.fileName)
     }
