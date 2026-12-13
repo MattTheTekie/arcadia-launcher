@@ -5,6 +5,9 @@ import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.ToneGenerator
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -31,9 +34,19 @@ object ArcadeAudio {
     @Volatile private var currentTrack: Track? = null
     private var player: MediaPlayer? = null
     private var tones: ToneGenerator? = null
+    private val fadeHandler = Handler(Looper.getMainLooper())
+    private var fadeTask: Runnable? = null
+    private var currentVolume = 0f
+    private const val MUSIC_VOLUME = 0.72f
 
     @Synchronized fun startMusic(context: Context) {
-        if (loading || player?.isPlaying == true) return
+        val existing = player
+        if (existing != null) {
+            if (!existing.isPlaying) runCatching { existing.start() }
+            fadeTo(MUSIC_VOLUME, 700L, false)
+            return
+        }
+        if (loading) return
         loading = true
         val request = ++generation
         val app = context.applicationContext
@@ -78,7 +91,7 @@ object ArcadeAudio {
                         )
                         setDataSource(cache.absolutePath)
                         isLooping = true
-                        setVolume(0.78f, 0.78f)
+                        setVolume(0f, 0f)
                         prepare()
                     }
                     media = prepared
@@ -90,8 +103,10 @@ object ArcadeAudio {
                         player?.release()
                         player = prepared
                         currentTrack = track
+                        currentVolume = 0f
                         prepared.start()
                         loading = false
+                        fadeTo(MUSIC_VOLUME, 850L, false)
                     }
                     return@Thread
                 } catch (_: Throwable) {
@@ -103,12 +118,54 @@ object ArcadeAudio {
         }, "NASArcadeMusicDownload").apply { isDaemon = true; start() }
     }
 
+    /** Fade the launcher soundtrack down and pause it without discarding the cached player. */
+    @Synchronized fun fadeOut(durationMs: Long = 650L) {
+        fadeTo(0f, durationMs, true)
+    }
+
+    /** Resume the same track after gameplay or an external emulator returns. */
+    @Synchronized fun fadeIn(durationMs: Long = 850L) {
+        val media = player ?: return
+        if (!media.isPlaying) runCatching { media.start() }
+        fadeTo(MUSIC_VOLUME, durationMs, false)
+    }
+
+    @Synchronized private fun fadeTo(target: Float, durationMs: Long, pauseAtEnd: Boolean) {
+        val media = player ?: return
+        fadeTask?.let { fadeHandler.removeCallbacks(it) }
+        val from = currentVolume
+        val startedAt = SystemClock.uptimeMillis()
+        val duration = durationMs.coerceAtLeast(1L)
+        val task = object : Runnable {
+            override fun run() {
+                synchronized(this@ArcadeAudio) {
+                    if (player !== media) return
+                    val progress = ((SystemClock.uptimeMillis() - startedAt).toFloat() / duration).coerceIn(0f, 1f)
+                    val volume = from + (target - from) * progress
+                    currentVolume = volume
+                    runCatching { media.setVolume(volume, volume) }
+                    if (progress < 1f) {
+                        fadeHandler.postDelayed(this, 16L)
+                    } else {
+                        fadeTask = null
+                        if (pauseAtEnd && target == 0f) runCatching { media.pause() }
+                    }
+                }
+            }
+        }
+        fadeTask = task
+        fadeHandler.post(task)
+    }
+
     @Synchronized fun stopMusic() {
         generation++
         loading = false
+        fadeTask?.let { fadeHandler.removeCallbacks(it) }
+        fadeTask = null
         runCatching { player?.stop(); player?.release() }
         player = null
         currentTrack = null
+        currentVolume = 0f
     }
 
     @Synchronized fun uiSound(important: Boolean = false) {
