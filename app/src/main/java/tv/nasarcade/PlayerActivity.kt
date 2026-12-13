@@ -505,6 +505,8 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         }
         val choices = CoreDownloader.optionsForSystem(systemName, coreId).filterNot { it.external }
         if (choices.isEmpty()) {
+            startRequested = false
+            refreshStartButton()
             status.text = "No downloadable core is configured for $systemName. Use IMPORT CORE to add a compatible .so file."
             return
         }
@@ -554,9 +556,10 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                         }
                     } catch (e: Exception) {
                         runOnUiThread {
+                            startRequested = false
                             status.text = "Core download failed: " + (e.message ?: "Unknown error")
-                            downloadButton.isEnabled = true
-                            installButton.isEnabled = true
+                            refreshCoreControls()
+                            refreshStartButton()
                         }
                     }
                 }
