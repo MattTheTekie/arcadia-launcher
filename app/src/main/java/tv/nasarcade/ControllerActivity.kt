@@ -100,7 +100,7 @@ class ControllerActivity : AppCompatActivity() {
                 text = label
                 setOnTouchListener { _, event ->
                     when (event.action) {
-                        MotionEvent.ACTION_DOWN -> { ArcadeAudio.uiSound(false); send(id, true) }
+                        MotionEvent.ACTION_DOWN -> send(id, true)
                         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> send(id, false)
                     }
                     true
