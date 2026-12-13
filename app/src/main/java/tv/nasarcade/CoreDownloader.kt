@@ -10,7 +10,7 @@ import java.util.zip.ZipInputStream
 
 /** Downloads known official Android libretro core builds from the Libretro buildbot. */
 object CoreDownloader {
-    data class CoreOption(val id: String, val title: String, val buildbotSlug: String, val external: Boolean = false)
+    data class CoreOption(val id: String, val title: String, val buildbotSlug: String, val isExternalApp: Boolean = false)
 
     private val options = listOf(
         CoreOption("fceumm", "Nintendo NES — FCEUmm", "fceumm"),
@@ -82,7 +82,7 @@ object CoreDownloader {
     fun installed(context: android.content.Context, coreId: String): Boolean =
         if (coreId == "drastic") true else File(context.filesDir, "cores/" + coreId + ".so").let { it.isFile && it.length() > 0L }
     fun download(context: android.content.Context, option: CoreOption): File {
-        require(options.any { it == option } && !option.external) { "This core is provided by an external emulator and cannot be downloaded here." }
+        require(options.any { it == option } && !option.isExternalApp) { "This core is provided by an external emulator and cannot be downloaded here." }
         val abi = selectAbi(Build.SUPPORTED_ABIS.toList(), android.os.Process.is64Bit())
             ?: throw IllegalStateException("This Android app ABI is not supported by the Libretro buildbot.")
         val archiveUrl = "https://buildbot.libretro.com/nightly/android/latest/" + abi + "/" + option.buildbotSlug + "_libretro_android.so.zip"
