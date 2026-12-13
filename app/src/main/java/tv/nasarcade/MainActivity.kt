@@ -316,17 +316,29 @@ class MainActivity : AppCompatActivity() {
                 setPadding((16 * resources.displayMetrics.density).toInt(), 0,
                     (16 * resources.displayMetrics.density).toInt(), 0)
                 setTextColor(if (selected) android.graphics.Color.rgb(7, 20, 25) else android.graphics.Color.rgb(190, 202, 216))
-                background = android.graphics.drawable.GradientDrawable().apply {
+                fun chip(fill: Int, stroke: Int, width: Int) = android.graphics.drawable.GradientDrawable().apply {
                     shape = android.graphics.drawable.GradientDrawable.RECTANGLE
                     cornerRadius = 22 * resources.displayMetrics.density
-                    setColor(if (selected) android.graphics.Color.rgb(71, 220, 205) else android.graphics.Color.rgb(25, 34, 48))
-                    if (!selected) setStroke((1 * resources.displayMetrics.density).toInt().coerceAtLeast(1), android.graphics.Color.rgb(48, 63, 82))
+                    setColor(fill)
+                    if (width > 0) setStroke((width * resources.displayMetrics.density).toInt(), stroke)
                 }
+                background = android.graphics.drawable.StateListDrawable().apply {
+                    addState(intArrayOf(android.R.attr.state_focused),
+                        chip(if (selected) android.graphics.Color.rgb(71, 220, 205) else android.graphics.Color.rgb(38, 52, 61),
+                            android.graphics.Color.rgb(63, 232, 211), 2))
+                    addState(intArrayOf(android.R.attr.state_selected),
+                        chip(android.graphics.Color.rgb(71, 220, 205), android.graphics.Color.rgb(71, 220, 205), 0))
+                    addState(intArrayOf(),
+                        chip(android.graphics.Color.rgb(25, 34, 48), android.graphics.Color.rgb(48, 63, 82), 1))
+                }
+                isSelected = selected
                 isFocusable = true
                 setOnClickListener {
                     ArcadeAudio.confirmSound()
                     selectedSystem = system
                     rebuildConsoleCategories()
+                    val focusIndex = if (system == null) 0 else systems.indexOfFirst { it.equals(system, true) } + 1
+                    categoryRow.post { categoryRow.getChildAt(focusIndex)?.requestFocus() }
                     if (system.equals("Flashpoint", true) && flashpointGames.isEmpty()) searchFlashpoint(searchField.text.toString())
                     else filterLibrary(searchField.text.toString())
                 }
