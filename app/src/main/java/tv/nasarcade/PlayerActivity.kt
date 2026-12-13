@@ -415,7 +415,9 @@ showControllerPairing() }
     private fun refreshCoreControls() {
         if (!::downloadButton.isInitialized) return
         val external = coreId == "drastic"
-        downloadButton.text = if (external) "DRASTIC SELECTED" else if (coreFile?.isFile == true) "REINSTALL CORE" else "DOWNLOAD CORE"
+        downloadButton.text = "DOWNLOAD CORE"
+        // Only offer installation when the selected core is missing; never expose a reinstall action.
+        downloadButton.visibility = if (external || coreFile?.isFile == true) View.GONE else View.VISIBLE
         downloadButton.isEnabled = stagedRom?.isFile == true && !external && !coreStarting && !coreStarted
         changeCoreButton.isEnabled = !coreStarted && !coreStarting
     }
