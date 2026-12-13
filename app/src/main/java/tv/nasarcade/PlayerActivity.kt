@@ -1032,6 +1032,12 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             }
             return super.onKeyDown(keyCode, event)
         }
+        if (!coreStarted && !coreStarting && (keyCode == KeyEvent.KEYCODE_BUTTON_A || keyCode == KeyEvent.KEYCODE_BUTTON_1 || keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER)) {
+            if (::startButton.isInitialized && startButton.isEnabled) {
+                startButton.performClick()
+                return true
+            }
+        }
         val id = buttonId(keyCode) ?: return super.onKeyDown(keyCode, event)
         if (id == 3) startHeld = true
         if (id == 2) selectHeld = true
