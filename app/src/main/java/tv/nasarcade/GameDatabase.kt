@@ -31,7 +31,7 @@ class GameDatabase(context: Context) :
         createRecentTable(db)
     }
 
-    private fun createRecentTable(db) {
+    private fun createRecentTable(db: SQLiteDatabase) {
         db.execSQL("""
             CREATE TABLE IF NOT EXISTS recent_games (
                 remote_path TEXT PRIMARY KEY NOT NULL,
