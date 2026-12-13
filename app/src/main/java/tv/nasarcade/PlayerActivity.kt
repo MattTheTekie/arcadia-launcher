@@ -833,7 +833,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         for (slot in 1..5) {
             val file = slotStateFile(slot)
             val localSaved = file.exists() && file.length() > 0L
-            val nasAvailable = !rommId.let { it != null } && stateRemotePath(slot) != null
+            val nasAvailable = rommId == null && stateRemotePath(slot) != null
             val label = when {
                 localSaved -> "SLOT $slot   •   SAVED  •   ${java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.getDefault()).format(java.util.Date(file.lastModified()))}"
                 nasAvailable -> "SLOT $slot   •   NAS BACKUP"
@@ -869,7 +869,8 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
     private fun saveStateSlot(slot: Int) {
         if (!coreStarted) return
         val file = slotStateFile(slot)
-        if (!file.parentFile?.exists()!! && !file.parentFile!!.mkdirs()) {
+        val stateDirectory = file.parentFile
+        if (stateDirectory != null && !stateDirectory.exists() && !stateDirectory.mkdirs()) {
             status.text = "Could not create the save-state folder."
             return
         }
