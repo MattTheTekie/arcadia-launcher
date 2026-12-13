@@ -161,6 +161,7 @@ object ArcadeAudio {
     @Volatile private var generation = 0
     @Volatile private var currentTrack: Track? = null
     private var player: MediaPlayer? = null
+    private var fallbackPlayer: AudioTrack? = null
     @Volatile private var trackListener: ((String, String) -> Unit)? = null
     private val fadeHandler = Handler(Looper.getMainLooper())
     private var fadeTask: Runnable? = null
@@ -168,10 +169,63 @@ object ArcadeAudio {
     @Volatile private var mutedForGameplay = false
     private const val MUSIC_VOLUME = 0.72f
 
+    /** Start an original synthesized chiptune immediately, so the boot screen is never silent. */
+    @Synchronized private fun startFallbackMusic() {
+        if (fallbackPlayer?.playState == AudioTrack.PLAYSTATE_PLAYING) return
+        runCatching {
+            val sampleRate = 22050
+            val seconds = 8
+            val samples = ShortArray(sampleRate * seconds)
+            // A looping, upbeat retro arpeggio in C major; each beat changes the bass note.
+            val melody = intArrayOf(523, 659, 784, 659, 587, 698, 880, 698,
+                523, 659, 784, 988, 880, 784, 659, 587)
+            val bass = intArrayOf(131, 165, 196, 147)
+            val samplesPerStep = sampleRate / 2
+            for (i in samples.indices) {
+                val step = (i / samplesPerStep) % melody.size
+                val within = i % samplesPerStep
+                val t = i.toDouble() / sampleRate
+                val leadHz = melody[step]
+                val bassHz = bass[(step / 4) % bass.size]
+                val lead = if ((t * leadHz) % 1.0 < 0.5) 1.0 else -1.0
+                val low = if ((t * bassHz) % 1.0 < 0.5) 1.0 else -1.0
+                val fadeIn = minOf(1.0, within / (sampleRate * 0.025))
+                val fadeOut = minOf(1.0, (samplesPerStep - within).toDouble() / (sampleRate * 0.045))
+                val envelope = fadeIn * fadeOut
+                samples[i] = ((lead * 0.13 + low * 0.055) * envelope * Short.MAX_VALUE).toInt().toShort()
+            }
+            val audio = AudioTrack.Builder()
+                .setAudioAttributes(AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build())
+                .setAudioFormat(AudioFormat.Builder()
+                    .setSampleRate(sampleRate)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .build())
+                .setBufferSizeInBytes(samples.size * 2)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build()
+            audio.write(samples, 0, samples.size)
+            audio.setLoopPoints(0, samples.size, -1)
+            audio.setVolume(MUSIC_VOLUME)
+            audio.play()
+            fallbackPlayer = audio
+        }
+    }
+
+    @Synchronized private fun stopFallbackMusic() {
+        runCatching { fallbackPlayer?.pause(); fallbackPlayer?.flush(); fallbackPlayer?.release() }
+        fallbackPlayer = null
+    }
+
     @Synchronized fun startMusic(context: Context) {
         mutedForGameplay = false
+        startFallbackMusic()
         val existing = player
         if (existing != null) {
+            stopFallbackMusic()
             if (!existing.isPlaying) runCatching { existing.start() }
             fadeTo(MUSIC_VOLUME, 700L, false)
             return
@@ -223,7 +277,7 @@ object ArcadeAudio {
                                 .build()
                         )
                         setDataSource(cache.absolutePath)
-                        isLooping = false
+                        isLooping = true
                         setVolume(0f, 0f)
                         prepare()
                     }
@@ -248,6 +302,7 @@ object ArcadeAudio {
                         }
                         player?.release()
                         player = prepared
+                        stopFallbackMusic()
                         currentTrack = track
                         playedTrackIds.add(track.id)
                         publishTrack(track)
@@ -332,6 +387,7 @@ object ArcadeAudio {
         fadeTask = null
         runCatching { player?.stop(); player?.release() }
         player = null
+        stopFallbackMusic()
         currentTrack = null
         currentVolume = 0f
         trackQueue.clear()
