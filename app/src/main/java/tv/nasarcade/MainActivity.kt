@@ -115,7 +115,7 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.navSystems).setOnClickListener {
             ArcadeAudio.confirmSound()
-            categoryRow.getChildAt(0)?.requestFocus()
+            categoryRow.getChildAt(4.coerceAtMost(categoryRow.childCount - 1))?.requestFocus()
         }
         findViewById<Button>(R.id.navSettings).setOnClickListener {
             ArcadeAudio.confirmSound()
