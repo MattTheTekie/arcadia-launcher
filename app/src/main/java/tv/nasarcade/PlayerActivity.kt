@@ -446,18 +446,15 @@ showControllerPairing() }
             return
         }
         try {
-            val romUri = drasticRomUri ?: FileProvider.getUriForFile(
-                this,
-                "$packageName.files",
-                rom
-            )
+            // DraStic's legacy Android activity expects a real shared-storage
+            // file path. The ROM is staged under /storage/emulated/0/DraStic/,
+            // not in this app's private cache. Pass that file directly instead
+            // of a launcher-owned FileProvider URI.
+            val romUri = Uri.fromFile(rom)
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setClassName("com.dsemu.drastic", "com.dsemu.drastic.DraSticActivity")
-                // DraStic accepts ACTION_VIEW file/content URIs. Avoid GAMEPATH:
-                // some builds deserialize it as shortcut data and reject valid paths.
                 setDataAndType(romUri, "application/octet-stream")
-                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                clipData = ClipData.newUri(contentResolver, rom.name, romUri)
+                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
             ArcadeAudio.fadeOut(850L)
             getSharedPreferences("drastic_handoff", MODE_PRIVATE).edit()
