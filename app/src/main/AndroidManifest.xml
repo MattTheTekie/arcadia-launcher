@@ -26,7 +26,6 @@
                 android:resource="@xml/rom_file_paths"/>
         </provider>
         <activity android:name=".FlashGameActivity" android:screenOrientation="landscape" android:exported="false"/>
-        <activity android:name=".FlashpointActivity" android:screenOrientation="unspecified" android:exported="false"/>
         <activity android:name=".SetupActivity" android:screenOrientation="unspecified" android:exported="false"/>
         <activity android:name=".ControllerActivity" android:screenOrientation="landscape" android:exported="false"/>
         <activity android:name=".PlayerActivity" android:screenOrientation="landscape" android:exported="false"/>
