@@ -33,13 +33,15 @@ class SetupActivity : AppCompatActivity() {
             val density = resources.displayMetrics.density
             setPadding((30 * density).toInt(), (22 * density).toInt(),
                 (30 * density).toInt(), (22 * density).toInt())
+            gravity = Gravity.CENTER_HORIZONTAL
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
         val title = TextView(this).apply {
             text = "SETUP"
             textSize = 26f
             typeface = Typeface.create("monospace", Typeface.BOLD)
-            setTextColor(Color.rgb(80, 232, 211))
+            setTextColor(Color.rgb(63, 232, 211))
+            letterSpacing = 0.12f
         }
         root.addView(title, LinearLayout.LayoutParams(-1, -2))
         root.addView(TextView(this).apply {
@@ -47,12 +49,18 @@ class SetupActivity : AppCompatActivity() {
             textSize = 13f
             setTextColor(Color.rgb(180, 195, 210))
             setPadding(0, 8, 0, 18)
+            gravity = Gravity.CENTER
         }, LinearLayout.LayoutParams(-1, -2))
         status = TextView(this).apply {
             text = "Choose a setup option."
             textSize = 12f
             setTextColor(Color.rgb(140, 164, 182))
-            setPadding(0, 0, 0, 14)
+            setPadding(16, 12, 16, 12)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(14, 24, 38))
+                cornerRadius = 10f * resources.displayMetrics.density
+                setStroke((resources.displayMetrics.density).toInt().coerceAtLeast(1), Color.rgb(38, 65, 81))
+            }
         }
         root.addView(status)
         fun action(label: String, click: () -> Unit): Button {
@@ -103,12 +111,28 @@ class SetupActivity : AppCompatActivity() {
         action("BACK TO LIBRARY") { finish() }
         val scroll = android.widget.ScrollView(this).apply {
             isFillViewport = true
-            addView(root, android.view.ViewGroup.LayoutParams(-1, -2))
+            val density = resources.displayMetrics.density
+            val contentWidth = minOf((720 * density).toInt(), resources.displayMetrics.widthPixels - (48 * density).toInt())
+            addView(root, android.widget.ScrollView.LayoutParams(contentWidth, -2))
             descendantFocusability = android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS
+            isSoundEffectsEnabled = false
         }
         host.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         setContentView(host)
+        disableSoundEffectsRecursively(window.decorView)
         refreshButton.requestFocus()
+    }
+
+    private fun disableSoundEffectsRecursively(view: View) {
+        view.isSoundEffectsEnabled = false
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) disableSoundEffectsRecursively(view.getChildAt(index))
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        disableSoundEffectsRecursively(window.decorView)
     }
 
     private fun refreshLibrary() {
@@ -143,7 +167,7 @@ class SetupActivity : AppCompatActivity() {
     }
 
     override fun onUserLeaveHint() {
-        ArcadeAudio.stopMusic()
+        ArcadeAudio.fadeOut(700L)
         super.onUserLeaveHint()
     }
 
