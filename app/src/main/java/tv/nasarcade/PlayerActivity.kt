@@ -714,14 +714,16 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 if (error != null) {
                     status.text = "Could not start " + romTitle + ": " + error
                     startRequested = false
-                    downloadButton.isEnabled = true
-                    installButton.isEnabled = !coreFile!!.exists()
+                    surface.visibility = View.GONE
                     refreshStartButton()
                     return@runOnUiThread
                 }
                 if (!surfaceReady || isFinishing) {
                     io.execute { runCatching { engine.nativeStop(savePath) } }
-                    status.text = "Video surface changed while starting. Reopen the game to retry."
+                    startRequested = false
+                    surface.visibility = View.GONE
+                    status.text = "Video surface changed while starting. Press PLAY GAME to retry."
+                    refreshStartButton()
                     return@runOnUiThread
                 }
 
