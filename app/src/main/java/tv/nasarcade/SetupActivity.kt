@@ -144,9 +144,6 @@ class SetupActivity : AppCompatActivity() {
         action("SMB NETWORK SHARE") {
             SmbSettingsActivity.show(this) { status.text = "SMB settings saved. Refresh the library to rescan." }
         }
-        action("ROMM GAME SERVER") {
-            RomMSettingsActivity.show(this) { status.text = "RomM settings saved. Refresh the library to rescan." }
-        }
         action("BACK TO LIBRARY") { finish() }
         setupActions.forEachIndexed { index, button ->
             button.nextFocusDownId = setupActions[(index + 1).coerceAtMost(setupActions.lastIndex)].id
@@ -196,19 +193,13 @@ class SetupActivity : AppCompatActivity() {
                     .onSuccess { GameDatabase(this).replaceSource("smb", it) }
                     .onFailure { errors += "SMB: ${it.message ?: "connection error"}" }
             }
-            val rommConfigured = runCatching { RomMRepository(this).configured() }.getOrDefault(false)
-            if (rommConfigured) {
-                runCatching { RomMRepository(this).scan().mapNotNull { RomScanner.fromRomM(it) } }
-                    .onSuccess { GameDatabase(this).replaceSource("romm", it) }
-                    .onFailure { errors += "RomM: ${it.message ?: "connection error"}" }
-            }
             runOnUiThread {
                 refreshButton.isEnabled = true
                 val count = runCatching { GameDatabase(this).allGames().size }.getOrDefault(0)
                 status.text = when {
                     errors.isNotEmpty() -> errors.joinToString(" • ")
                     count > 0 -> "Library refreshed • $count games indexed."
-                    else -> "No games found. Configure SMB or RomM, then refresh."
+                    else -> "No games found. Configure your SMB network share, then refresh."
                 }
             }
         }
