@@ -85,6 +85,8 @@ class MainActivity : AppCompatActivity() {
         searchField = findViewById(R.id.searchField)
         categoryRow = findViewById(R.id.consoleCategories)
         sortButton = findViewById(R.id.sortButton)
+        sortButton.setCompoundDrawablesWithIntrinsicBounds(getDrawable(R.drawable.ic_sort_arcade), null, null, null)
+        sortButton.contentDescription = "Sort games A to Z"
         musicOverlay = findViewById(R.id.musicOverlay)
         ArcadeAudio.setTrackListener { title, artist ->
             runOnUiThread { showTrackOverlay(title, artist) }
@@ -394,7 +396,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateSortLabel() {
         val mode = if (sortDescending) "Z–A" else "A–Z"
-        sortButton.text = "SORT  $mode"
+        sortButton.text = ""
+        sortButton.setCompoundDrawablesWithIntrinsicBounds(getDrawable(R.drawable.ic_sort_arcade), null, null, null)
         sortButton.contentDescription = if (sortDescending) "Sort games Z to A" else "Sort games A to Z"
     }
 
