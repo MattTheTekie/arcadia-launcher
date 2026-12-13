@@ -13,7 +13,8 @@ class GameAdapter(
     private val onClick: (Game) -> Unit,
     private val onFocus: (Game) -> Unit = {},
     private val onFavoriteToggle: (Game, Boolean) -> Unit = { _, _ -> },
-    private val isFavorite: (Game) -> Boolean = { false }
+    private val isFavorite: (Game) -> Boolean = { false },
+    private val onRecentLongPress: ((Game) -> Unit)? = null
 ) : RecyclerView.Adapter<GameAdapter.Holder>() {
     class Holder(v: View) : RecyclerView.ViewHolder(v) {
         val title: TextView = v.findViewById(R.id.gameTitle)
@@ -36,7 +37,6 @@ class GameAdapter(
         holder.system.text = game.system.uppercase()
         holder.placeholder.text = game.title.take(1).uppercase()
         val favorite = isFavorite(game)
-        disableSoundEffects(holder.itemView)
         holder.favorite.text = if (favorite) "★" else "☆"
         holder.favorite.contentDescription = if (favorite) "Remove from favorites" else "Add to favorites"
         holder.favorite.setOnClickListener {
@@ -46,14 +46,19 @@ class GameAdapter(
         ArtworkLoader.load(holder.itemView.context, game, holder.art, ArtworkLoader.Kind.SNAP, holder.placeholder)
         holder.itemView.setOnClickListener { ArcadeAudio.uiSound(true); onClick(game) }
         holder.itemView.setOnLongClickListener {
-            val nowFavorite = !isFavorite(game)
-            ArcadeAudio.confirmSound()
-            onFavoriteToggle(game, nowFavorite)
-            android.widget.Toast.makeText(
-                holder.itemView.context,
-                if (nowFavorite) "Added to favorites" else "Removed from favorites",
-                android.widget.Toast.LENGTH_SHORT
-            ).show()
+            if (onRecentLongPress != null) {
+                ArcadeAudio.confirmSound()
+                onRecentLongPress.invoke(game)
+            } else {
+                val nowFavorite = !isFavorite(game)
+                ArcadeAudio.confirmSound()
+                onFavoriteToggle(game, nowFavorite)
+                android.widget.Toast.makeText(
+                    holder.itemView.context,
+                    if (nowFavorite) "Added to favorites" else "Removed from favorites",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
             true
         }
         holder.itemView.setOnKeyListener { view, keyCode, event ->
@@ -74,5 +79,21 @@ class GameAdapter(
             if (focused) onFocus(game)
         }
     }
-    fun submit(items: List<Game>) { games = items; notifyDataSetChanged() }
+    fun submit(items: List<Game>) {
+        val next = items.toList()
+        val diff = androidx.recyclerview.widget.DiffUtil.calculateDiff(object : androidx.recyclerview.widget.DiffUtil.Callback() {
+            override fun getOldListSize() = games.size
+            override fun getNewListSize() = next.size
+            override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int) =
+                games[oldItemPosition].remoteRomPath == next[newItemPosition].remoteRomPath
+            override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+                val old = games[oldItemPosition]
+                val new = next[newItemPosition]
+                return old.title == new.title && old.system == new.system &&
+                    isFavorite(old) == isFavorite(new)
+            }
+        })
+        games = next
+        diff.dispatchUpdatesTo(this)
+    }
 }
