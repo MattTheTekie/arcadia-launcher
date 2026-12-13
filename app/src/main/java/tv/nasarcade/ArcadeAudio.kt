@@ -176,7 +176,9 @@ object ArcadeAudio {
     @Synchronized private fun startFallbackMusic() {
         val existing = fallbackPlayer
         if (existing != null) {
-            if (existing.playState != AudioTrack.PLAYSTATE_PLAYING) {
+            // Resume only a track that was deliberately paused (e.g. entering gameplay).
+            // A soundtrack that has naturally finished must stay finished, not restart.
+            if (existing.playState == AudioTrack.PLAYSTATE_PAUSED) {
                 runCatching {
                     existing.setVolume(0f)
                     existing.play()
@@ -221,7 +223,8 @@ object ArcadeAudio {
                 .setTransferMode(AudioTrack.MODE_STATIC)
                 .build()
             audio.write(samples, 0, samples.size)
-            audio.setLoopPoints(0, samples.size, -1)
+            // Play the theme once from start to finish; do not loop it indefinitely.
+            audio.setLoopPoints(0, samples.size, 0)
             audio.setVolume(0f)
             audio.play()
             fallbackPlayer = audio
