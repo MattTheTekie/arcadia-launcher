@@ -44,6 +44,7 @@ class ControllerActivity : AppCompatActivity() {
     private lateinit var controls: LinearLayout
     private lateinit var preset: Spinner
     private var selectedControllerPort = 2
+    private var qrControllerPort = 2
     private val presets = listOf("SNES", "MEGA DRIVE", "PS1", "N64", "DS TOUCH")
     private val qrScanLauncher = registerForActivityResult(ScanContract()) { result ->
         val scanned = result.contents
@@ -55,8 +56,10 @@ class ControllerActivity : AppCompatActivity() {
                 val port = uri.getQueryParameter("port")?.toIntOrNull() ?: LocalControllerServer.DEFAULT_PORT
                 val pin = requireNotNull(uri.getQueryParameter("pin"))
                 Triple(host, port, pin)
-            }.onSuccess { (host, port, pin) -> connect(host, port, pin, 2) }
+            }.onSuccess { (host, port, pin) -> connect(host, port, pin, qrControllerPort) }
                 .onFailure { status.text = "QR scan failed: ${it.message ?: "invalid code"}" }
+        } else {
+            status.text = "QR scan cancelled. Tap Connect to TV to try again."
         }
     }
 
@@ -158,9 +161,12 @@ class ControllerActivity : AppCompatActivity() {
                     pin.text.toString().trim(), slotNumber)
             }
             .setNeutralButton("SCAN QR") { _, _ ->
+                qrControllerPort = when (slot.selectedItemPosition) { 1 -> 1; 2 -> 3; else -> 2 }
                 val options = ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                    .setPrompt("Scan the QR code shown on your TV").setBeepEnabled(false)
+                    .setPrompt("Scan the QR code shown on your TV")
+                    .setBeepEnabled(false)
                     .setOrientationLocked(false)
+                    .setBarcodeImageEnabled(false)
                 qrScanLauncher.launch(options)
             }
             .setNegativeButton("CANCEL", null).create()
