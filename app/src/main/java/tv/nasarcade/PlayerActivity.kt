@@ -1147,9 +1147,8 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             }
             if (keyCode == KeyEvent.KEYCODE_BUTTON_A || keyCode == KeyEvent.KEYCODE_BUTTON_1 ||
                 keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
-                val focused = currentFocus
-                if (focused != null && focused.isEnabled && focused.isFocusable) focused.performClick()
-                else menuDefaultButton.performClick()
+                val focused = gameMenu.findFocus() as? Button
+                (focused?.takeIf { it.isEnabled } ?: menuDefaultButton).performClick()
                 return true
             }
             return super.onKeyDown(keyCode, event)
