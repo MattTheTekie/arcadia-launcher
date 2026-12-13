@@ -1075,6 +1075,14 @@ showControllerPairing() }
         return super.onGenericMotionEvent(event)
     }
 
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if ((!coreStarted || menuVisible) && event.keyCode in intArrayOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)) {
+            if (event.action == KeyEvent.ACTION_DOWN) ArcadeUi.moveFocusSilently(window.decorView, event.keyCode)
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (!menuVisible && coreStarted && keyCode == KeyEvent.KEYCODE_BACK) {
             ArcadeAudio.backSound()
