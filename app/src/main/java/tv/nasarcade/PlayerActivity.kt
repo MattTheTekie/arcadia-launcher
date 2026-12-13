@@ -381,6 +381,8 @@ showControllerPairing() }
                 runOnUiThread { status.text = "Could not download ROM:\n" + e.message }
             }
         }
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 4102) {
