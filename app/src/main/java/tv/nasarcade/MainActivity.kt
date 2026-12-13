@@ -33,6 +33,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var sortButton: Button
     private lateinit var musicOverlay: TextView
     private val overlayHandler = Handler(Looper.getMainLooper())
+    private var flashpointSearchToken = 0
+    private var flashpointSearchRunnable: Runnable? = null
     private var overlayHide: Runnable? = null
     private var selectedSystem: String? = RECENTS_CATEGORY
     private var loadingOverlay: FrameLayout? = null
@@ -189,7 +191,16 @@ class MainActivity : AppCompatActivity() {
         searchField.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                filterLibrary(s?.toString().orEmpty())
+                val query = s?.toString().orEmpty()
+                filterLibrary(query)
+                if (selectedSystem.equals("Flashpoint", true) || selectedSystem == ALL_CATEGORY) {
+                    flashpointSearchRunnable?.let { overlayHandler.removeCallbacks(it) }
+                    if (query.trim().isNotEmpty()) {
+                        val task = Runnable { searchFlashpoint(query, showProgress = false) }
+                        flashpointSearchRunnable = task
+                        overlayHandler.postDelayed(task, 500L)
+                    }
+                }
             }
             override fun afterTextChanged(s: Editable?) = Unit
         })
@@ -413,13 +424,17 @@ class MainActivity : AppCompatActivity() {
         }.start()
     }
 
-    private fun searchFlashpoint(rawQuery: String) {
-        status.text = "Searching the Flashpoint archive…"
-        showLoading("SEARCHING FLASHPOINT…")
+    private fun searchFlashpoint(rawQuery: String, showProgress: Boolean = true) {
+        val token = ++flashpointSearchToken
+        if (showProgress) {
+            status.text = "Searching the Flashpoint archive…"
+            showLoading("SEARCHING FLASHPOINT…")
+        }
         io.execute {
             val result = runCatching { FlashpointCatalog.search(rawQuery) }
             runOnUiThread {
-                hideLoading()
+                if (token != flashpointSearchToken) return@runOnUiThread
+                if (showProgress) hideLoading()
                 if (result.isSuccess) {
                     val found = result.getOrDefault(emptyList())
                     runCatching { database.upsertFlashpoint(found) }
