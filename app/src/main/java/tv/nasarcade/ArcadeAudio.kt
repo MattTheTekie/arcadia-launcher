@@ -244,6 +244,12 @@ object ArcadeAudio {
         // finish or when another launcher Activity resumes.
         mutedForGameplay = false
         startFallbackMusic()
+        // The launcher uses its synthesized one-shot theme; publish a real label
+        // so the existing NOW PLAYING overlay can fade in/out for this soundtrack too.
+        if (currentTrack == null) {
+            currentTrack = Track("arcadia-theme", "Arcadia 8-bit Theme", "NAS Arcade")
+            currentTrack?.let(::publishTrack)
+        }
         fadeTo(MUSIC_VOLUME, 850L, false)
     }
 
