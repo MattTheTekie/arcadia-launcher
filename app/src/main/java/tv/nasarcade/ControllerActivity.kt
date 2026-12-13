@@ -83,7 +83,10 @@ class ControllerActivity : AppCompatActivity() {
             .setView(layout)
             .setPositiveButton("CONNECT") { _, _ -> connect(host.text.toString().trim(), pin.text.toString().trim()) }
             .setNegativeButton("CLOSE", null).create()
-        dialog.setOnShowListener { ArcadeUi.styleDialog(dialog) }
+        dialog.setOnShowListener {
+            ArcadeUi.styleDialog(dialog)
+            dialog.window?.decorView?.let { decor -> disableSoundEffectsRecursively(decor) }
+        }
         dialog.show()
     }
 
