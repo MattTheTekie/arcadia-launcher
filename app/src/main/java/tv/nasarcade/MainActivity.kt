@@ -189,8 +189,7 @@ class MainActivity : AppCompatActivity() {
             status.text = "Connect a library to add games."
         }
         scanLibrary()
-        // Seed the persistent Flashpoint index on startup; subsequent searches merge into it.
-        searchFlashpoint("")
+        // Flashpoint indexing is deferred until its category is opened to keep startup lightweight.
     }
 
     private fun showBootSequence() {
