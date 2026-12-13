@@ -162,8 +162,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun showLibrarySetup() {
         val options = arrayOf("SMB NETWORK SHARE", "ROMM GAME SERVER")
-        androidx.appcompat.app.AlertDialog.Builder(this)
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle("LIBRARY SETUP")
+            .setMessage("Choose where your game library is hosted.")
             .setItems(options) { _, which ->
                 when (which) {
                     0 -> SmbSettingsActivity.show(this) { scanLibrary() }
@@ -171,7 +172,9 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             .setNegativeButton("CLOSE", null)
-            .show()
+            .create()
+        dialog.setOnShowListener { ArcadeUi.styleDialog(dialog) }
+        dialog.show()
     }
 
     private fun showSelected(game: Game) {
