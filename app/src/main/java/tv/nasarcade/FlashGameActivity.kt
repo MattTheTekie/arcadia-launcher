@@ -144,12 +144,7 @@ class FlashGameActivity : AppCompatActivity() {
             val ry = event.getAxisValue(MotionEvent.AXIS_RY).takeIf { kotlin.math.abs(it) > 0.01f }
                 ?: event.getAxisValue(MotionEvent.AXIS_RZ)
             if (kotlin.math.abs(rx) > 0.15f || kotlin.math.abs(ry) > 0.15f) {
-                val scroll = MotionEvent.obtain(now, now, MotionEvent.ACTION_SCROLL, pointerX, pointerY, 0)
-                scroll.source = android.view.InputDevice.SOURCE_MOUSE
-                scroll.setAxisValue(MotionEvent.AXIS_VSCROLL, -ry * 3f)
-                scroll.setAxisValue(MotionEvent.AXIS_HSCROLL, rx * 3f)
-                web.dispatchGenericMotionEvent(scroll)
-                scroll.recycle()
+                web.scrollBy((rx * 18f).toInt(), (ry * 18f).toInt())
             }
             return true
         }
@@ -165,22 +160,8 @@ class FlashGameActivity : AppCompatActivity() {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (keyCode == KeyEvent.KEYCODE_BUTTON_THUMBL) { slowPointer = true; return true }
-        if (keyCode == KeyEvent.KEYCODE_BUTTON_L2) {
-            val scroll = MotionEvent.obtain(android.os.SystemClock.uptimeMillis(), android.os.SystemClock.uptimeMillis(),
-                MotionEvent.ACTION_SCROLL, pointerX, pointerY, 0)
-            scroll.source = android.view.InputDevice.SOURCE_MOUSE
-            scroll.setAxisValue(MotionEvent.AXIS_VSCROLL, -3f)
-            web.dispatchGenericMotionEvent(scroll); scroll.recycle()
-            return true
-        }
-        if (keyCode == KeyEvent.KEYCODE_BUTTON_R2) {
-            val scroll = MotionEvent.obtain(android.os.SystemClock.uptimeMillis(), android.os.SystemClock.uptimeMillis(),
-                MotionEvent.ACTION_SCROLL, pointerX, pointerY, 0)
-            scroll.source = android.view.InputDevice.SOURCE_MOUSE
-            scroll.setAxisValue(MotionEvent.AXIS_VSCROLL, 3f)
-            web.dispatchGenericMotionEvent(scroll); scroll.recycle()
-            return true
-        }
+        if (keyCode == KeyEvent.KEYCODE_BUTTON_L2) { web.scrollBy(0, -180); return true }
+        if (keyCode == KeyEvent.KEYCODE_BUTTON_R2) { web.scrollBy(0, 180); return true }
         val button = mappedMouseButton(keyCode) ?: return if (keyCode == KeyEvent.KEYCODE_BACK) { finish(); true } else super.onKeyDown(keyCode, event)
         if (event?.repeatCount == 0) sendClickDown(button)
         return true
