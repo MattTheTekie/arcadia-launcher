@@ -41,66 +41,30 @@ class FlashpointActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(22, 16, 22, 12)
+        val id = intent.getStringExtra("flashpointId")
+        if (id.isNullOrBlank()) {
+            finish()
+            return
+        }
+        status = TextView(this).apply {
+            text = "PREPARING FLASHPOINT GAME…"
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
             setBackgroundColor(Color.rgb(7, 10, 18))
         }
-        val heading = TextView(this).apply {
-            text = "FLASHPOINT ARCADE"
-            textSize = 20f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.rgb(63, 232, 211))
-        }
-        root.addView(heading)
-        val subtitle = TextView(this).apply {
-            text = "SEARCH THE FLASHPOINT ARCHIVE • DOWNLOAD • PLAY"
-            textSize = 10f
-            setTextColor(Color.LTGRAY)
-            setPadding(0, 5, 0, 12)
-        }
-        root.addView(subtitle)
-        query = EditText(this).apply {
-            hint = "Search Flash games"
-            setSingleLine(true)
-            textSize = 16f
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.GRAY)
-            setPadding(14, 8, 14, 8)
-            setBackgroundColor(Color.rgb(25, 34, 48))
-            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
-        }
-        root.addView(query, LinearLayout.LayoutParams(-1, 50))
-        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val search = Button(this).apply {
-            text = "SEARCH"
-            setOnClickListener { searchGames(query.text.toString()) }
-        }
-        actions.addView(search, LinearLayout.LayoutParams(0, 48, 1f))
-        val popular = Button(this).apply {
-            text = "POPULAR FLASH"
-            setOnClickListener { query.setText(""); searchGames("") }
-        }
-        actions.addView(popular, LinearLayout.LayoutParams(0, 48, 1f))
-        root.addView(actions)
-        status = TextView(this).apply {
-            text = "Search the Flashpoint catalogue. Games are downloaded only when you choose one."
-            setTextColor(Color.rgb(175, 190, 205))
-            textSize = 12f
-            setPadding(2, 10, 2, 10)
-        }
-        root.addView(status)
-        val scroll = ScrollView(this)
-        results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        scroll.addView(results)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        setContentView(root)
-        query.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) {
-                searchGames(query.text.toString()); true
-            } else false
-        }
-        searchGames("")
+        setContentView(status)
+        val game = FlashpointGame(
+            id = id,
+            title = intent.getStringExtra("title") ?: "Flash Game",
+            developer = intent.getStringExtra("developer").orEmpty(),
+            description = intent.getStringExtra("description").orEmpty(),
+            launchCommand = intent.getStringExtra("launchCommand").orEmpty(),
+            gameZipUrl = intent.getStringExtra("gameZipUrl").orEmpty(),
+            platform = intent.getStringExtra("platform") ?: "Flash",
+            tags = intent.getStringExtra("tags").orEmpty()
+        )
+        downloadAndPlay(game)
     }
 
     private fun searchGames(raw: String) {
