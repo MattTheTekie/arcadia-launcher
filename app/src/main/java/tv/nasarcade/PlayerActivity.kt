@@ -356,9 +356,10 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 stagedRomDirectory = playableRom.parentFile?.takeIf { it.name == rom.name + ".contents" }
                 runOnUiThread {
                     status.text = "ROM ready • " + romTitle + (rommSyncMessage?.let { "\n" + it } ?: "")
-                    installButton.isEnabled = !coreFile!!.exists()
-                    downloadButton.isEnabled = true
-                    if (coreFile!!.exists()) status.text = romTitle + " is ready. Press Start Game when you are ready."
+                    installButton.isEnabled = coreId != "drastic" && !coreFile!!.exists()
+                    downloadButton.isEnabled = coreId != "drastic"
+                    if (coreId == "drastic") status.text = romTitle + " is ready. DraStic will open when you press Play Game."
+                    else if (coreFile!!.exists()) status.text = romTitle + " is ready. Press Start Game when you are ready."
                     else status.text = romTitle + " is ready. Download or import the " + coreId + " core, then press Start Game."
                     refreshStartButton()
                 }
@@ -609,6 +610,8 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 running.set(true)
                 // Gameplay takes the entire display; controls return when the
                 // game stops or the Activity is paused.
+                gameHeader.visibility = View.GONE
+                playerRoot.setPadding(0, 0, 0, 0)
                 status.visibility = android.view.View.GONE
                 startButton.visibility = android.view.View.GONE
                 setupToggle.visibility = android.view.View.GONE
@@ -668,8 +671,8 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         if (::surface.isInitialized) surface.layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
         if (!isFinishing && ::downloadButton.isInitialized) {
             refreshStartButton()
-            downloadButton.isEnabled = stagedRom != null
-            installButton.isEnabled = coreFile?.exists() != true
+            downloadButton.isEnabled = stagedRom != null && coreId != "drastic"
+            installButton.isEnabled = coreId != "drastic" && coreFile?.exists() != true
         }
         io.execute {
             try {
