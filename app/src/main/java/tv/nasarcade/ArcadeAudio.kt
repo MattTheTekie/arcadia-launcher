@@ -159,13 +159,14 @@ object ArcadeAudio {
     }
 
     /** Download the next queued song while the current song is playing. */
-    private fun preloadNextTrack(app: Context) {
+    private fun preloadNextTrack(app: Context, request: Int) {
         val next = synchronized(this) { trackQueue.firstOrNull() } ?: return
         val cache = File(app.filesDir, "nas-arcade-${next.id}.audio")
         if (cache.isFile && cache.length() >= 12_000L) return
         Thread({
             try {
                 // Re-check after starting the worker so overlapping preload requests stay harmless.
+                if (synchronized(this@ArcadeAudio) { request != generation }) return@Thread
                 if (cache.isFile && cache.length() >= 12_000L) return@Thread
                 val connection = (URL(DOWNLOAD_BASE + next.id).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 15000
@@ -181,6 +182,10 @@ object ArcadeAudio {
                     val temp = File(app.cacheDir, "nas-arcade-${next.id}.preload.part")
                     connection.inputStream.use { input -> temp.outputStream().use { output -> input.copyTo(output) } }
                     check(temp.length() > 12_000L) { "Soundtrack preload was incomplete" }
+                    if (synchronized(this@ArcadeAudio) { request != generation }) {
+                        temp.delete()
+                        return@Thread
+                    }
                     if (cache.exists()) cache.delete()
                     check(temp.renameTo(cache)) { "Could not cache preloaded soundtrack" }
                 } finally {
@@ -203,6 +208,7 @@ object ArcadeAudio {
     private var currentVolume = 0f
     private var fallbackVolume = 0f
     @Volatile private var mutedForGameplay = false
+    @Volatile private var appFilesDirectoryForCleanup: File? = null
     @Volatile private var hasPlayedRemoteTrack = false
     private const val MUSIC_VOLUME = 0.72f
 
@@ -289,6 +295,7 @@ object ArcadeAudio {
         loading = true
         val request = ++generation
         val app = context.applicationContext
+        appFilesDirectoryForCleanup = app.filesDir
         cachedCatalogue(app)
         refreshCatalogue(app)
         val candidates = nextShuffleBatch()
@@ -378,7 +385,7 @@ object ArcadeAudio {
                         addUnseenTracksToQueue(candidates.drop(index + 1))
                         // Fetch the following song during this one, so the next transition
                         // can prepare from local storage instead of waiting on the network.
-                        preloadNextTrack(app)
+                        preloadNextTrack(app, request)
                         currentVolume = 0f
                         loading = false
                         if (!mutedForGameplay) {
@@ -482,6 +489,13 @@ object ArcadeAudio {
         trackQueue.clear()
         playedTrackIds.clear()
         shuffleCycleInitialized = false
+        // Soundtrack audio is session-only: remove completed and preloaded tracks
+        // when the launcher closes, while leaving the catalogue metadata intact.
+        runCatching {
+            appFilesDirectoryForCleanup?.listFiles()?.filter {
+                it.isFile && it.name.startsWith("nas-arcade-") && it.name.endsWith(".audio")
+            }?.forEach { it.delete() }
+        }
     }
 
     /** Short synthesized chiptune sweeps for explicit OK/back actions; D-pad focus stays silent. */
