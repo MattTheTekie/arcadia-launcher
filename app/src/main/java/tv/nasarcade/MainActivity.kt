@@ -46,6 +46,9 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(R.layout.activity_main)
+        findViewById<FrameLayout>(android.R.id.content).addView(
+            RetroParticleView(this), 0, FrameLayout.LayoutParams(-1, -1)
+        )
         ArcadeAudio.startMusic(this)
         showBootSequence()
         status = findViewById(R.id.status)
