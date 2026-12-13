@@ -346,7 +346,7 @@ showControllerPairing() }
                             displayName
                         )
                     } else {
-                        val folder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "").apply { mkdirs() }
+                        val folder = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "NAS Arcade").apply { mkdirs() }
                         val persistentRom = File(folder, safeName)
                         if (playableRom.canonicalPath != persistentRom.canonicalPath) {
                             playableRom.copyTo(persistentRom, overwrite = true)
