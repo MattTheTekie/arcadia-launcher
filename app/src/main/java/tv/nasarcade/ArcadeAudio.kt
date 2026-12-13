@@ -158,6 +158,40 @@ object ArcadeAudio {
         }, "NASArcadeMusicCatalogue").apply { isDaemon = true; start() }
     }
 
+    /** Download the next queued song while the current song is playing. */
+    private fun preloadNextTrack(app: Context) {
+        val next = synchronized(this) { trackQueue.firstOrNull() } ?: return
+        val cache = File(app.filesDir, "nas-arcade-${next.id}.audio")
+        if (cache.isFile && cache.length() >= 12_000L) return
+        Thread({
+            try {
+                // Re-check after starting the worker so overlapping preload requests stay harmless.
+                if (cache.isFile && cache.length() >= 12_000L) return@Thread
+                val connection = (URL(DOWNLOAD_BASE + next.id).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15000
+                    readTimeout = 30000
+                    instanceFollowRedirects = true
+                    requestMethod = "GET"
+                    setRequestProperty("User-Agent", "NAS-Arcade/1.0 (Android TV)")
+                    setRequestProperty("Referer", CATALOG_URL)
+                }
+                try {
+                    connection.connect()
+                    check(connection.responseCode in 200..299) { "Soundtrack preload failed: HTTP ${connection.responseCode}" }
+                    val temp = File(app.cacheDir, "nas-arcade-${next.id}.preload.part")
+                    connection.inputStream.use { input -> temp.outputStream().use { output -> input.copyTo(output) } }
+                    check(temp.length() > 12_000L) { "Soundtrack preload was incomplete" }
+                    if (cache.exists()) cache.delete()
+                    check(temp.renameTo(cache)) { "Could not cache preloaded soundtrack" }
+                } finally {
+                    connection.disconnect()
+                }
+            } catch (_: Throwable) {
+                // Normal playback retries the download if preloading could not finish.
+            }
+        }, "NASArcadeMusicPreload").apply { isDaemon = true; start() }
+    }
+
     @Volatile private var loading = false
     @Volatile private var generation = 0
     @Volatile private var currentTrack: Track? = null
@@ -342,6 +376,9 @@ object ArcadeAudio {
                         playedTrackIds.add(track.id)
                         publishTrack(track)
                         addUnseenTracksToQueue(candidates.drop(index + 1))
+                        // Fetch the following song during this one, so the next transition
+                        // can prepare from local storage instead of waiting on the network.
+                        preloadNextTrack(app)
                         currentVolume = 0f
                         loading = false
                         if (!mutedForGameplay) {
