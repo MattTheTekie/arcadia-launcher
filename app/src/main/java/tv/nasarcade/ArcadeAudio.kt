@@ -40,6 +40,7 @@ object ArcadeAudio {
     private var shuffleCycleInitialized = false
 
     private fun addUnseenTracksToQueue(catalogue: List<Track>) {
+        trackQueue.removeAll { it.id in playedTrackIds }
         val queued = trackQueue.mapTo(mutableSetOf()) { it.id }
         catalogue.filter { it.id !in playedTrackIds && it.id !in queued }
             .shuffled()
@@ -261,7 +262,10 @@ object ArcadeAudio {
                     return@Thread
                 } catch (_: Throwable) {
                     runCatching { media?.release() }
-                    synchronized(this) { playedTrackIds.add(track.id) }
+                    synchronized(this) {
+                        playedTrackIds.add(track.id)
+                        trackQueue.removeAll { it.id in playedTrackIds }
+                    }
                     // Don't retry a broken track during this app session; keep cycling through the rest.
                 }
             }
