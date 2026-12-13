@@ -29,7 +29,10 @@ class SetupActivity : AppCompatActivity() {
             FrameLayout.LayoutParams(-1, -1))
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(30, 22, 30, 22)
+            val density = resources.displayMetrics.density
+            setPadding((30 * density).toInt(), (22 * density).toInt(),
+                (30 * density).toInt(), (22 * density).toInt())
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
         val title = TextView(this).apply {
             text = "SETUP"
@@ -52,24 +55,38 @@ class SetupActivity : AppCompatActivity() {
         }
         root.addView(status)
         fun action(label: String, click: () -> Unit): Button {
+            val density = resources.displayMetrics.density
+            fun panel(fill: Int, stroke: Int, strokeWidth: Int) = GradientDrawable().apply {
+                setColor(fill)
+                cornerRadius = 12f * density
+                setStroke((strokeWidth * density).toInt().coerceAtLeast(1), stroke)
+            }
             val button = Button(this).apply {
                 text = label
                 isAllCaps = false
                 textSize = 14f
                 gravity = Gravity.CENTER_VERTICAL
                 setTextColor(Color.rgb(238, 245, 250))
-                background = GradientDrawable().apply {
-                    setColor(Color.rgb(20, 31, 47))
-                    cornerRadius = 12f * resources.displayMetrics.density
-                    setStroke((resources.displayMetrics.density).toInt().coerceAtLeast(1), Color.rgb(48, 75, 92))
+                background = android.graphics.drawable.StateListDrawable().apply {
+                    addState(intArrayOf(android.R.attr.state_focused),
+                        panel(Color.rgb(36, 62, 75), Color.rgb(71, 220, 205), 3))
+                    addState(intArrayOf(android.R.attr.state_pressed),
+                        panel(Color.rgb(45, 75, 84), Color.rgb(71, 220, 205), 2))
+                    addState(intArrayOf(),
+                        panel(Color.rgb(20, 31, 47), Color.rgb(48, 75, 92), 1))
                 }
                 isFocusable = true
                 isFocusableInTouchMode = true
-                minHeight = (54 * resources.displayMetrics.density).toInt()
-                setPadding(20, 8, 20, 8)
+                isSoundEffectsEnabled = false
+                minHeight = (60 * density).toInt()
+                setPadding((20 * density).toInt(), (8 * density).toInt(),
+                    (20 * density).toInt(), (8 * density).toInt())
+                contentDescription = label
                 setOnClickListener { ArcadeAudio.confirmSound(); click() }
             }
-            root.addView(button, LinearLayout.LayoutParams(-1, 56).apply { bottomMargin = 9 })
+            root.addView(button, LinearLayout.LayoutParams(-1, (64 * density).toInt()).apply {
+                bottomMargin = (10 * density).toInt()
+            })
             return button
         }
         refreshButton = action("REFRESH GAME LIBRARY") { refreshLibrary() }
