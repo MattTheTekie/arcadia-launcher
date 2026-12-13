@@ -163,9 +163,10 @@ class ControllerActivity : AppCompatActivity() {
             .setNeutralButton("SCAN QR") { _, _ ->
                 qrControllerPort = when (slot.selectedItemPosition) { 1 -> 1; 2 -> 3; else -> 2 }
                 val options = ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                    .setPrompt("Scan the QR code shown on your TV")
-                    .setBeepEnabled(false)
-                    .setOrientationLocked(false)
+                    .setPrompt("Point camera at the TV QR code • move closer until it fills the frame")
+                    .setBeepEnabled(true)
+                    .setOrientationLocked(true)
+                    .setAutoFocusEnabled(true)
                     .setBarcodeImageEnabled(false)
                 qrScanLauncher.launch(options)
             }
