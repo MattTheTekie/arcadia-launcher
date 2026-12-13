@@ -29,6 +29,7 @@ class SetupActivity : AppCompatActivity() {
         host.addView(RetroParticleView(this), FrameLayout.LayoutParams(-1, -1))
         host.addView(View(this).apply { setBackgroundColor(Color.argb(218, 6, 10, 19)) },
             FrameLayout.LayoutParams(-1, -1))
+        val setupActions = mutableListOf<Button>()
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val density = resources.displayMetrics.density
@@ -99,16 +100,16 @@ class SetupActivity : AppCompatActivity() {
                         setupScroll.post {
                             val rect = android.graphics.Rect()
                             view.getDrawingRect(rect)
-                            setupScroll.offsetDescendantRectToMyCoords(view, rect)
-                            if (rect.bottom > setupScroll.height) setupScroll.smoothScrollTo(0, rect.bottom - setupScroll.height)
-                            else if (rect.top < 0) setupScroll.smoothScrollTo(0, rect.top)
+                            setupScroll.requestChildRectangleOnScreen(view, rect, true)
                         }
                     }
                 }
             }
+            button.id = View.generateViewId()
             root.addView(button, LinearLayout.LayoutParams(-1, (64 * density).toInt()).apply {
                 bottomMargin = (10 * density).toInt()
             })
+            setupActions += button
             return button
         }
         refreshButton = action("REFRESH GAME LIBRARY") { refreshLibrary() }
@@ -122,8 +123,13 @@ class SetupActivity : AppCompatActivity() {
             RomMSettingsActivity.show(this) { status.text = "RomM settings saved. Refresh the library to rescan." }
         }
         action("BACK TO LIBRARY") { finish() }
+        setupActions.forEachIndexed { index, button ->
+            button.nextFocusDownId = setupActions[(index + 1).coerceAtMost(setupActions.lastIndex)].id
+            button.nextFocusUpId = setupActions[(index - 1).coerceAtLeast(0)].id
+        }
         setupScroll = android.widget.ScrollView(this).apply {
             isFillViewport = true
+            isSmoothScrollingEnabled = true
             val density = resources.displayMetrics.density
             val contentWidth = minOf((720 * density).toInt(), resources.displayMetrics.widthPixels - (48 * density).toInt())
             val centeredContent = FrameLayout(this@SetupActivity).apply {
