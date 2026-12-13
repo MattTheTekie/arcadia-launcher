@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   build:
-    name: Build debug APK
+    name: Build signed release APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -53,13 +53,12 @@ jobs:
       - name: Run unit tests
         run: gradle --no-daemon :app:testDebugUnitTest
       - name: Build signed APKs
-        run: gradle --no-daemon :app:assembleDebug :app:assembleRelease
+        run: gradle --no-daemon :app:assembleRelease
       - name: Verify APK signatures
         shell: bash
         run: |
           set -euo pipefail
           APKSIGNER="$ANDROID_SDK_ROOT/build-tools/34.0.0/apksigner"
-          "$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk
           "$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
       - name: Upload FCEUmm corresponding source
         uses: actions/upload-artifact@v4
@@ -69,13 +68,6 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: nas-arcade-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 14
       - name: Upload signed release APK
         uses: actions/upload-artifact@v4
         with:
