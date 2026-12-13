@@ -86,6 +86,15 @@ object ArcadeAudio {
         }
     }
 
+    /** Load the last good catalogue immediately, then refresh it once at launcher boot. */
+    fun refreshCatalogueOnBoot(context: Context) {
+        val app = context.applicationContext
+        appFilesDirectoryForCleanup = app.filesDir
+        appCacheDirectoryForCleanup = app.cacheDir
+        cachedCatalogue(app)
+        refreshCatalogue(app)
+    }
+
     private fun refreshCatalogue(app: Context) {
         synchronized(this) {
             if (catalogueRefreshRunning) return
