@@ -5,7 +5,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
-/** Persistent, indexed catalog of games discovered from SMB and RomM. */
+/** Persistent, indexed catalog of games discovered from SMB. */
 class GameDatabase(context: Context) :
     SQLiteOpenHelper(context, "nas_arcade_library.db", null, 5) {
 
@@ -76,6 +76,14 @@ class GameDatabase(context: Context) :
         db.execSQL("CREATE INDEX IF NOT EXISTS favorites_added_idx ON favorite_games(added_at DESC)")
     }
 
+    override fun onOpen(db: SQLiteDatabase) {
+        super.onOpen(db)
+        // Remove legacy RomM catalog, favorites, and play history from existing installs.
+        db.delete("games", "source = ?", arrayOf("romm"))
+        db.delete("recent_games", "remote_path LIKE 'romm://%'", null)
+        db.delete("favorite_games", "remote_path LIKE 'romm://%'", null)
+    }
+
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE games ADD COLUMN last_played INTEGER NOT NULL DEFAULT 0")
@@ -115,8 +123,6 @@ class GameDatabase(context: Context) :
             put("title", game.title)
             put("system", game.system)
             put("core_id", game.coreId)
-            if (game.rommId == null) putNull("romm_id") else put("romm_id", game.rommId)
-            if (game.rommFileName == null) putNull("romm_file_name") else put("romm_file_name", game.rommFileName)
             put("flashpoint_zip_url", game.flashpointZipUrl)
             put("flashpoint_launch_command", game.flashpointLaunchCommand)
             put("flashpoint_developer", game.flashpointDeveloper)
@@ -144,13 +150,9 @@ class GameDatabase(context: Context) :
             null, null, null, null, order, limit.coerceIn(1, 5000).toString()
         ).use { cursor ->
             while (cursor.moveToNext()) {
-                val rommIndex = cursor.getColumnIndexOrThrow("romm_id")
-                val fileIndex = cursor.getColumnIndexOrThrow("romm_file_name")
                 result += Game(
                     title = cursor.getString(0), system = cursor.getString(1),
                     remoteRomPath = cursor.getString(2), coreId = cursor.getString(3),
-                    rommId = if (cursor.isNull(rommIndex)) null else cursor.getLong(rommIndex),
-                    rommFileName = if (cursor.isNull(fileIndex)) null else cursor.getString(fileIndex),
                     flashpointZipUrl = cursor.getString(6), flashpointLaunchCommand = cursor.getString(7),
                     flashpointDeveloper = cursor.getString(8), flashpointDescription = cursor.getString(9),
                     flashpointTags = cursor.getString(10)
@@ -179,8 +181,6 @@ class GameDatabase(context: Context) :
             put("title", game.title)
             put("system", game.system)
             put("core_id", game.coreId)
-            if (game.rommId == null) putNull("romm_id") else put("romm_id", game.rommId)
-            if (game.rommFileName == null) putNull("romm_file_name") else put("romm_file_name", game.rommFileName)
             put("flashpoint_zip_url", game.flashpointZipUrl)
             put("flashpoint_launch_command", game.flashpointLaunchCommand)
             put("flashpoint_developer", game.flashpointDeveloper)
@@ -198,7 +198,7 @@ class GameDatabase(context: Context) :
     /** Replace one source after a successful scan without touching other sources. */
     @Synchronized
     fun replaceSource(source: String, games: List<Game>) {
-        require(source == "smb" || source == "romm") { "Unknown library source: $source" }
+        require(source == "smb") { "Unknown library source: $source" }
         val db = writableDatabase
         db.beginTransaction()
         try {
@@ -215,8 +215,6 @@ class GameDatabase(context: Context) :
                     put("title", game.title)
                     put("system", game.system)
                     put("core_id", game.coreId)
-                    if (game.rommId == null) putNull("romm_id") else put("romm_id", game.rommId)
-                    if (game.rommFileName == null) putNull("romm_file_name") else put("romm_file_name", game.rommFileName)
                     put("source", source)
                     put("scanned_at", now)
                     val played = history[game.remoteRomPath]
@@ -244,9 +242,6 @@ class GameDatabase(context: Context) :
                     put("title", game.title)
                     put("system", game.system)
                     put("core_id", game.coreId)
-                    if (game.rommId == null) putNull("romm_id") else put("romm_id", game.rommId)
-                    if (game.rommFileName == null) putNull("romm_file_name") else put("romm_file_name", game.rommFileName)
-                    put("source", if (game.rommId == null) "smb" else "romm")
                     put("scanned_at", now)
                 }
                 db.insertOrThrow("games", null, values)
@@ -304,15 +299,11 @@ class GameDatabase(context: Context) :
             null, null, null, null, "title COLLATE NOCASE ASC"
         ).use { cursor ->
             while (cursor.moveToNext()) {
-                val rommIndex = cursor.getColumnIndexOrThrow("romm_id")
-                val fileIndex = cursor.getColumnIndexOrThrow("romm_file_name")
                 result += Game(
                     title = cursor.getString(0),
                     system = cursor.getString(1),
                     remoteRomPath = cursor.getString(2),
                     coreId = cursor.getString(3),
-                    rommId = if (cursor.isNull(rommIndex)) null else cursor.getLong(rommIndex),
-                    rommFileName = if (cursor.isNull(fileIndex)) null else cursor.getString(fileIndex),
                     flashpointZipUrl = cursor.getString(6),
                     flashpointLaunchCommand = cursor.getString(7),
                     flashpointDeveloper = cursor.getString(8),
