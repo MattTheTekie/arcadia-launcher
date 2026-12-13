@@ -106,30 +106,6 @@ object RomScanner {
                 folderSystems[segment.lowercase().filter { it.isLetterOrDigit() }]
             }
 
-    private val rommPlatforms = mapOf(
-        "nes" to systems.getValue("nes"), "famicom" to systems.getValue("nes"),
-        "snes" to systems.getValue("sfc"), "super-nintendo" to systems.getValue("sfc"),
-        "gb" to systems.getValue("gb"), "gbc" to systems.getValue("gbc"),
-        "gba" to systems.getValue("gba"), "nds" to systems.getValue("nds"),
-        "nintendo-ds" to systems.getValue("nds"),
-        "nintendo-64" to systems.getValue("n64"), "n64" to systems.getValue("n64"),
-        "genesis" to systems.getValue("gen"), "megadrive" to systems.getValue("gen"),
-        "mega-drive" to systems.getValue("gen"), "master-system" to systems.getValue("sms"),
-        "game-gear" to systems.getValue("gg"), "32x" to systems.getValue("32x"),
-        "atari-2600" to systems.getValue("a26"), "atari-5200" to systems.getValue("a52"),
-        "atari-7800" to systems.getValue("a78"), "atari-lynx" to systems.getValue("lnx"),
-        "atari-jaguar" to systems.getValue("jag"), "pc-engine" to systems.getValue("pce"),
-        "turbografx-16" to systems.getValue("pce"), "commodore-64" to systems.getValue("d64"),
-        "amiga" to systems.getValue("adf"), "zx-spectrum" to systems.getValue("z80"),
-        "playstation" to SystemInfo("PlayStation", "pcsx_rearmed"),
-        "psx" to SystemInfo("PlayStation", "pcsx_rearmed"),
-        "playstation-2" to SystemInfo("PlayStation 2", "pcsx2"),
-        "ps2" to SystemInfo("PlayStation 2", "pcsx2"),
-        "psp" to SystemInfo("PlayStation Portable", "ppsspp"),
-        "dreamcast" to SystemInfo("Sega Dreamcast", "flycast"),
-        "saturn" to SystemInfo("Sega Saturn", "yabasanshiro")
-    )
-
     /** Resolve stale library metadata against the selected console and ROM extension. */
     fun defaultCoreFor(system: String, romPath: String, fallback: String): String {
         val name = system.lowercase()
@@ -159,16 +135,6 @@ object RomScanner {
             else -> if (system.isNotBlank()) fallback
                 else systems[romPath.substringAfterLast('.', "").lowercase()]?.core ?: fallback
         }
-    }
-
-    fun fromRomM(entry: RomMEntry): Game? {
-        val extension = entry.fileName.substringAfterLast('.', "").lowercase()
-        // A CUE sheet references companion track files; downloading it alone is not playable.
-        if (extension == "cue") return null
-        val platform = entry.platform.lowercase().replace('_', '-').trim()
-        val info = rommPlatforms[platform] ?: systems[extension] ?: return null
-        return Game(entry.title, info.label, "romm://\${entry.id}/\${entry.fileName}",
-            info.core, entry.id, entry.fileName)
     }
 
     fun fromRemotePaths(paths: List<String>): List<Game> = paths.mapNotNull { rawPath ->
