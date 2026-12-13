@@ -65,10 +65,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private var romTitle = "Game"
     private var systemName = ""
     private var coreId = ""
-    private var rommId: Long? = null
-    private var rommFileName: String? = null
     private var romKey = ""
-    private var rommSyncNotice: String? = null
     private var scanlineStrength = 0
     private var crtMenuButton: Button? = null
     private var controllerServer: LocalControllerServer? = null
@@ -84,9 +81,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         scanlineStrength = getSharedPreferences("video", MODE_PRIVATE)
             .getInt("crt_scanlines", 0).coerceIn(0, 100)
         val romPath = intent.getStringExtra("romPath") ?: run { finish(); return }
-        rommId = intent.getLongExtra("rommId", -1L).takeIf { it > 0L }
-        rommFileName = intent.getStringExtra("rommFileName")
-        val baseName = (rommFileName ?: romPath.substringAfterLast('/')).substringBeforeLast('.')
+        val baseName = romPath.substringAfterLast('/').substringBeforeLast('.')
         File(filesDir, "saves").mkdirs()
         File(filesDir, "system").mkdirs()
         File(filesDir, "cores").mkdirs()
@@ -107,7 +102,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             val bundledCore = File(applicationInfo.nativeLibraryDir, "libfceumm_libretro.so")
             if (bundledCore.isFile && !coreFile!!.exists()) bundledCore.copyTo(coreFile!!, overwrite = true)
         }
-        saveRemotePath = if (rommId == null) romPath.substringBeforeLast('/', "") + "/Saves/" + baseName + ".srm" else null
+        saveRemotePath = romPath.substringBeforeLast('/', "") + "/Saves/" + baseName + ".srm"
         File(filesDir, "states").mkdirs()
 
         val root = LinearLayout(this).apply {
@@ -303,26 +298,13 @@ showControllerPairing() }
         io.execute {
             try {
                 val rom = File(cacheDir, "nas_arcade_" + System.currentTimeMillis() + ".rom")
-                val id = rommId
                 var playableRom = rom
-                if (id != null) {
-                    val fileName = requireNotNull(rommFileName)
-                    playableRom = RomMRepository(this).download(RomMEntry(id, romTitle, "", fileName), rom)
-                } else {
-                    smb.downloadToCache(romPath, rom)
-                    if (romPath.substringAfterLast('.', "").lowercase() in setOf("zip", "rar", "7z")) {
-                        playableRom = RomArchive.extract(rom, romPath.substringAfterLast('.', ""))
-                    }
-                    val remoteSave = smb.downloadToCacheIfExists(saveRemotePath!!, saveFile!!)
-                    if (remoteSave == null) saveFile!!.delete()
+                smb.downloadToCache(romPath, rom)
+                if (romPath.substringAfterLast('.', "").lowercase() in setOf("zip", "rar", "7z")) {
+                    playableRom = RomArchive.extract(rom, romPath.substringAfterLast('.', ""))
                 }
-                val rommSyncMessage = if (id != null && coreFile?.exists() == true) runCatching {
-                    RomMSaveSync(this).sync(
-                        RomMEntry(id, romTitle, "", requireNotNull(rommFileName)),
-                        coreId, rommLocalSaveFiles()
-                    )
-                }.fold({ it }, { "RomM save sync unavailable: " + (it.message ?: "permission or server error") }) else null
-                rommSyncNotice = rommSyncMessage?.takeIf { it.startsWith("RomM save sync unavailable:") }
+                val remoteSave = smb.downloadToCacheIfExists(saveRemotePath!!, saveFile!!)
+                if (remoteSave == null) saveFile!!.delete()
                 if (coreId == "drastic") {
                     val folder = File(filesDir, "drastic").apply { mkdirs() }
                     // Use the extracted playable file's name, not the source archive's
@@ -339,7 +321,7 @@ showControllerPairing() }
                 stagedRom = playableRom
                 stagedRomDirectory = playableRom.parentFile?.takeIf { it.name == rom.name + ".contents" }
                 runOnUiThread {
-                    status.text = "ROM ready • " + romTitle + (rommSyncMessage?.let { "\n" + it } ?: "")
+                    status.text = "ROM ready • " + romTitle
                                 downloadButton.isEnabled = coreId != "drastic"
                     if (coreId == "drastic") status.text = romTitle + " is ready. DraStic will open when you press Play Game."
                     else if (coreFile!!.exists()) status.text = romTitle + " is ready. Press Start Game when you are ready."
@@ -501,18 +483,8 @@ showControllerPairing() }
                         coreId = selected.id
                         coreFile = downloaded
                         getSharedPreferences("game_cores", MODE_PRIVATE).edit().putString(romKey, coreId).apply()
-                        val rommStateSync = if (rommId != null) runCatching {
-                            RomMSaveSync(this).sync(
-                                RomMEntry(rommId!!, romTitle, "", requireNotNull(rommFileName)),
-                                coreId, rommLocalSaveFiles()
-                            )
-                        }.fold({ it }, { "RomM save sync failed: " + (it.message ?: "unknown error") }) else null
-                        rommSyncNotice = rommStateSync?.takeIf { it.startsWith("RomM save sync failed:") }
                         runOnUiThread {
-                            status.text = when {
-                                rommStateSync != null -> selected.title + " installed; " + rommStateSync
-                                else -> selected.title + " installed. Starting " + romTitle + "…"
-                            }
+                            status.text = selected.title + " installed. Starting " + romTitle + "…"
                             downloadButton.isEnabled = true
                                                 status.text = if (startRequested) "Core installed. Starting " + romTitle + "…"
                                 else selected.title + " installed. Press Start Game when ready."
@@ -607,7 +579,7 @@ showControllerPairing() }
                 saveStateButton.isEnabled = true
                 loadStateButton.isEnabled = true
                 downloadButton.isEnabled = false
-                        status.text = romTitle + " • Running" + (rommSyncNotice?.let { "\n" + it } ?: "")
+                        status.text = romTitle + " • Running"
                 Thread({
                     var next = SystemClock.elapsedRealtime()
                     val frameIntervalMs = engine.nativeFrameIntervalMillis().coerceIn(5L, 100L)
@@ -659,28 +631,14 @@ showControllerPairing() }
             try {
                 val save = saveFile
                 val remote = saveRemotePath
-                if (rommId == null && remote != null) {
+                if (remote != null) {
                     smb.ensureRemoteDirectories(remote.substringBeforeLast('/', ""))
                     if (save != null && save.exists()) smb.uploadFromCache(save, remote)
-                } else if (rommId != null) {
-                    val message = RomMSaveSync(this).sync(
-                        RomMEntry(rommId!!, romTitle, "", requireNotNull(rommFileName)),
-                        coreId, rommLocalSaveFiles()
-                    )
-                    runOnUiThread { status.text = "Game stopped • " + message }
                 }
             } catch (e: Exception) {
                 runOnUiThread { status.text = "Game stopped; save sync failed: " + e.message }
             }
         }
-    }
-
-    private fun rommLocalSaveFiles(): List<RomMSaveSync.LocalSave> {
-        val files = mutableListOf<RomMSaveSync.LocalSave>()
-        // RomM's device-sync negotiate API handles save files. Its snapshot
-        // state-bank API is separate and is not wired into this frontend yet.
-        saveFile?.let { files += RomMSaveSync.LocalSave("autosave", it) }
-        return files
     }
 
     private fun stateCoreKey(): String = coreId.replace(Regex("[^A-Za-z0-9_-]"), "_")
@@ -720,7 +678,7 @@ showControllerPairing() }
         for (slot in 1..5) {
             val file = slotStateFile(slot)
             val localSaved = file.exists() && file.length() > 0L
-            val nasAvailable = rommId == null && stateRemotePath(slot) != null
+            val nasAvailable = stateRemotePath(slot) != null
             val label = when {
                 localSaved -> "SLOT $slot   •   SAVED  •   ${java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.getDefault()).format(java.util.Date(file.lastModified()))}"
                 nasAvailable -> "SLOT $slot   •   NAS BACKUP"
@@ -779,10 +737,7 @@ showControllerPairing() }
         if (!coreStarted) return
         val file = slotStateFile(slot)
         val remote = stateRemotePath(slot)
-        if (rommId != null) {
-            if (file.exists()) applyState(file, slot)
-            else status.text = "No local state in slot $slot. RomM snapshot state sync is not available yet."
-        } else if (remote != null) {
+        if (remote != null) {
             status.text = "Checking NAS for state slot $slot…"
             io.execute {
                 val result = runCatching { smb.downloadToCacheIfExists(remote, file) }
