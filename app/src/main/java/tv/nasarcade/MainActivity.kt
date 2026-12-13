@@ -319,7 +319,7 @@ class MainActivity : AppCompatActivity() {
         }
         panel.addView(logo, LinearLayout.LayoutParams(104, 104))
         val title = TextView(this).apply {
-            text = "NAS ARCADE"
+            text = "Arcadia Launcher"
             textSize = 17f
             typeface = Typeface.create("monospace", Typeface.BOLD)
             letterSpacing = 0.12f
