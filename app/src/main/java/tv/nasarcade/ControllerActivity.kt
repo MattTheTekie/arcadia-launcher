@@ -422,20 +422,7 @@ class ControllerActivity : AppCompatActivity() {
 
     private fun sendAnalog(stick: Int, axis: Int, value: Float) {
         val adjusted = if (kotlin.math.abs(value) < 0.15f) 0f else value.coerceIn(-1f, 1f)
-        if (!connected) return
-        synchronized(writerLock) {
-            try {
-                val socket = controllerSocket
-                val out = writer
-                if (socket == null || out == null || socket.isClosed || socket.isOutputShutdown) {
-                    connectionLost()
-                } else {
-                    out.write("A $stick $axis ${(adjusted * 32767f).toInt()}")
-                    out.newLine()
-                    out.flush()
-                }
-            } catch (_: Exception) { connectionLost() }
-        }
+        sendLine("A $stick $axis ${(adjusted * 32767f).toInt()}")
     }
 
     override fun onUserLeaveHint() {
