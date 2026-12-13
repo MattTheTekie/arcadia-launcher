@@ -72,6 +72,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Recover a staged DraStic ROM if Android killed NAS Arcade before its return callback.
+        PlayerActivity.cleanupInterruptedDrasticHandoff(this)
         // Refresh music metadata on every fresh launcher process start.
         ArcadeAudio.refreshCatalogueOnBoot(this)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
