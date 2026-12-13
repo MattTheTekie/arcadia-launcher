@@ -37,7 +37,7 @@ class MainActivity : AppCompatActivity() {
     private var selectedSystem: String? = RECENTS_CATEGORY
     private var loadingOverlay: FrameLayout? = null
     private val displayLimit = 250
-    private val defaultLimit = 60
+    private val defaultLimit = 10
     private var allGames: List<Game> = emptyList()
     private val io = Executors.newSingleThreadExecutor()
     private val database by lazy { GameDatabase(this) }
@@ -168,7 +168,8 @@ class MainActivity : AppCompatActivity() {
                 rebuildConsoleCategories()
                 filterLibrary(searchField.text.toString())
             },
-            isFavorite = { game -> database.isFavorite(game.remoteRomPath) }
+            isFavorite = { game -> database.isFavorite(game.remoteRomPath) },
+            onRecentLongPress = { game -> showRecentItemActions(game) }
         )
         bindShelf(R.id.featuredList, featuredAdapter)
 
@@ -298,6 +299,73 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun showRecentItemActions(game: Game) {
+        val isFavorite = database.isFavorite(game.remoteRomPath)
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(game.title)
+            .setItems(arrayOf(
+                if (isFavorite) "REMOVE FROM FAVORITES" else "ADD TO FAVORITES",
+                "REMOVE FROM RECENTS",
+                "MANAGE RECENTS / BULK REMOVE"
+            )) { _, which ->
+                when (which) {
+                    0 -> {
+                        database.setFavorite(game, !isFavorite)
+                        rebuildConsoleCategories()
+                        filterLibrary(searchField.text.toString())
+                    }
+                    1 -> {
+                        database.removeRecent(game.remoteRomPath)
+                        rebuildConsoleCategories()
+                        filterLibrary(searchField.text.toString())
+                    }
+                    2 -> showManageRecents()
+                }
+            }
+            .setNegativeButton("CLOSE", null)
+            .create()
+        dialog.setOnShowListener { ArcadeUi.styleDialog(dialog) }
+        dialog.show()
+    }
+
+    private fun showManageRecents() {
+        val recent = database.recentlyPlayed(10)
+        if (recent.isEmpty()) {
+            android.widget.Toast.makeText(this, "No recent games to manage", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        val selected = BooleanArray(recent.size)
+        val labels = recent.map { it.title + "  •  " + it.system.uppercase() }.toTypedArray()
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("MANAGE RECENTS • SELECT ITEMS")
+            .setMultiChoiceItems(labels, selected) { _, which, checked -> selected[which] = checked }
+            .setPositiveButton("REMOVE SELECTED", null)
+            .setNeutralButton("FAVORITE SELECTED") { _, _ ->
+                recent.forEachIndexed { index, game ->
+                    if (selected[index]) database.setFavorite(game, true)
+                }
+                rebuildConsoleCategories()
+                filterLibrary(searchField.text.toString())
+            }
+            .setNegativeButton("CLOSE", null)
+            .create()
+        dialog.setOnShowListener {
+            ArcadeUi.styleDialog(dialog)
+            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val pathsToRemove = recent.filterIndexed { index, _ -> selected[index] }.map { it.remoteRomPath }
+                if (pathsToRemove.isNotEmpty()) {
+                    database.removeRecents(pathsToRemove)
+                    rebuildConsoleCategories()
+                    filterLibrary(searchField.text.toString())
+                    dialog.dismiss()
+                } else {
+                    android.widget.Toast.makeText(this, "Select at least one game", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        dialog.show()
+    }
+
     private fun updateShelves(games: List<Game>) {
         rebuildConsoleCategories()
         filterLibrary(searchField.text.toString())
@@ -415,6 +483,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun rebuildConsoleCategories() {
         if (!::categoryRow.isInitialized) return
+        val recentCount = database.recentlyPlayed(10).size
+        val favoriteCount = database.favoriteGames().size
         val systemCounts = allGames.asSequence()
             .map { it.system.trim() }
             .filter { it.isNotEmpty() }
@@ -428,8 +498,8 @@ class MainActivity : AppCompatActivity() {
         categoryRow.removeAllViews()
         categories.forEach { system ->
             val count = when (system) {
-                RECENTS_CATEGORY -> database.recentlyPlayed(defaultLimit).size
-                FAVORITES_CATEGORY -> database.favoriteGames().size
+                RECENTS_CATEGORY -> recentCount
+                FAVORITES_CATEGORY -> favoriteCount
                 ALL_CATEGORY -> allGames.size
                 else -> systemCounts[system.lowercase()] ?: 0
             }
