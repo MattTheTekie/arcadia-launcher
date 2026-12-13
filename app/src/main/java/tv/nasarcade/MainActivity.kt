@@ -321,7 +321,7 @@ class MainActivity : AppCompatActivity() {
             .create().also { dialog ->
                 dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
                 dialog.show()
-                dialog.window?.setBackgroundDrawableResource(android.graphics.Color.TRANSPARENT.let {
+                dialog.window?.setBackgroundDrawable(android.graphics.Color.TRANSPARENT.let {
                     android.graphics.drawable.GradientDrawable().apply {
                         setColor(android.graphics.Color.rgb(18, 27, 42))
                         cornerRadius = 18f * resources.displayMetrics.density
