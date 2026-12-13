@@ -34,6 +34,7 @@ object ArcadeUi {
             dividerHeight = dp(dialog, 1)
             setBackgroundColor(Color.TRANSPARENT)
         }
+        dialog.window?.decorView?.let(::disableSoundEffectsRecursively)
     }
 
     private fun disableSoundEffectsRecursively(view: android.view.View) {
