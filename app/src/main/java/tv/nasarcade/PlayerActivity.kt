@@ -1,6 +1,7 @@
 package tv.nasarcade
 
 import android.content.Intent
+import androidx.core.content.FileProvider
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
@@ -45,6 +46,8 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private lateinit var controllerButton: Button
     private lateinit var biosButton: Button
     private lateinit var playerFrame: FrameLayout
+    private lateinit var playerRoot: LinearLayout
+    private lateinit var gameHeader: LinearLayout
     private lateinit var gameMenu: LinearLayout
     @Volatile private var menuVisible = false
     private var startHeld = false
@@ -130,7 +133,7 @@ if (stagedRom == null) {
                 } else {
                     startRequested = true
                     refreshStartButton()
-                    if (coreFile?.isFile != true || coreFile?.length() == 0L) {
+                    if (coreId == "drastic") {\n                        launchDrastic()\n                    } else if (coreFile?.isFile != true || coreFile?.length() == 0L) {
                         status.text = "One-time setup: install the matching game core to play."
                         chooseCoreDownload()
                     } else {
@@ -206,6 +209,8 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             contentDescription = "NAS Arcade"
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
+        this.gameHeader = gameHeader
+        this.playerRoot = root
         gameHeader.addView(logo, LinearLayout.LayoutParams(58, 58))
         val gameHeading = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -358,6 +363,32 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             } catch (e: Exception) {
                 runOnUiThread { status.text = "Could not download ROM:\n" + e.message }
             }
+        }
+    }
+
+    /** Launch the separately installed DraStic DS emulator with the staged ROM. */
+    private fun launchDrastic() {
+        val rom = stagedRom
+        if (rom == null || !rom.isFile) {
+            status.text = "Nintendo DS game is not ready yet."
+            return
+        }
+        try {
+            val uri = FileProvider.getUriForFile(
+                this, applicationId + ".files", rom
+            )
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setClassName("com.dsemu.drastic", "com.dsemu.drastic.DraSticActivity")
+                setDataAndType(uri, "application/octet-stream")
+                putExtra("GAMEPATH", rom.absolutePath)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(intent)
+            status.text = "Opening " + romTitle + " in DraStic…"
+        } catch (_: android.content.ActivityNotFoundException) {
+            status.text = "DraStic is not installed. Install the DraStic Nintendo DS emulator, then press PLAY GAME again."
+        } catch (e: Exception) {
+            status.text = "Could not open DraStic: " + (e.message ?: "launch failed")
         }
     }
 
@@ -580,7 +611,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 startButton.visibility = android.view.View.GONE
                 setupToggle.visibility = android.view.View.GONE
                 controlsScroll.visibility = android.view.View.GONE
-                surface.layoutParams = LinearLayout.LayoutParams(-1, -1, 1f)
+                surface.layoutParams = LinearLayout.LayoutParams(-1, -1)
                 engine.nativeSetCrtScanlines(scanlineStrength)
                 engine.nativeLoadState(autoStateFile().absolutePath)
                 saveStateButton.isEnabled = true
@@ -623,7 +654,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         loadStateButton.isEnabled = false
         coreStarted = false
         startRequested = false
-        if (::status.isInitialized) status.visibility = android.view.View.VISIBLE
+        if (::gameHeader.isInitialized) gameHeader.visibility = View.VISIBLE\n        if (::playerRoot.isInitialized) {\n            val density = resources.displayMetrics.density\n            playerRoot.setPadding((18 * density).toInt(), (12 * density).toInt(), (18 * density).toInt(), (8 * density).toInt())\n        }\n        if (::status.isInitialized) status.visibility = android.view.View.VISIBLE
         if (::startButton.isInitialized) startButton.visibility = android.view.View.VISIBLE
         if (::setupToggle.isInitialized) setupToggle.visibility = android.view.View.VISIBLE
         if (::controlsScroll.isInitialized) controlsScroll.visibility = android.view.View.GONE
