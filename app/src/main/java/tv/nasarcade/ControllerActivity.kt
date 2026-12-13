@@ -42,6 +42,7 @@ class ControllerActivity : AppCompatActivity() {
     private lateinit var status: TextView
     private lateinit var controls: LinearLayout
     private lateinit var preset: Spinner
+    private var selectedControllerPort = 2
     private val presets = listOf("SNES", "MEGA DRIVE", "PS1", "N64", "DS TOUCH")
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -107,12 +108,34 @@ class ControllerActivity : AppCompatActivity() {
         val density = resources.displayMetrics.density
         val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((20*density).toInt(), 8, (20*density).toInt(), 8) }
         val host = EditText(this).apply { hint = "TV IP address"; setSingleLine(); isSoundEffectsEnabled = false }
+        val port = EditText(this).apply {
+            hint = "TV network port (45821)"
+            setSingleLine()
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setText(LocalControllerServer.DEFAULT_PORT.toString())
+            isSoundEffectsEnabled = false
+        }
         val pin = EditText(this).apply { hint = "6-digit pairing PIN"; setSingleLine(); inputType = android.text.InputType.TYPE_CLASS_NUMBER; isSoundEffectsEnabled = false }
-        layout.addView(host); layout.addView(pin)
+        val slotLabel = TextView(this).apply { text = "PLAYER SLOT"; setPadding(0, (10*density).toInt(), 0, 0) }
+        val slot = Spinner(this).apply {
+            adapter = ArrayAdapter(this@ControllerActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf("Controller 2 (default)", "Controller 1", "Controller 3"))
+            setSelection(0)
+            isSoundEffectsEnabled = false
+        }
+        layout.addView(host)
+        layout.addView(port)
+        layout.addView(pin)
+        layout.addView(slotLabel)
+        layout.addView(slot)
         val dialog = AlertDialog.Builder(this).setTitle("PAIR WITH YOUR TV")
-            .setMessage("Enter the local IP address and the pairing PIN displayed on the TV.")
+            .setMessage("Enter the TV's local IP, port and pairing PIN. Choose the player slot this phone should use.")
             .setView(layout)
-            .setPositiveButton("CONNECT") { _, _ -> connect(host.text.toString().trim(), pin.text.toString().trim()) }
+             .setPositiveButton("CONNECT") { _, _ ->
+                val slotNumber = when (slot.selectedItemPosition) { 1 -> 1; 2 -> 3; else -> 2 }
+                connect(host.text.toString().trim(), port.text.toString().trim().toIntOrNull() ?: -1,
+                    pin.text.toString().trim(), slotNumber)
+            }
             .setNegativeButton("CANCEL", null).create()
         dialog.setOnShowListener {
             ArcadeUi.styleDialog(dialog)
@@ -121,9 +144,9 @@ class ControllerActivity : AppCompatActivity() {
         dialog.show()
     }
 
-    private fun connect(host: String, pin: String) {
-        if (host.isBlank() || !pin.matches(Regex("\\d{6}"))) {
-            status.text = "Enter the TV IP address and its six-digit pairing PIN."
+    private fun connect(host: String, tcpPort: Int, pin: String, controllerPort: Int) {
+        if (host.isBlank() || tcpPort !in 1..65535 || !pin.matches(Regex("\\d{6}"))) {
+            status.text = "Enter a valid TV IP, port (1–65535) and six-digit pairing PIN."
             return
         }
         status.text = "Connecting to TV…"
@@ -131,30 +154,38 @@ class ControllerActivity : AppCompatActivity() {
             closeConnection()
             var candidate: Socket? = null
             try {
-                val socket = Socket(host, LocalControllerServer.DEFAULT_PORT).apply {
+                val socket = Socket().apply {
                     tcpNoDelay = true
                     keepAlive = true
                     soTimeout = 10000
+                    connect(java.net.InetSocketAddress(host, tcpPort), 7000)
                 }
                 candidate = socket
                 val out = PrintWriter(socket.getOutputStream(), true)
-                out.println("PIN $pin")
+                out.println("PIN $pin PORT $controllerPort")
                 val response = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8)).readLine()
-                if (response?.startsWith("OK ") != true) throw IllegalStateException(response ?: "No response from TV")
+                if (response?.startsWith("OK ") != true) throw IllegalStateException(when (response) {
+                    "FULL" -> "Controller $controllerPort is already occupied. Choose another slot."
+                    "DENIED" -> "Pairing PIN is incorrect."
+                    "RATE_LIMITED" -> "Too many PIN attempts. Wait one minute and retry."
+                    null -> "TV closed the connection without replying. Check the TV IP, port and that its controller pairing screen is open."
+                    else -> "TV rejected pairing: $response"
+                })
                 synchronized(writerLock) {
                     writer = out
                     controllerSocket = socket
                     connected = true
+                    selectedControllerPort = controllerPort
                 }
                 candidate = null
                 runOnUiThread {
-                    status.text = "CONNECTED  •  PLAYER " + response.substringAfter(' ')
+                    status.text = "CONNECTED  •  CONTROLLER " + response.substringAfter(' ')
                     buildControls()
                 }
             } catch (e: Exception) {
                 try { candidate?.close() } catch (_: Exception) { }
                 closeConnection()
-                runOnUiThread { status.text = "Connection failed: " + (e.message ?: "check TV IP and PIN") }
+                runOnUiThread { status.text = "Connection failed: " + (e.message ?: "check TV IP, port and PIN") }
             }
         }
     }
