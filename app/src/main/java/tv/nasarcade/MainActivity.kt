@@ -261,7 +261,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() { super.onResume(); ArcadeAudio.startMusic(this) }
 
-    // PlayerActivity owns soundtrack transitions while a game is being prepared or played.
+    // Keep the music playing while another in-app screen prepares a game; fade only when leaving the app.
+    override fun onUserLeaveHint() {
+        ArcadeAudio.fadeOut(650L)
+        super.onUserLeaveHint()
+    }
+
     override fun onPause() { super.onPause() }
 
     override fun onDestroy() {
