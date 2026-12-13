@@ -173,6 +173,7 @@ object ArcadeAudio {
                         fadeTask = null
                         if (pauseAtEnd && target == 0f) runCatching { media.pause() }
                     }
+                    Unit
                 }
             }
         }
