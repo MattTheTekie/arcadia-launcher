@@ -12,6 +12,11 @@ import android.os.SystemClock
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.Executors
+import org.json.JSONArray
+import org.json.JSONObject
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Element
 
 /**
  * Rotating launcher soundtrack from NullRights' public CC0 chiptune catalogue.
@@ -20,16 +25,107 @@ import java.net.URL
 object ArcadeAudio {
     private data class Track(val id: String, val title: String, val artist: String)
 
-    private val tracks = listOf(
+    private val fallbackTracks = listOf(
         Track("c0s6f5mrta", "Summer Park - 8bit tune (loop)", "Scribe"),
         Track("zdspb89csg", "Drozerix - Computer Adventures", "Drozerix"),
         Track("v0q3hsvhlz", "Retro", "Unknown artist"),
         Track("9wkenesrgo", "Melodic Power Track C64 Style", "skrjablin"),
         Track("z8qduohv73", "Melodic Adventure Theme and Rhythmic Variation C64 Style", "skrjablin")
     )
+    @Volatile private var tracks: List<Track> = fallbackTracks
     private val trackQueue = mutableListOf<Track>()
     private const val CATALOG_URL = "https://nullrights.com/genre/chiptune"
     private const val DOWNLOAD_BASE = "https://nullrights.com/download/"
+    private const val CATALOG_CACHE_NAME = "nas-arcade-chiptune-catalog.json"
+    @Volatile private var catalogueRefreshRunning = false
+
+    private fun cachedCatalogue(app: Context) {
+        val cache = File(app.filesDir, CATALOG_CACHE_NAME)
+        if (!cache.isFile) return
+        runCatching {
+            val root = JSONObject(cache.readText())
+            val entries = root.getJSONArray("tracks")
+            val loaded = (0 until entries.length()).mapNotNull { index ->
+                val item = entries.optJSONObject(index) ?: return@mapNotNull null
+                val id = item.optString("id")
+                val title = item.optString("title")
+                if (id.isBlank() || title.isBlank()) null
+                else Track(id, title, item.optString("artist", "Unknown artist"))
+            }.distinctBy { it.id }
+            if (loaded.size > 5) tracks = loaded
+        }
+    }
+
+    private fun refreshCatalogue(app: Context) {
+        synchronized(this) {
+            if (catalogueRefreshRunning) return
+            catalogueRefreshRunning = true
+        }
+        Thread({
+            try {
+                val pool = Executors.newFixedThreadPool(8)
+                val pages = try {
+                    (1..47).map { page ->
+                        java.util.concurrent.Callable {
+                            val url = if (page == 1) CATALOG_URL else "$CATALOG_URL?page=$page"
+                            val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                                connectTimeout = 7000
+                                readTimeout = 10000
+                                instanceFollowRedirects = true
+                                setRequestProperty("User-Agent", "NAS-Arcade/1.0 (Android TV)")
+                            }
+                            try {
+                                connection.connect()
+                                if (connection.responseCode !in 200..299) return@Callable emptyList<Track>()
+                                val document = connection.inputStream.use { Jsoup.parse(it, "UTF-8", url) }
+                                document.select("a[href^=/track/]").mapNotNull { link ->
+                                    val id = link.attr("href").substringAfterLast('/').trim()
+                                    val title = link.text().trim()
+                                    if (id.isBlank() || title.isBlank()) null
+                                    else {
+                                        var parent: Element? = link
+                                        var artist = "Unknown artist"
+                                        repeat(5) {
+                                            parent = parent?.parent()
+                                            val candidate = parent?.select("a[href^=/artist/], a[href^=/creator/]")
+                                                ?.firstOrNull()?.text()?.trim()
+                                            if (!candidate.isNullOrBlank() && candidate != title) artist = candidate
+                                        }
+                                        Track(id, title, artist)
+                                    }
+                                }
+                            } finally {
+                                connection.disconnect()
+                            }
+                        }
+                    }.let { pool.invokeAll(it).flatMap { future -> runCatching { future.get() }.getOrDefault(emptyList()) } }
+                } finally {
+                    pool.shutdownNow()
+                }
+                val catalogue = pages.distinctBy { it.id }
+                if (catalogue.size >= 20) {
+                    val json = JSONObject().put("tracks", JSONArray().apply {
+                        catalogue.forEach { track ->
+                            put(JSONObject().put("id", track.id).put("title", track.title).put("artist", track.artist))
+                        }
+                    })
+                    val temp = File(app.cacheDir, "$CATALOG_CACHE_NAME.tmp")
+                    temp.writeText(json.toString())
+                    val target = File(app.filesDir, CATALOG_CACHE_NAME)
+                    if (target.exists()) target.delete()
+                    if (temp.renameTo(target)) {
+                        synchronized(this) {
+                            tracks = catalogue
+                        }
+                    }
+                }
+            } catch (_: Throwable) {
+                // Keep the bundled fallback catalogue and retry on the next launcher start.
+            } finally {
+                synchronized(this) { catalogueRefreshRunning = false }
+            }
+        }, "NASArcadeMusicCatalogue").apply { isDaemon = true; start() }
+    }
 
     @Volatile private var loading = false
     @Volatile private var generation = 0
@@ -54,6 +150,8 @@ object ArcadeAudio {
         loading = true
         val request = ++generation
         val app = context.applicationContext
+        cachedCatalogue(app)
+        refreshCatalogue(app)
         val candidates = if (trackQueue.isEmpty()) tracks.shuffled() else trackQueue.toList()
         trackQueue.clear()
         Thread({
