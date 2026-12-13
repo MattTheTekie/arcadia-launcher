@@ -807,20 +807,72 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
     }
 
     private fun chooseStateSlot(save: Boolean) {
+        if (!coreStarted) {
+            status.text = "Start the game before using save states."
+            return
+        }
+        val density = resources.displayMetrics.density
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((20 * density).toInt(), (8 * density).toInt(),
+                (20 * density).toInt(), (8 * density).toInt())
+        }
+        val description = TextView(this).apply {
+            text = if (save) "Choose a slot to store the current game position."
+                else "Choose a saved slot to restore. Empty slots cannot be loaded."
+            textSize = 13f
+            setTextColor(Color.rgb(173, 190, 207))
+            setPadding(0, 0, 0, (12 * density).toInt())
+        }
+        content.addView(description)
         val dialog = AlertDialog.Builder(this)
-            .setTitle(if (save) "SAVE STATE" else "LOAD STATE")
-            .setMessage("Choose a save slot for this game.")
-            .setItems((1..5).map { "SLOT $it" }.toTypedArray()) { _, index ->
-                val slot = index + 1
-                if (save) saveStateSlot(slot) else loadStateSlot(slot)
-            }.setNegativeButton("CLOSE", null).create()
-        dialog.setOnShowListener { ArcadeUi.styleDialog(dialog) }
+            .setTitle(if (save) "SAVE STATE SLOTS" else "LOAD STATE SLOTS")
+            .setView(content)
+            .setNegativeButton("CLOSE", null)
+            .create()
+        for (slot in 1..5) {
+            val file = slotStateFile(slot)
+            val localSaved = file.exists() && file.length() > 0L
+            val nasAvailable = !rommId.let { it != null } && stateRemotePath(slot) != null
+            val label = when {
+                localSaved -> "SLOT $slot   •   SAVED  •   ${java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.getDefault()).format(java.util.Date(file.lastModified()))}"
+                nasAvailable -> "SLOT $slot   •   NAS BACKUP"
+                else -> "SLOT $slot   •   EMPTY"
+            }
+            val button = Button(this).apply {
+                text = label
+                isAllCaps = false
+                textSize = 13f
+                isFocusable = true
+                isFocusableInTouchMode = true
+                isEnabled = save || localSaved || nasAvailable
+                minHeight = (54 * density).toInt()
+                setOnClickListener {
+                    dialog.dismiss()
+                    ArcadeAudio.uiSound(true)
+                    if (save) saveStateSlot(slot) else loadStateSlot(slot)
+                }
+                stylePlayerButton(this)
+                alpha = if (isEnabled) 1f else 0.48f
+            }
+            content.addView(button, LinearLayout.LayoutParams(-1, (54 * density).toInt()).apply {
+                bottomMargin = (7 * density).toInt()
+            })
+        }
+        dialog.setOnShowListener {
+            ArcadeUi.styleDialog(dialog)
+            content.getChildAt(1)?.requestFocus()
+        }
         dialog.show()
     }
 
     private fun saveStateSlot(slot: Int) {
         if (!coreStarted) return
         val file = slotStateFile(slot)
+        if (!file.parentFile?.exists()!! && !file.parentFile!!.mkdirs()) {
+            status.text = "Could not create the save-state folder."
+            return
+        }
         if (!engine.nativeSaveState(file.absolutePath)) {
             status.text = "This core does not support libretro save states."
             return
