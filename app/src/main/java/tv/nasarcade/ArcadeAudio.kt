@@ -95,16 +95,16 @@ object ArcadeAudio {
                         isLooping = false
                         setVolume(0f, 0f)
                         prepare()
-                        setOnCompletionListener {
-                            synchronized(this@ArcadeAudio) {
-                                if (player === prepared) {
-                                    runCatching { prepared.release() }
-                                    player = null
-                                    currentTrack = null
-                                    currentVolume = 0f
-                                    loading = false
-                                    if (!mutedForGameplay) startMusic(app)
-                                }
+                    }
+                    prepared.setOnCompletionListener {
+                        synchronized(this@ArcadeAudio) {
+                            if (player === prepared) {
+                                runCatching { prepared.release() }
+                                player = null
+                                currentTrack = null
+                                currentVolume = 0f
+                                loading = false
+                                if (!mutedForGameplay) startMusic(app)
                             }
                         }
                     }
