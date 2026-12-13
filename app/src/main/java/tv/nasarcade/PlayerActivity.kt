@@ -97,9 +97,9 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         val savedCore = getSharedPreferences("game_cores", MODE_PRIVATE).getString(
             romKey, RomScanner.defaultCoreFor(systemName, romPath, coreId)
         ) ?: coreId
-        // DraStic is a standalone app, not a libretro core. Migrate old DS selections to melonDS.
-        coreId = if (savedCore == "drastic") "melonds" else savedCore
-        if (savedCore == "drastic") {
+        // Keep DraStic selections only while its Android app is installed.
+        coreId = if (savedCore == "drastic" && !CoreDownloader.isDrasticInstalled(this)) "melonds" else savedCore
+        if (savedCore == "drastic" && coreId != savedCore) {
             getSharedPreferences("game_cores", MODE_PRIVATE).edit().putString(romKey, coreId).apply()
         }
         saveFile = File(filesDir, "saves/" + baseName + "_" + romKey + ".srm")
@@ -445,7 +445,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             status.text = "Stop the game before changing its emulator."
             return
         }
-        val choices = CoreDownloader.optionsForSystem(systemName, coreId)
+        val choices = CoreDownloader.optionsForSystem(this, systemName, coreId)
         if (choices.isEmpty()) {
             status.text = "No downloadable core is currently configured for $systemName. You can import a compatible core file."
             return
@@ -486,7 +486,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             status.text = "Stop the current game before changing its core."
             return
         }
-        val choices = CoreDownloader.optionsForSystem(systemName, coreId).filterNot { it.isExternalApp }
+        val choices = CoreDownloader.optionsForSystem(this, systemName, coreId).filterNot { it.isExternalApp }
         if (choices.isEmpty()) {
             startRequested = false
             refreshStartButton()
