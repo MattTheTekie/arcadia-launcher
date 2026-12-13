@@ -52,6 +52,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private var startHeld = false
     private var selectHeld = false
     private var captureMappingFor: Int? = null
+    private var mappingCaptureDialog: AlertDialog? = null
     private var stagedRom: File? = null
     private var stagedRomDirectory: File? = null
     private var saveFile: File? = null
@@ -1066,23 +1067,39 @@ showControllerPairing() }
     }
 
     private fun captureControllerKey(button: Int, label: String) {
+        captureMappingFor = button
         val dialog = AlertDialog.Builder(this)
             .setTitle("Map $label")
             .setMessage("Press the button or direction on the connected controller.")
             .setNegativeButton("Cancel", null)
             .create()
+        mappingCaptureDialog = dialog
         dialog.setOnKeyListener { _, keyCode, event ->
             if (event.action == KeyEvent.ACTION_DOWN && keyCode != KeyEvent.KEYCODE_BACK) {
-                getSharedPreferences("controller", MODE_PRIVATE).edit()
-                    .putInt("button_$button", keyCode).apply()
-                dialog.dismiss()
-                ArcadeAudio.uiSound(true)
-                showControllerMapping()
+                finishControllerMapping(keyCode)
                 true
             } else false
         }
+        dialog.setOnDismissListener {
+            if (mappingCaptureDialog === dialog) {
+                mappingCaptureDialog = null
+                captureMappingFor = null
+            }
+        }
         dialog.setOnShowListener { ArcadeUi.styleDialog(dialog) }
         dialog.show()
+    }
+
+    private fun finishControllerMapping(keyCode: Int) {
+        val button = captureMappingFor ?: return
+        if (keyCode == KeyEvent.KEYCODE_BACK) return
+        getSharedPreferences("controller", MODE_PRIVATE).edit()
+            .putInt("button_$button", keyCode).apply()
+        captureMappingFor = null
+        mappingCaptureDialog?.dismiss()
+        mappingCaptureDialog = null
+        ArcadeAudio.uiSound(true)
+        showControllerMapping()
     }
 
     private fun buttonId(code: Int): Int? {
@@ -1109,6 +1126,13 @@ showControllerPairing() }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // Give mapping capture first refusal: pause-menu D-pad navigation must not
+        // swallow the very direction/button the user is trying to bind.
+        if (captureMappingFor != null && event.action == KeyEvent.ACTION_DOWN &&
+            event.keyCode != KeyEvent.KEYCODE_BACK) {
+            finishControllerMapping(event.keyCode)
+            return true
+        }
         if ((!coreStarted || menuVisible) && event.keyCode in intArrayOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)) {
             if (event.action == KeyEvent.ACTION_DOWN) ArcadeUi.moveFocusSilently(window.decorView, event.keyCode)
             return true
