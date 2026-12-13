@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="horizontal" android:background="#080A0F">
+    android:orientation="horizontal" android:background="@android:color/transparent">
     <LinearLayout android:layout_width="116dp" android:layout_height="match_parent"
         android:orientation="vertical" android:gravity="center_horizontal"
         android:paddingTop="18dp" android:paddingBottom="14dp" android:background="#10141E">
