@@ -37,8 +37,13 @@ class GameAdapter(
                 true
             } else false
         }
-        holder.itemView.setOnFocusChangeListener { _, focused ->
-            holder.itemView.isSelected = focused
+        holder.itemView.setOnFocusChangeListener { view, focused ->
+            view.isSelected = focused
+            view.animate().cancel()
+            view.animate().scaleX(if (focused) 1.035f else 1f)
+                .scaleY(if (focused) 1.035f else 1f)
+                .setDuration(130L).start()
+            view.elevation = if (focused) 12f * view.resources.displayMetrics.density else 2f * view.resources.displayMetrics.density
             if (focused) onFocus(game)
         }
     }
