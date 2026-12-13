@@ -775,6 +775,20 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             "Loaded state slot $slot" else "Could not load slot $slot (core/state may be incompatible)."
     }
 
+    private fun showCrtOptions() {
+        val labels = arrayOf("Off", "Light", "Medium", "Heavy")
+        val values = intArrayOf(0, 25, 55, 85)
+        val selected = values.indexOf(scanlineStrength).coerceAtLeast(0)
+        AlertDialog.Builder(this).setTitle("CRT scanline shader")
+            .setSingleChoiceItems(labels, selected) { dialog, which ->
+                scanlineStrength = values[which]
+                getSharedPreferences("video", MODE_PRIVATE).edit()
+                    .putInt("crt_scanlines", scanlineStrength).apply()
+                engine.nativeSetCrtScanlines(scanlineStrength)
+                dialog.dismiss()
+            }.setNegativeButton("Cancel", null).show()
+    }
+
     private fun showControllerPairing() {
         if (!coreStarted) {
             status.text = "Start the game before pairing extra controllers."
@@ -856,6 +870,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         menuButton("LOAD STATE") { hideGameMenu(); chooseStateSlot(save = false) }
         menuButton("CONTROLLER MAPPING") { showControllerMapping() }
         menuButton("PHONE CONTROLLERS") { showControllerPairing() }
+        menuButton("CRT SCANLINES") { showCrtOptions() }
         menuButton("QUIT TO LIBRARY") {
             hideGameMenu()
             stopCore()
