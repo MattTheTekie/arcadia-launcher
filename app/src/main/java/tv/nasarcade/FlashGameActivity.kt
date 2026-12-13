@@ -65,6 +65,7 @@ class FlashGameActivity : AppCompatActivity() {
             updatePointer()
         }
         val base = swf.parentFile?.toURI()?.toString() ?: "file:///"
+        val safeSwfName = swf.name.replace("\\", "").replace("\"", "")
         val html = """
             <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
             <style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}#game{width:100%;height:100%;display:flex;align-items:center;justify-content:center}</style>
@@ -75,7 +76,7 @@ class FlashGameActivity : AppCompatActivity() {
               const r=window.RufflePlayer.newest();
               const p=r.createPlayer(); p.style.width="100%";p.style.height="100%";
               document.getElementById("game").appendChild(p);
-              p.load({url:"${swf.name.replace("\\", "").replace(""", "")}"});
+              p.load({url:"${safeSwfName}"});
             });
             </script></body></html>
         """.trimIndent()
@@ -91,14 +92,16 @@ class FlashGameActivity : AppCompatActivity() {
     private fun sendMouse(action: Int, button: Int) {
         if (!::web.isInitialized) return
         val now = android.os.SystemClock.uptimeMillis()
-        val event = MotionEvent.obtain(now, now, action, pointerX, pointerY, 0).apply {
+        val mouseAction = when (action) {
+            MotionEvent.ACTION_DOWN -> MotionEvent.ACTION_BUTTON_PRESS
+            MotionEvent.ACTION_UP -> MotionEvent.ACTION_BUTTON_RELEASE
+            else -> MotionEvent.ACTION_HOVER_MOVE
+        }
+        val event = MotionEvent.obtain(now, now, mouseAction, pointerX, pointerY, 0).apply {
             source = android.view.InputDevice.SOURCE_MOUSE
             actionButton = button
-            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_UP) {
-                setAction(action)
-            }
         }
-        web.dispatchTouchEvent(event)
+        web.dispatchGenericMotionEvent(event)
         event.recycle()
     }
 
