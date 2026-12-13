@@ -309,8 +309,8 @@ showControllerPairing() }
                     playableRom = RomMRepository(this).download(RomMEntry(id, romTitle, "", fileName), rom)
                 } else {
                     smb.downloadToCache(romPath, rom)
-                    if (romPath.substringAfterLast('.', "").equals("zip", true)) {
-                        playableRom = RomArchive.extractZip(rom)
+                    if (romPath.substringAfterLast('.', "").lowercase() in setOf("zip", "rar", "7z")) {
+                        playableRom = RomArchive.extract(rom)
                     }
                     val remoteSave = smb.downloadToCacheIfExists(saveRemotePath!!, saveFile!!)
                     if (remoteSave == null) saveFile!!.delete()
