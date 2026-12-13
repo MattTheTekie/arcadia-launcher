@@ -34,8 +34,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private lateinit var smb: SmbRepository
     private lateinit var engine: LibretroEngine
     private lateinit var surface: SurfaceView
-    private lateinit var controlsScroll: ScrollView
-    private lateinit var setupToggle: Button
+    private lateinit var controlsScroll: LinearLayout
     private lateinit var status: TextView
     private lateinit var installButton: Button
     private lateinit var startButton: Button
@@ -325,32 +324,13 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         sectionLabel("DISPLAY & CONTROLLERS", "Tune the picture and connect another controller.")
         optionRow(crtButton, controllerButton)
         optionRow(biosButton)
-        controlsScroll = ScrollView(this).apply {
-            isFillViewport = false
-            isVerticalScrollBarEnabled = true
-            clipToPadding = false
-            setPadding(0, dp(4), 0, dp(4))
-            addView(controls, ViewGroup.LayoutParams(-1, -2))
-            visibility = View.GONE
-        }
-        setupToggle = Button(this).apply {
-            text = "GAME SETUP & OPTIONS  ▾"
-            isAllCaps = false
-            textSize = 12f
-            gravity = Gravity.CENTER_VERTICAL
-            setOnClickListener {
-                ArcadeAudio.uiSound(true)
-                val opening = controlsScroll.visibility != View.VISIBLE
-                controlsScroll.visibility = if (opening) View.VISIBLE else View.GONE
-                text = if (opening) "HIDE GAME SETUP  ▴" else "GAME SETUP & OPTIONS  ▾"
-            }
-        }
-        root.addView(gameHeader, LinearLayout.LayoutParams(-1, 78))
-        root.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 5 })
-        root.addView(startButton, LinearLayout.LayoutParams(-1, 66).apply { topMargin = 8; bottomMargin = 3 })
-        root.addView(changeCoreButton, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(5); bottomMargin = dp(2) })
-        root.addView(setupToggle, LinearLayout.LayoutParams(-1, -2))
-        root.addView(controlsScroll, LinearLayout.LayoutParams(-1, (238f * resources.displayMetrics.density).toInt()))
+        // Core, save and display actions remain visible in the console dashboard.
+        controlsScroll = controls.apply { visibility = View.VISIBLE }
+        root.addView(gameHeader, LinearLayout.LayoutParams(-1, dp(68)))
+        root.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+        root.addView(startButton, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(6); bottomMargin = dp(2) })
+        root.addView(changeCoreButton, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(3); bottomMargin = dp(3) })
+        root.addView(controlsScroll, LinearLayout.LayoutParams(-1, -2))
         root.addView(surface, LinearLayout.LayoutParams(-1, 0, 1f))
         playerFrame = FrameLayout(this)
         playerFrame.addView(root, FrameLayout.LayoutParams(-1, -1))
@@ -734,7 +714,6 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 playerRoot.setPadding(0, 0, 0, 0)
                 status.visibility = android.view.View.GONE
                 startButton.visibility = android.view.View.GONE
-                setupToggle.visibility = android.view.View.GONE
                 controlsScroll.visibility = android.view.View.GONE
                 surface.visibility = View.VISIBLE
                 engine.nativeSetCrtScanlines(scanlineStrength)
@@ -787,7 +766,6 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         }
         if (::status.isInitialized) status.visibility = android.view.View.VISIBLE
         if (::startButton.isInitialized) startButton.visibility = android.view.View.VISIBLE
-        if (::setupToggle.isInitialized) setupToggle.visibility = android.view.View.VISIBLE
         if (::controlsScroll.isInitialized) controlsScroll.visibility = android.view.View.GONE
         if (::surface.isInitialized) surface.visibility = View.GONE
         if (!isFinishing && ::downloadButton.isInitialized) {
