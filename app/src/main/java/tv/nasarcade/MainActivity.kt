@@ -43,6 +43,7 @@ class MainActivity : AppCompatActivity() {
     private val io = Executors.newSingleThreadExecutor()
     private val database by lazy { GameDatabase(this) }
     private var bootComplete = false
+    private var sortDescending = false
 
     override fun onBackPressed() {
         ArcadeAudio.backSound()
@@ -173,6 +174,8 @@ class MainActivity : AppCompatActivity() {
         }
         sortButton.setOnClickListener {
             ArcadeAudio.confirmSound()
+            sortDescending = !sortDescending
+            updateSortLabel()
             filterLibrary(searchField.text.toString())
         }
 
@@ -186,6 +189,8 @@ class MainActivity : AppCompatActivity() {
             status.text = "Connect a library to add games."
         }
         scanLibrary()
+        // Seed the persistent Flashpoint index on startup; subsequent searches merge into it.
+        searchFlashpoint("")
     }
 
     private fun showBootSequence() {
@@ -259,7 +264,11 @@ class MainActivity : AppCompatActivity() {
             ).joinToString(" ").lowercase()
             terms.all { searchable.contains(it) }
         }
-        val sorted = matches.sortedBy { it.title.lowercase() }
+        val sorted = if (sortDescending) {
+            matches.sortedByDescending { it.title.lowercase() }
+        } else {
+            matches.sortedBy { it.title.lowercase() }
+        }
         val limited = if (query.isNotBlank()) sorted.take(displayLimit) else sorted
         featuredAdapter.submit(limited)
         status.text = when {
@@ -385,8 +394,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateSortLabel() {
-        sortButton.text = "SORT"
-        sortButton.contentDescription = "Sort games A to Z"
+        val mode = if (sortDescending) "Z–A" else "A–Z"
+        sortButton.text = "SORT  $mode"
+        sortButton.contentDescription = if (sortDescending) "Sort games Z to A" else "Sort games A to Z"
     }
 
     private fun showTrackOverlay(title: String, artist: String) {
@@ -533,7 +543,8 @@ class MainActivity : AppCompatActivity() {
 
     // Keep the music playing while another in-app screen prepares a game; fade only when leaving the app.
     override fun onUserLeaveHint() {
-        ArcadeAudio.fadeOut(650L)
+        // Android TV home/minimize: release the soundtrack player immediately.
+        ArcadeAudio.stopMusic()
         super.onUserLeaveHint()
     }
 
@@ -544,7 +555,7 @@ class MainActivity : AppCompatActivity() {
         loadingOverlay?.let { (it.parent as? FrameLayout)?.removeView(it) }
         loadingOverlay = null
         ArcadeAudio.setTrackListener(null)
-        io.shutdown()
+        io.shutdownNow()
         super.onDestroy()
     }
 }
