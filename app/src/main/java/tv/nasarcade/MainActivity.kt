@@ -314,12 +314,12 @@ class MainActivity : AppCompatActivity() {
         }
         val logo = ImageView(this).apply {
             setImageResource(R.drawable.ic_nas_arcade)
-            contentDescription = "NAS Arcade loading"
+            contentDescription = "ARCADIA LAUNCHER loading"
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
         panel.addView(logo, LinearLayout.LayoutParams(104, 104))
         val title = TextView(this).apply {
-            text = "Arcadia Launcher"
+            text = "ARCADIA LAUNCHER"
             textSize = 17f
             typeface = Typeface.create("monospace", Typeface.BOLD)
             letterSpacing = 0.12f
