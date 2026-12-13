@@ -500,6 +500,7 @@ void releaseSession(JNIEnv* env) {
     p_retro_load_game = nullptr;
     p_retro_unload_game = nullptr;
     p_retro_run = nullptr;
+    p_retro_reset = nullptr;
     p_retro_get_memory_data = nullptr;
     p_retro_get_memory_size = nullptr;
     p_retro_serialize_size = nullptr;
