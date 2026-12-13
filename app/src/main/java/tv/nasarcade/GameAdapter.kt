@@ -39,6 +39,17 @@ class GameAdapter(
         }
         ArtworkLoader.load(holder.itemView.context, game, holder.art, ArtworkLoader.Kind.SNAP, holder.placeholder)
         holder.itemView.setOnClickListener { ArcadeAudio.uiSound(true); onClick(game) }
+        holder.itemView.setOnLongClickListener {
+            val nowFavorite = !isFavorite(game)
+            ArcadeAudio.confirmSound()
+            onFavoriteToggle(game, nowFavorite)
+            android.widget.Toast.makeText(
+                holder.itemView.context,
+                if (nowFavorite) "Added to favorites" else "Removed from favorites",
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
+            true
+        }
         holder.itemView.setOnKeyListener { view, keyCode, event ->
             if (event.action == android.view.KeyEvent.ACTION_UP &&
                 (keyCode == android.view.KeyEvent.KEYCODE_BUTTON_A ||
