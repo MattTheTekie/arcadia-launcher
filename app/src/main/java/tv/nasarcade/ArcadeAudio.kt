@@ -33,7 +33,32 @@ object ArcadeAudio {
         Track("z8qduohv73", "Melodic Adventure Theme and Rhythmic Variation C64 Style", "skrjablin")
     )
     @Volatile private var tracks: List<Track> = fallbackTracks
+    // A process-lifetime shuffle bag: each catalogue track is attempted once
+    // before the bag is refilled. Reopening the app starts a fresh shuffle cycle.
     private val trackQueue = mutableListOf<Track>()
+    private val playedTrackIds = mutableSetOf<String>()
+    private var shuffleCycleInitialized = false
+
+    private fun addUnseenTracksToQueue(catalogue: List<Track>) {
+        val queued = trackQueue.mapTo(mutableSetOf()) { it.id }
+        catalogue.filter { it.id !in playedTrackIds && it.id !in queued }
+            .shuffled()
+            .let(trackQueue::addAll)
+    }
+
+    private fun nextShuffleBatch(): List<Track> {
+        if (!shuffleCycleInitialized) {
+            shuffleCycleInitialized = true
+            addUnseenTracksToQueue(tracks)
+        }
+        if (trackQueue.isEmpty()) {
+            playedTrackIds.clear()
+            addUnseenTracksToQueue(tracks)
+        }
+        val batch = trackQueue.toList()
+        trackQueue.clear()
+        return batch
+    }
     private const val CATALOG_URL = "https://nullrights.com/genre/chiptune"
     private const val DOWNLOAD_BASE = "https://nullrights.com/download/"
     private const val CATALOG_CACHE_NAME = "nas-arcade-chiptune-catalog.json"
@@ -52,7 +77,10 @@ object ArcadeAudio {
                 if (id.isBlank() || title.isBlank()) null
                 else Track(id, title, item.optString("artist", "Unknown artist"))
             }.distinctBy { it.id }
-            if (loaded.size > 5) tracks = loaded
+            if (loaded.size > 5) {
+                tracks = loaded
+                addUnseenTracksToQueue(loaded)
+            }
         }
     }
 
@@ -116,6 +144,7 @@ object ArcadeAudio {
                     if (temp.renameTo(target)) {
                         synchronized(this) {
                             tracks = catalogue
+                            addUnseenTracksToQueue(catalogue)
                         }
                     }
                 }
@@ -152,8 +181,7 @@ object ArcadeAudio {
         val app = context.applicationContext
         cachedCatalogue(app)
         refreshCatalogue(app)
-        val candidates = if (trackQueue.isEmpty()) tracks.shuffled() else trackQueue.toList()
-        trackQueue.clear()
+        val candidates = nextShuffleBatch()
         Thread({
             for ((index, track) in candidates.withIndex()) {
                 var media: MediaPlayer? = null
@@ -220,8 +248,9 @@ object ArcadeAudio {
                         player?.release()
                         player = prepared
                         currentTrack = track
+                        playedTrackIds.add(track.id)
                         publishTrack(track)
-                        trackQueue.addAll(candidates.drop(index + 1))
+                        addUnseenTracksToQueue(candidates.drop(index + 1))
                         currentVolume = 0f
                         loading = false
                         if (!mutedForGameplay) {
@@ -232,7 +261,8 @@ object ArcadeAudio {
                     return@Thread
                 } catch (_: Throwable) {
                     runCatching { media?.release() }
-                    // Try another verified CC0 catalogue track if this endpoint is unavailable.
+                    synchronized(this) { playedTrackIds.add(track.id) }
+                    // Don't retry a broken track during this app session; keep cycling through the rest.
                 }
             }
             synchronized(this) { if (request == generation) loading = false }
@@ -300,6 +330,9 @@ object ArcadeAudio {
         player = null
         currentTrack = null
         currentVolume = 0f
+        trackQueue.clear()
+        playedTrackIds.clear()
+        shuffleCycleInitialized = false
     }
 
     /** Short synthesized chiptune sweeps; focus movement remains silent. */
