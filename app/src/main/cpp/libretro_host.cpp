@@ -66,6 +66,7 @@ CORE_FN(void, retro_set_input_state, (retro_input_state_t));
 CORE_FN(bool, retro_load_game, (const struct retro_game_info*));
 CORE_FN(void, retro_unload_game, (void));
 CORE_FN(void, retro_run, (void));
+CORE_FN(void, retro_reset, (void));
 CORE_FN(void*, retro_get_memory_data, (unsigned));
 CORE_FN(size_t, retro_get_memory_size, (unsigned));
 using retro_serialize_size_fn = size_t (*)();
@@ -570,6 +571,7 @@ Java_tv_nasarcade_LibretroEngine_nativeStart(JNIEnv* env, jobject thiz, jstring 
         loadSymbol(p_retro_set_input_state,"retro_set_input_state") &&
         loadSymbol(p_retro_load_game,"retro_load_game") &&
         loadSymbol(p_retro_run,"retro_run") &&
+        loadSymbol(p_retro_reset,"retro_reset") &&
         loadSymbol(p_retro_unload_game,"retro_unload_game") &&
         loadSymbol(p_retro_get_memory_data,"retro_get_memory_data") &&
         loadSymbol(p_retro_get_memory_size,"retro_get_memory_size");
@@ -710,6 +712,14 @@ Java_tv_nasarcade_LibretroEngine_nativeLoadState(JNIEnv* env, jobject, jstring p
     in.read(reinterpret_cast<char*>(state.data()), static_cast<std::streamsize>(expected));
     if (!in) return JNI_FALSE;
     return p_retro_unserialize(state.data(), state.size()) ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_tv_nasarcade_LibretroEngine_nativeReset(JNIEnv*, jobject) {
+    std::lock_guard<std::mutex> lock(coreMutex);
+    if (!coreHandle || !gameLoaded || !p_retro_reset) return JNI_FALSE;
+    p_retro_reset();
+    return JNI_TRUE;
 }
 
 extern "C" JNIEXPORT void JNICALL
