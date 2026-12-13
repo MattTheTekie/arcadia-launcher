@@ -23,7 +23,12 @@ class GameAdapter(
         val favorite: TextView = v.findViewById(R.id.favoriteToggle)
     }
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
-        Holder(LayoutInflater.from(parent.context).inflate(R.layout.item_game, parent, false))
+        Holder(LayoutInflater.from(parent.context).inflate(R.layout.item_game, parent, false).also { disableSoundEffects(it) })
+    private fun disableSoundEffects(view: View) {
+        view.isSoundEffectsEnabled = false
+        if (view is ViewGroup) for (index in 0 until view.childCount) disableSoundEffects(view.getChildAt(index))
+    }
+
     override fun getItemCount() = games.size
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val game = games[position]
@@ -31,8 +36,7 @@ class GameAdapter(
         holder.system.text = game.system.uppercase()
         holder.placeholder.text = game.title.take(1).uppercase()
         val favorite = isFavorite(game)
-        holder.itemView.isSoundEffectsEnabled = false
-        holder.favorite.isSoundEffectsEnabled = false
+        disableSoundEffects(holder.itemView)
         holder.favorite.text = if (favorite) "★" else "☆"
         holder.favorite.contentDescription = if (favorite) "Remove from favorites" else "Add to favorites"
         holder.favorite.setOnClickListener {
