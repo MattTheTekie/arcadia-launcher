@@ -358,8 +358,6 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     smb.downloadToCache(romPath, rom)
                     val remoteSave = smb.downloadToCacheIfExists(saveRemotePath!!, saveFile!!)
                     if (remoteSave == null) saveFile!!.delete()
-                    val remoteState = stateRemotePath(0)
-                    if (remoteState != null) smb.downloadToCacheIfExists(remoteState, autoStateFile())
                 }
                 val rommSyncMessage = if (id != null && coreFile?.exists() == true) runCatching {
                     RomMSaveSync(this).sync(
@@ -509,11 +507,6 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                         coreId = selected.id
                         coreFile = downloaded
                         getSharedPreferences("game_cores", MODE_PRIVATE).edit().putString(romKey, coreId).apply()
-                        val stateSyncError = if (rommId == null) runCatching {
-                            stateRemotePath(0)?.let { remote ->
-                                smb.downloadToCacheIfExists(remote, autoStateFile())
-                            }
-                        }.exceptionOrNull() else null
                         val rommStateSync = if (rommId != null) runCatching {
                             RomMSaveSync(this).sync(
                                 RomMEntry(rommId!!, romTitle, "", requireNotNull(rommFileName)),
@@ -523,7 +516,6 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                         rommSyncNotice = rommStateSync?.takeIf { it.startsWith("RomM save sync failed:") }
                         runOnUiThread {
                             status.text = when {
-                                stateSyncError != null -> selected.title + " installed; NAS state refresh failed: " + stateSyncError.message
                                 rommStateSync != null -> selected.title + " installed; " + rommStateSync
                                 else -> selected.title + " installed. Starting " + romTitle + "…"
                             }
@@ -723,7 +715,6 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 controlsScroll.visibility = android.view.View.GONE
                 surface.visibility = View.VISIBLE
                 engine.nativeSetCrtScanlines(scanlineStrength)
-                engine.nativeLoadState(autoStateFile().absolutePath)
                 ArcadeAudio.fadeOut(900L)
                 saveStateButton.isEnabled = true
                 loadStateButton.isEnabled = true
@@ -755,8 +746,6 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         if (!coreStarted) return
         running.set(false)
         try {
-            val savedResumeState = engine.nativeSaveState(autoStateFile().absolutePath)
-            if (!savedResumeState) autoStateFile().delete()
             engine.nativeStop(saveFile!!.absolutePath)
         } catch (_: Exception) { }
         controllerServer?.close()
@@ -786,9 +775,6 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 if (rommId == null && remote != null) {
                     smb.ensureRemoteDirectories(remote.substringBeforeLast('/', ""))
                     if (save != null && save.exists()) smb.uploadFromCache(save, remote)
-                    val stateRemote = stateRemotePath(0)
-                    if (stateRemote != null && autoStateFile().exists())
-                        smb.uploadFromCache(autoStateFile(), stateRemote)
                 } else if (rommId != null) {
                     val message = RomMSaveSync(this).sync(
                         RomMEntry(rommId!!, romTitle, "", requireNotNull(rommFileName)),
@@ -920,6 +906,25 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         } catch (e: Exception) { status.text = "Could not start local controller server: " + e.message }
     }
 
+    private fun confirmResetGame() {
+        if (!coreStarted) return
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("RESET GAME?")
+            .setMessage("Restart this game from its opening screen? Unsaved progress since the last in-game save may be lost.")
+            .setPositiveButton("RESET") { _, _ ->
+                if (coreStarted && engine.nativeReset()) {
+                    hideGameMenu()
+                    status.text = romTitle + " • Restarted"
+                } else {
+                    status.text = "This core could not reset the game."
+                }
+            }
+            .setNegativeButton("CANCEL", null)
+            .create()
+        dialog.setOnShowListener { ArcadeUi.styleDialog(dialog) }
+        dialog.show()
+    }
+
     private fun buildGameMenu(): LinearLayout {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -979,6 +984,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         menuDefaultButton = menuButton("RESUME GAME") { hideGameMenu() }
         menuButton("SAVE STATE") { hideGameMenu(); chooseStateSlot(save = true) }
         menuButton("LOAD STATE") { hideGameMenu(); chooseStateSlot(save = false) }
+        menuButton("RESET GAME") { confirmResetGame() }
         menuButton("CONTROLLER MAPPING") { showControllerMapping() }
         menuButton("PHONE CONTROLLERS") { showControllerPairing() }
         menuButton("CRT SCANLINES") { showCrtOptions() }
