@@ -114,9 +114,10 @@ class SetupActivity : AppCompatActivity() {
             isFillViewport = true
             val density = resources.displayMetrics.density
             val contentWidth = minOf((720 * density).toInt(), resources.displayMetrics.widthPixels - (48 * density).toInt())
-            addView(root, android.widget.ScrollView.LayoutParams(contentWidth, -2).apply {
-                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            })
+            val centeredContent = FrameLayout(this@SetupActivity).apply {
+                addView(root, FrameLayout.LayoutParams(contentWidth, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+            }
+            addView(centeredContent, android.widget.ScrollView.LayoutParams(-1, -2))
             descendantFocusability = android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS
             isSoundEffectsEnabled = false
         }
