@@ -14,6 +14,7 @@ import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.OnBackPressedCallback
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.io.BufferedWriter
@@ -36,10 +37,6 @@ class ControllerActivity : AppCompatActivity() {
         lastBackSoundAt = now
     }
 
-    override fun onBackPressed() {
-        playBackSoundOnce()
-        super.onBackPressed()
-    }
     private lateinit var status: TextView
     private lateinit var controls: LinearLayout
     private lateinit var preset: Spinner
@@ -48,6 +45,12 @@ class ControllerActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                playBackSoundOnce()
+                finish()
+            }
+        })
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
