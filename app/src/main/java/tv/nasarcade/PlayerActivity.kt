@@ -1129,7 +1129,7 @@ showControllerPairing() }
         startCoreIfReady()
     }
     override fun onPause() {
-        ArcadeAudio.stopMusic()
+        ArcadeAudio.fadeOut(700L)
         hideGameMenu()
         stopCore()
         super.onPause()
