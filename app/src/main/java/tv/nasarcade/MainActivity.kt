@@ -90,6 +90,7 @@ class MainActivity : AppCompatActivity() {
             database.recordPlay(game.remoteRomPath)
             startActivity(Intent(this, PlayerActivity::class.java).apply {
                 putExtra("title", game.title)
+                putExtra("system", game.system)
                 putExtra("romPath", game.remoteRomPath)
                 putExtra("coreId", game.coreId)
                 game.rommId?.let { putExtra("rommId", it) }
@@ -260,10 +261,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() { super.onResume(); ArcadeAudio.startMusic(this) }
 
-    override fun onPause() { ArcadeAudio.stopMusic(); super.onPause() }
+    // PlayerActivity owns soundtrack transitions while a game is being prepared or played.
+    override fun onPause() { super.onPause() }
 
     override fun onDestroy() {
-        ArcadeAudio.release()
         io.shutdown()
         super.onDestroy()
     }
