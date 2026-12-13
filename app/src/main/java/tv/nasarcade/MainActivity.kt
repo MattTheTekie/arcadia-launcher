@@ -562,7 +562,11 @@ class MainActivity : AppCompatActivity() {
         super.onUserLeaveHint()
     }
 
-    override fun onPause() { super.onPause() }
+    override fun onPause() {
+        // Stop soundtrack when the launcher loses foreground focus, including Android TV Home.
+        ArcadeAudio.stopMusic()
+        super.onPause()
+    }
 
     override fun onDestroy() {
         overlayHide?.let { overlayHandler.removeCallbacks(it) }
