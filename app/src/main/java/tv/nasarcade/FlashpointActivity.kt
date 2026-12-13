@@ -307,11 +307,18 @@ class FlashpointActivity : AppCompatActivity() {
         } finally { connection.disconnect() }
     }
 
-    private fun dateToMillis(value: String): Long = runCatching {
-        val datePart = value.take(23)
-        val format = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
-        format.parse(datePart)?.time ?: 0L
-    }.getOrDefault(0L)
+    private fun dateToMillis(value: String): Long {
+        val utc = TimeZone.getTimeZone("UTC")
+        val withMillis = runCatching {
+            SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.US).apply { timeZone = utc }
+                .parse(value.take(23))?.time
+        }.getOrNull()
+        if (withMillis != null) return withMillis
+        return runCatching {
+            SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply { timeZone = utc }
+                .parse(value.take(19))?.time ?: 0L
+        }.getOrDefault(0L)
+    }
 
     override fun onDestroy() {
         io.shutdownNow()
