@@ -37,6 +37,11 @@ class MainActivity : AppCompatActivity() {
     private val database by lazy { GameDatabase(this) }
     private var bootComplete = false
 
+    override fun onBackPressed() {
+        ArcadeAudio.backSound()
+        super.onBackPressed()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
