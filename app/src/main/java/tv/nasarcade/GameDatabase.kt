@@ -83,6 +83,7 @@ class GameDatabase(context: Context) :
         db.delete("games", "source IN (?, ?) OR system = ? COLLATE NOCASE OR remote_path LIKE 'flashpoint://%'", arrayOf("romm", "flashpoint", "Flashpoint"))
         db.delete("recent_games", "remote_path LIKE 'romm://%' OR remote_path LIKE 'flashpoint://%'", null)
         db.delete("favorite_games", "remote_path LIKE 'romm://%' OR remote_path LIKE 'flashpoint://%'", null)
+        db.execSQL("DELETE FROM recent_games WHERE remote_path NOT IN (SELECT remote_path FROM recent_games ORDER BY played_at DESC LIMIT 10)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -189,11 +190,31 @@ class GameDatabase(context: Context) :
             put("flashpoint_tags", game.flashpointTags)
             put("played_at", System.currentTimeMillis())
         }
-        writableDatabase.insertWithOnConflict("recent_games", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+        val db = writableDatabase
+        db.insertWithOnConflict("recent_games", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+        db.execSQL("DELETE FROM recent_games WHERE remote_path NOT IN (SELECT remote_path FROM recent_games ORDER BY played_at DESC LIMIT 10)")
     }
 
     @Synchronized
-    fun recentlyPlayed(limit: Int = 30): List<Game> =
+    fun removeRecent(remotePath: String) {
+        writableDatabase.delete("recent_games", "remote_path = ?", arrayOf(remotePath))
+    }
+
+    @Synchronized
+    fun removeRecents(remotePaths: Collection<String>) {
+        if (remotePaths.isEmpty()) return
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            remotePaths.distinct().forEach { db.delete("recent_games", "remote_path = ?", arrayOf(it)) }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    @Synchronized
+    fun recentlyPlayed(limit: Int = 10): List<Game> =
         readGameRows("recent_games", "played_at DESC", limit)
 
     /** Replace one source after a successful scan without touching other sources. */
