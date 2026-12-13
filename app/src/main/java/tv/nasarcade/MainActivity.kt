@@ -96,6 +96,7 @@ class MainActivity : AppCompatActivity() {
         }
         fun iconButton(id: Int, drawableId: Int) {
             findViewById<Button>(id).apply {
+                isSoundEffectsEnabled = false
                 setCompoundDrawablesWithIntrinsicBounds(null, getDrawable(drawableId), null, null)
                 compoundDrawablePadding = 5
                 gravity = Gravity.CENTER
@@ -274,7 +275,10 @@ class MainActivity : AppCompatActivity() {
             ).joinToString(" ").lowercase()
             terms.all { searchable.contains(it) }
         }
-        val sorted = if (sortDescending) {
+        // Recents already arrives in played_at DESC order; do not replace it with A-Z.
+        val sorted = if (selectedSystem == RECENTS_CATEGORY && query.isBlank()) {
+            matches
+        } else if (sortDescending) {
             matches.sortedByDescending { it.title.lowercase() }
         } else {
             matches.sortedBy { it.title.lowercase() }
@@ -408,7 +412,9 @@ class MainActivity : AppCompatActivity() {
         val mode = if (sortDescending) "Z–A" else "A–Z"
         sortButton.text = ""
         sortButton.setCompoundDrawablesWithIntrinsicBounds(getDrawable(R.drawable.ic_sort_arcade), null, null, null)
-        sortButton.contentDescription = if (sortDescending) "Sort games Z to A" else "Sort games A to Z"
+        sortButton.contentDescription = if (selectedSystem == RECENTS_CATEGORY) {
+            "Recents are sorted by last played"
+        } else if (sortDescending) "Sort games Z to A" else "Sort games A to Z"
     }
 
     private fun showTrackOverlay(title: String, artist: String) {
