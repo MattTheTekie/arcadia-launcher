@@ -34,11 +34,6 @@
                     android:layout_height="wrap_content" android:text="Loading your library…"
                     android:textColor="#AAB4C3" android:textSize="10sp" android:maxLines="1"/>
             </LinearLayout>
-            <Button android:id="@+id/scanButton" android:text="REFRESH"
-                style="@style/UtilityButton" android:layout_width="94dp" android:layout_height="38dp"/>
-            <Button android:id="@+id/controllerButton" android:text="CONTROLLER"
-                style="@style/UtilityButton" android:layout_width="112dp" android:layout_height="38dp"
-                android:layout_marginStart="8dp"/>
         </LinearLayout>
         <TextView android:id="@+id/musicOverlay" android:layout_width="match_parent"
             android:layout_height="26dp" android:gravity="center_vertical"
