@@ -27,6 +27,18 @@ class ControllerActivity : AppCompatActivity() {
     @Volatile private var controllerSocket: Socket? = null
     @Volatile private var connected = false
     private val writerLock = Any()
+    private var lastBackSoundAt = 0L
+
+    private fun playBackSoundOnce() {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastBackSoundAt > 250L) ArcadeAudio.backSound()
+        lastBackSoundAt = now
+    }
+
+    override fun onBackPressed() {
+        playBackSoundOnce()
+        super.onBackPressed()
+    }
     private lateinit var status: TextView
     private lateinit var controls: LinearLayout
     private lateinit var preset: Spinner
@@ -334,6 +346,7 @@ class ControllerActivity : AppCompatActivity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
+        if (keyCode == android.view.KeyEvent.KEYCODE_BACK && event?.repeatCount == 0) playBackSoundOnce()
         val id = gamepadButton(keyCode) ?: return super.onKeyDown(keyCode, event)
         send(id, true); return true
     }
