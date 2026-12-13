@@ -50,6 +50,12 @@ class MainActivity : AppCompatActivity() {
         searchField = findViewById(R.id.searchField)
         categoryRow = findViewById(R.id.consoleCategories)
         val mainScroll = findViewById<android.widget.ScrollView>(R.id.mainScroll)
+        fun scrollToView(target: View) {
+            val bounds = android.graphics.Rect()
+            target.getDrawingRect(bounds)
+            mainScroll.offsetDescendantRectToMyCoords(target, bounds)
+            mainScroll.smoothScrollTo(0, bounds.top)
+        }
         fun iconButton(id: Int, drawableId: Int) {
             findViewById<Button>(id).apply {
                 setCompoundDrawablesWithIntrinsicBounds(null, getDrawable(drawableId), null, null)
@@ -68,15 +74,15 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.navHome).setOnClickListener { ArcadeAudio.uiSound(true); mainScroll.smoothScrollTo(0, 0) }
         findViewById<Button>(R.id.navLibrary).setOnClickListener {
             ArcadeAudio.uiSound(true)
-            mainScroll.smoothScrollTo(0, findViewById<RecyclerView>(R.id.featuredList).top)
+            scrollToView(findViewById(R.id.featuredList))
         }
         findViewById<Button>(R.id.navSystems).setOnClickListener {
             ArcadeAudio.uiSound(true)
-            mainScroll.smoothScrollTo(0, categoryRow.top)
+            scrollToView(categoryRow)
         }
         findViewById<Button>(R.id.navSettings).setOnClickListener {
             ArcadeAudio.uiSound(true)
-            mainScroll.smoothScrollTo(0, findViewById<Button>(R.id.connectButton).top)
+            findViewById<Button>(R.id.connectButton).requestFocus()
         }
         window.decorView.systemUiVisibility = (android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
 
