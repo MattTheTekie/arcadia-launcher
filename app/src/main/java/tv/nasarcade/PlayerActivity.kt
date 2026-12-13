@@ -324,7 +324,7 @@ showControllerPairing() }
                         val values = ContentValues().apply {
                             put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
                             put(MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream")
-                            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/NAS Arcade")
+                            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
                             put(MediaStore.MediaColumns.IS_PENDING, 1)
                         }
                         val sharedUri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
@@ -343,10 +343,10 @@ showControllerPairing() }
                         drasticRomUri = sharedUri
                         playableRom = File(
                             Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                            "NAS Arcade/$displayName"
+                            displayName
                         )
                     } else {
-                        val folder = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "NAS Arcade").apply { mkdirs() }
+                        val folder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "").apply { mkdirs() }
                         val persistentRom = File(folder, safeName)
                         if (playableRom.canonicalPath != persistentRom.canonicalPath) {
                             playableRom.copyTo(persistentRom, overwrite = true)
