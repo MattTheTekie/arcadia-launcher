@@ -29,7 +29,8 @@
             android:layout_width="match_parent" android:layout_height="44dp"
             android:layout_marginTop="8dp" android:hint="Search games or systems"
             android:drawableStart="@android:drawable/ic_menu_search"
-            android:drawablePadding="10dp" android:imeOptions="actionSearch"
+            android:drawablePadding="12dp" android:background="@drawable/bg_search_field"
+            android:paddingStart="14dp" android:paddingEnd="14dp" android:imeOptions="actionSearch"
             android:inputType="text" android:importantForAutofill="no"/>
         <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:scrollbars="none">
             <LinearLayout android:id="@+id/consoleCategories" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal"/>
@@ -75,9 +76,7 @@
     android:orientation="horizontal" android:gravity="center_vertical"
     android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="5dp"
     android:paddingBottom="5dp" android:background="#10141E">
-    <Button android:id="@+id/connectButton" android:text="SMB" style="@style/UtilityButton"
-        android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/>
-    <Button android:id="@+id/rommButton" android:text="RomM" style="@style/UtilityButton"
+    <Button android:id="@+id/setupButton" android:text="SETUP" style="@style/UtilityButton"
         android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/>
     <Button android:id="@+id/scanButton" android:text="Refresh" style="@style/UtilityButton"
         android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/>
