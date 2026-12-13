@@ -133,7 +133,9 @@ if (stagedRom == null) {
                 } else {
                     startRequested = true
                     refreshStartButton()
-                    if (coreId == "drastic") {\n                        launchDrastic()\n                    } else if (coreFile?.isFile != true || coreFile?.length() == 0L) {
+                    if (coreId == "drastic") {
+                        launchDrastic()
+                    } else if (coreFile?.isFile != true || coreFile?.length() == 0L) {
                         status.text = "One-time setup: install the matching game core to play."
                         chooseCoreDownload()
                     } else {
@@ -353,7 +355,8 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 stagedRom = playableRom
                 stagedRomDirectory = playableRom.parentFile?.takeIf { it.name == rom.name + ".contents" }
                 runOnUiThread {
-                    status.text = "ROM ready • " + romTitle + (rommSyncMessage?.let { "\n" + it } ?: "")
+                    status.text = "ROM ready • " + romTitle + (rommSyncMessage?.let { "
+" + it } ?: "")
                     installButton.isEnabled = !coreFile!!.exists()
                     downloadButton.isEnabled = true
                     if (coreFile!!.exists()) status.text = romTitle + " is ready. Press Start Game when you are ready."
@@ -361,7 +364,8 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     refreshStartButton()
                 }
             } catch (e: Exception) {
-                runOnUiThread { status.text = "Could not download ROM:\n" + e.message }
+                runOnUiThread { status.text = "Could not download ROM:
+" + e.message }
             }
         }
     }
@@ -618,7 +622,8 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 loadStateButton.isEnabled = true
                 downloadButton.isEnabled = false
                 installButton.isEnabled = false
-                status.text = romTitle + " • Running" + (rommSyncNotice?.let { "\\n" + it } ?: "")
+                status.text = romTitle + " • Running" + (rommSyncNotice?.let { "\
+" + it } ?: "")
                 Thread({
                     var next = SystemClock.elapsedRealtime()
                     val frameIntervalMs = engine.nativeFrameIntervalMillis().coerceIn(5L, 100L)
@@ -654,7 +659,12 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         loadStateButton.isEnabled = false
         coreStarted = false
         startRequested = false
-        if (::gameHeader.isInitialized) gameHeader.visibility = View.VISIBLE\n        if (::playerRoot.isInitialized) {\n            val density = resources.displayMetrics.density\n            playerRoot.setPadding((18 * density).toInt(), (12 * density).toInt(), (18 * density).toInt(), (8 * density).toInt())\n        }\n        if (::status.isInitialized) status.visibility = android.view.View.VISIBLE
+        if (::gameHeader.isInitialized) gameHeader.visibility = View.VISIBLE
+        if (::playerRoot.isInitialized) {
+            val density = resources.displayMetrics.density
+            playerRoot.setPadding((18 * density).toInt(), (12 * density).toInt(), (18 * density).toInt(), (8 * density).toInt())
+        }
+        if (::status.isInitialized) status.visibility = android.view.View.VISIBLE
         if (::startButton.isInitialized) startButton.visibility = android.view.View.VISIBLE
         if (::setupToggle.isInitialized) setupToggle.visibility = android.view.View.VISIBLE
         if (::controlsScroll.isInitialized) controlsScroll.visibility = android.view.View.GONE
@@ -777,7 +787,13 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             }
             val server = controllerServer!!
             AlertDialog.Builder(this).setTitle("Local phone controllers")
-                .setMessage("Connect a phone running NAS Arcade to this same Wi-Fi network.\n\nTV address: ${server.address}\nPort: ${server.port}\nPairing PIN: ${server.pin}\n\nUp to three extra controllers can join. No cloud relay or video streaming is used.")
+                .setMessage("Connect a phone running NAS Arcade to this same Wi-Fi network.
+
+TV address: ${server.address}
+Port: ${server.port}
+Pairing PIN: ${server.pin}
+
+Up to three extra controllers can join. No cloud relay or video streaming is used.")
                 .setPositiveButton("Done", null).show()
         } catch (e: Exception) { status.text = "Could not start local controller server: " + e.message }
     }
