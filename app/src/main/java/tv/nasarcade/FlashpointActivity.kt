@@ -293,6 +293,11 @@ class FlashpointActivity : AppCompatActivity() {
         }.getOrDefault(0L)
     }
 
+    override fun onUserLeaveHint() {
+        ArcadeAudio.stopMusic()
+        super.onUserLeaveHint()
+    }
+
     override fun onDestroy() {
         io.shutdownNow()
         super.onDestroy()
