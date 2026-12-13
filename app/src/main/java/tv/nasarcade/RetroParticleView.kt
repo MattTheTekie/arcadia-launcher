@@ -18,17 +18,17 @@ class RetroParticleView @JvmOverloads constructor(
     private val start = SystemClock.uptimeMillis()
     private val paint = Paint().apply { isAntiAlias = false }
     private val ships = listOf(
-        Ship(0.20f, 34f, 0f, 0xff35d0d2.toInt(), 1f),
-        Ship(0.48f, 25f, 150f, 0xff8d82ff.toInt(), 0.78f),
-        Ship(0.72f, 42f, 310f, 0xffffa45b.toInt(), 0.9f),
-        Ship(0.88f, 19f, 470f, 0xff5ee0a0.toInt(), 0.68f)
+        Ship(0.16f, 72f, 0f, 0xff35d0d2.toInt(), 1.35f),
+        Ship(0.34f, 54f, 150f, 0xff8d82ff.toInt(), 1.12f),
+        Ship(0.52f, 88f, 310f, 0xffffa45b.toInt(), 1.25f),
+        Ship(0.70f, 61f, 470f, 0xff5ee0a0.toInt(), 1.08f),
+        Ship(0.86f, 78f, 620f, 0xff35d0d2.toInt(), 0.96f)
     )
 
     init {
         isClickable = false
         isFocusable = false
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        alpha = 0.62f
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -43,13 +43,13 @@ class RetroParticleView @JvmOverloads constructor(
             val x = (cycle % (width + 110f * scale)) - 70f * scale
             val y = height * ship.lane + sin(seconds * 1.25f + index) * 9f * scale
             val pulse = (0.32f + 0.68f * ((sin(seconds * 2.1f + index * 1.7f) + 1f) / 2f))
-            val alpha = (52f * pulse).toInt().coerceIn(12, 58)
+            val alpha = (150f * pulse).toInt().coerceIn(72, 190)
             drawShip(canvas, x, y, scale, ship.color, alpha)
             val shotPhase = (seconds * (1.1f + index * 0.13f) + index * 0.7f) % 2.6f
             if (shotPhase < 0.38f) {
                 val shotAlpha = (alpha * (1f - shotPhase / 0.38f)).toInt().coerceAtLeast(0)
                 paint.color = (shotAlpha shl 24) or 0x00b9faff
-                canvas.drawRect(x + 22f * scale, y + 5f * scale, x + (38f + 22f * (1f - shotPhase / 0.38f)) * scale, y + 7f * scale, paint)
+                canvas.drawRect(x + 22f * scale, y + 4f * scale, x + (42f + 34f * (1f - shotPhase / 0.38f)) * scale, y + 8f * scale, paint)
             }
         }
         postInvalidateDelayed(32L)
