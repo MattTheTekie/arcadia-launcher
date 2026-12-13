@@ -79,6 +79,7 @@ class MainActivity : AppCompatActivity() {
             launcherFrame,
             FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
         )
+        disableSoundEffectsRecursively(contentHost)
         ArcadeAudio.startMusic(this)
         showBootSequence()
         status = findViewById(R.id.status)
@@ -210,6 +211,13 @@ class MainActivity : AppCompatActivity() {
         logo.scaleX = 0.75f; logo.scaleY = 0.75f; logo.animate().scaleX(1f).scaleY(1f).setDuration(850).start()
         Handler(Looper.getMainLooper()).postDelayed({ overlay.animate().alpha(0f).setDuration(350).withEndAction { host.removeView(overlay); bootComplete = true }.start() }, 2400)
     }
+    private fun disableSoundEffectsRecursively(view: View) {
+        view.isSoundEffectsEnabled = false
+        if (view is android.view.ViewGroup) {
+            for (index in 0 until view.childCount) disableSoundEffectsRecursively(view.getChildAt(index))
+        }
+    }
+
     private fun bindShelf(id: Int, shelfAdapter: GameAdapter) {
         findViewById<RecyclerView>(id).apply {
             val span = (resources.displayMetrics.widthPixels / (220f * resources.displayMetrics.density)).toInt().coerceIn(2, 5)
@@ -447,6 +455,7 @@ class MainActivity : AppCompatActivity() {
             }
             val selected = selectedSystem.equals(system, true)
             val button = Button(this).apply {
+                isSoundEffectsEnabled = false
                 text = "$label  $count"
                 isAllCaps = false
                 textSize = 11f
