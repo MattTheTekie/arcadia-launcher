@@ -15,7 +15,7 @@ object RomScanner {
         "gb" to SystemInfo("Game Boy", "gambatte"),
         "gbc" to SystemInfo("Game Boy Color", "gambatte"),
         "gba" to SystemInfo("Game Boy Advance", "mgba"),
-        "nds" to SystemInfo("Nintendo DS", "drastic"),
+        "nds" to SystemInfo("Nintendo DS", "melonds"),
         "n64" to SystemInfo("Nintendo 64", "mupen64plus_next"),
         "z64" to SystemInfo("Nintendo 64", "mupen64plus_next"),
         "v64" to SystemInfo("Nintendo 64", "mupen64plus_next"),
@@ -134,7 +134,7 @@ object RomScanner {
     fun defaultCoreFor(system: String, romPath: String, fallback: String): String {
         val name = system.lowercase()
         return when {
-            "nintendo ds" in name || name == "nds" -> "drastic"
+            "nintendo ds" in name || name == "nds" -> "melonds"
             "nintendo entertainment" in name || "famicom" in name || name == "nes" -> "fceumm"
             "super nintendo" in name || "super famicom" in name -> "snes9x"
             "game boy advance" in name -> "mgba"
