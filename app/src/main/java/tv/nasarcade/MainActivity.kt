@@ -202,7 +202,6 @@ class MainActivity : AppCompatActivity() {
         } else {
             status.text = "Connect a library to add games."
         }
-        // Load the Flashpoint archive during startup alongside connected game libraries.
         scanLibrary()
     }
 
