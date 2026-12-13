@@ -209,6 +209,7 @@ object ArcadeAudio {
     private var fallbackVolume = 0f
     @Volatile private var mutedForGameplay = false
     @Volatile private var appFilesDirectoryForCleanup: File? = null
+    @Volatile private var appCacheDirectoryForCleanup: File? = null
     @Volatile private var hasPlayedRemoteTrack = false
     private const val MUSIC_VOLUME = 0.72f
 
@@ -296,6 +297,7 @@ object ArcadeAudio {
         val request = ++generation
         val app = context.applicationContext
         appFilesDirectoryForCleanup = app.filesDir
+        appCacheDirectoryForCleanup = app.cacheDir
         cachedCatalogue(app)
         refreshCatalogue(app)
         val candidates = nextShuffleBatch()
@@ -324,6 +326,10 @@ object ArcadeAudio {
                                 temp.outputStream().use { output -> input.copyTo(output) }
                             }
                             check(temp.length() > 12_000L) { "Soundtrack download was incomplete" }
+                            if (synchronized(this@ArcadeAudio) { request != generation }) {
+                                temp.delete()
+                                return@Thread
+                            }
                             if (cache.exists()) cache.delete()
                             check(temp.renameTo(cache)) { "Could not cache soundtrack" }
                         } finally {
@@ -494,6 +500,9 @@ object ArcadeAudio {
         runCatching {
             appFilesDirectoryForCleanup?.listFiles()?.filter {
                 it.isFile && it.name.startsWith("nas-arcade-") && it.name.endsWith(".audio")
+            }?.forEach { it.delete() }
+            appCacheDirectoryForCleanup?.listFiles()?.filter {
+                it.isFile && it.name.startsWith("nas-arcade-") && (it.name.endsWith(".part") || it.name.endsWith(".preload.part"))
             }?.forEach { it.delete() }
         }
     }
