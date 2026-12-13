@@ -98,6 +98,13 @@ class ControllerActivity : AppCompatActivity() {
         fun touchButton(label: String, id: Int, parent: LinearLayout) {
             val b = Button(this).apply {
                 text = label
+                isAllCaps = false
+                textSize = 13f
+                setTextColor(android.graphics.Color.rgb(238, 244, 250))
+                backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(32, 48, 66))
+                minHeight = 0
+                minimumHeight = 0
+                setPadding(5, 4, 5, 4)
                 setOnTouchListener { _, event ->
                     when (event.action) {
                         MotionEvent.ACTION_DOWN -> send(id, true)
@@ -120,19 +127,19 @@ class ControllerActivity : AppCompatActivity() {
         dpad.addView(center, LinearLayout.LayoutParams(0, -2, 1f))
         val face = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
         val top = LinearLayout(this)
-        touchButton("Y", 1, top); touchButton("X", 9, top)
+        touchButton("Y / △", 1, top); touchButton("X / □", 9, top)
         val bottom = LinearLayout(this)
-        touchButton("B", 0, bottom); touchButton("A", 8, bottom)
+        touchButton("B / ×", 0, bottom); touchButton("A / ○", 8, bottom)
         face.addView(top); face.addView(bottom)
         dpad.addView(face, LinearLayout.LayoutParams(0, -2, 1f))
         controls.addView(dpad)
         val utility = LinearLayout(this)
-        touchButton("Select", 2, utility); touchButton("Start", 3, utility)
-        touchButton("L", 10, utility); touchButton("R", 11, utility)
+        touchButton("SELECT / VIEW", 2, utility); touchButton("START / MENU", 3, utility)
+        touchButton("L1 / LB", 10, utility); touchButton("R1 / RB", 11, utility)
         controls.addView(utility)
         val extra = LinearLayout(this)
-        touchButton("L2", 12, extra); touchButton("R2", 13, extra)
-        touchButton("L3", 14, extra); touchButton("R3", 15, extra)
+        touchButton("L2 / LT", 12, extra); touchButton("R2 / RT", 13, extra)
+        touchButton("L3 / LS", 14, extra); touchButton("R3 / RS", 15, extra)
         controls.addView(extra)
     }
 
