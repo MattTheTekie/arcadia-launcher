@@ -79,7 +79,9 @@ class MainActivity : AppCompatActivity() {
             launcherFrame,
             FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
         )
-        disableSoundEffectsRecursively(contentHost)
+        // Disable framework navigation/focus sounds at the window root as well as
+        // the content tree. Android TV can dispatch focus sounds from the decor view.
+        disableSoundEffectsRecursively(window.decorView)
         ArcadeAudio.startMusic(this)
         showBootSequence()
         status = findViewById(R.id.status)
@@ -303,6 +305,7 @@ class MainActivity : AppCompatActivity() {
         loadingOverlay?.let { (it.parent as? FrameLayout)?.removeView(it) }
         val host = findViewById<FrameLayout>(android.R.id.content)
         val overlay = FrameLayout(this).apply {
+            isSoundEffectsEnabled = false
             isClickable = true
             isFocusable = true
             elevation = 1000f
@@ -555,6 +558,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Re-apply after returning from another Activity in case the TV window reset it.
+        disableSoundEffectsRecursively(window.decorView)
         ArcadeAudio.startMusic(this)
         if (::categoryRow.isInitialized && ::searchField.isInitialized) {
             allGames = runCatching { database.allGames() }.getOrDefault(allGames)
