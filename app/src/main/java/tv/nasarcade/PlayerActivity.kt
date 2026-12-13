@@ -355,8 +355,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 stagedRom = playableRom
                 stagedRomDirectory = playableRom.parentFile?.takeIf { it.name == rom.name + ".contents" }
                 runOnUiThread {
-                    status.text = "ROM ready • " + romTitle + (rommSyncMessage?.let { "
-" + it } ?: "")
+                    status.text = "ROM ready • " + romTitle + (rommSyncMessage?.let { "\n" + it } ?: "")
                     installButton.isEnabled = !coreFile!!.exists()
                     downloadButton.isEnabled = true
                     if (coreFile!!.exists()) status.text = romTitle + " is ready. Press Start Game when you are ready."
@@ -364,8 +363,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     refreshStartButton()
                 }
             } catch (e: Exception) {
-                runOnUiThread { status.text = "Could not download ROM:
-" + e.message }
+                runOnUiThread { status.text = "Could not download ROM:\n" + e.message }
             }
         }
     }
@@ -622,8 +620,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 loadStateButton.isEnabled = true
                 downloadButton.isEnabled = false
                 installButton.isEnabled = false
-                status.text = romTitle + " • Running" + (rommSyncNotice?.let { "\
-" + it } ?: "")
+                status.text = romTitle + " • Running" + (rommSyncNotice?.let { "\n" + it } ?: "")
                 Thread({
                     var next = SystemClock.elapsedRealtime()
                     val frameIntervalMs = engine.nativeFrameIntervalMillis().coerceIn(5L, 100L)
@@ -787,13 +784,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             }
             val server = controllerServer!!
             AlertDialog.Builder(this).setTitle("Local phone controllers")
-                .setMessage("Connect a phone running NAS Arcade to this same Wi-Fi network.
-
-TV address: ${server.address}
-Port: ${server.port}
-Pairing PIN: ${server.pin}
-
-Up to three extra controllers can join. No cloud relay or video streaming is used.")
+                .setMessage("Connect a phone running NAS Arcade to this same Wi-Fi network.\n\nTV address: ${server.address}\nPort: ${server.port}\nPairing PIN: ${server.pin}\n\nUp to three extra controllers can join. No cloud relay or video streaming is used.")
                 .setPositiveButton("Done", null).show()
         } catch (e: Exception) { status.text = "Could not start local controller server: " + e.message }
     }
