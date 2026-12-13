@@ -17,7 +17,7 @@ object RomArchive {
     private const val MAX_ENTRIES = 4096
     private const val MAX_EXPANDED_BYTES = 512L * 1024L * 1024L
 
-    fun extract(archive: File): File = when (archive.extension.lowercase()) {
+    fun extract(archive: File, archiveFormat: String = archive.extension): File = when (archiveFormat.substringAfterLast('.').lowercase()) {
         "zip" -> extractZip(archive)
         "rar" -> extractRar(archive)
         "7z" -> extract7z(archive)
