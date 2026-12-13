@@ -74,7 +74,7 @@ class ControllerActivity : AppCompatActivity() {
         val scroll = ScrollView(this).apply {
             isFillViewport = true
             isSoundEffectsEnabled = false
-            addView(root, ScrollView.LayoutParams(-1, -2))
+            addView(root, android.widget.FrameLayout.LayoutParams(-1, -2))
         }
         setContentView(scroll)
         disableSoundEffectsRecursively(window.decorView)
