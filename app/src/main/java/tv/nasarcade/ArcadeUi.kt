@@ -44,6 +44,24 @@ object ArcadeUi {
         }
     }
 
+    /** Move focus ourselves so Android never plays its built-in D-pad navigation click. */
+    fun moveFocusSilently(root: android.view.View, keyCode: Int): Boolean {
+        val direction = when (keyCode) {
+            android.view.KeyEvent.KEYCODE_DPAD_UP -> android.view.View.FOCUS_UP
+            android.view.KeyEvent.KEYCODE_DPAD_DOWN -> android.view.View.FOCUS_DOWN
+            android.view.KeyEvent.KEYCODE_DPAD_LEFT -> android.view.View.FOCUS_LEFT
+            android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> android.view.View.FOCUS_RIGHT
+            else -> return false
+        }
+        val current = root.findFocus() ?: return true
+        val next = current.focusSearch(direction)
+        if (next != null && next !== current && next.isShown && next.isEnabled) {
+            next.requestFocus()
+            next.requestRectangleOnScreen(android.graphics.Rect(0, 0, next.width, next.height), true)
+        }
+        return true
+    }
+
     fun roundedPanel(view: android.view.View, fill: Int = Color.rgb(20, 30, 45)) {
         val density = view.resources.displayMetrics.density
         view.background = GradientDrawable().apply {
