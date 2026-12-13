@@ -291,7 +291,8 @@ object ArcadeAudio {
                                 .build()
                         )
                         setDataSource(cache.absolutePath)
-                        isLooping = true
+                        // Advance through the shuffled catalogue instead of repeating one song.
+                        isLooping = false
                         setVolume(0f, 0f)
                         prepare()
                     }
