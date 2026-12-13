@@ -40,7 +40,6 @@ class MainActivity : AppCompatActivity() {
     private val defaultLimit = 60
     private var allGames: List<Game> = emptyList()
     private var flashpointGames: List<Game> = emptyList()
-    private var sortMode = 0
     private val io = Executors.newSingleThreadExecutor()
     private val database by lazy { GameDatabase(this) }
     private var bootComplete = false
@@ -525,6 +524,8 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         ArcadeAudio.startMusic(this)
         if (::categoryRow.isInitialized && ::searchField.isInitialized) {
+            allGames = runCatching { database.allGames() }.getOrDefault(allGames)
+            flashpointGames = runCatching { database.allFlashpointGames() }.getOrDefault(flashpointGames)
             rebuildConsoleCategories()
             filterLibrary(searchField.text.toString())
         }
