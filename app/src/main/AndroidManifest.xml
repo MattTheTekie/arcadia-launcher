@@ -11,6 +11,15 @@
         android:icon="@drawable/ic_nas_arcade"
         android:banner="@drawable/tv_banner"
         android:usesCleartextTraffic="true">
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/rom_file_paths"/>
+        </provider>
         <activity android:name=".ControllerActivity" android:screenOrientation="unspecified" android:exported="false"/>
         <activity android:name=".PlayerActivity" android:screenOrientation="landscape" android:exported="false"/>
         <activity android:name=".MainActivity" android:screenOrientation="unspecified" android:exported="true">
