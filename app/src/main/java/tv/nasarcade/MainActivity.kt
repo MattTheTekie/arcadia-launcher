@@ -195,8 +195,11 @@ class MainActivity : AppCompatActivity() {
         })
         searchField.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) {
-                if (selectedSystem.equals("Flashpoint", true)) searchFlashpoint(searchField.text.toString())
-                else filterLibrary(searchField.text.toString())
+                val query = searchField.text.toString()
+                if (selectedSystem.equals("Flashpoint", true) ||
+                    selectedSystem == ALL_CATEGORY || selectedSystem == RECENTS_CATEGORY) {
+                    searchFlashpoint(query)
+                } else filterLibrary(query)
                 true
             } else false
         }
@@ -285,7 +288,8 @@ class MainActivity : AppCompatActivity() {
             selectedSystem == FAVORITES_CATEGORY -> database.favoriteGames()
             selectedSystem == RECENTS_CATEGORY && query.isBlank() -> database.recentlyPlayed(defaultLimit)
             selectedSystem == RECENTS_CATEGORY && query.isNotBlank() -> allGames
-            selectedSystem == ALL_CATEGORY || selectedSystem == null -> allGames
+            selectedSystem == ALL_CATEGORY || selectedSystem == null -> (allGames + flashpointGames)
+                .distinctBy { it.remoteRomPath }
             else -> allGames.filter { it.system.equals(selectedSystem, true) }
         }
         val terms = query.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
@@ -313,7 +317,7 @@ class MainActivity : AppCompatActivity() {
             selectedSystem == RECENTS_CATEGORY && query.isBlank() && limited.isEmpty() -> "NO RECENT GAMES YET • PLAY A GAME TO SEE IT HERE"
             selectedSystem == RECENTS_CATEGORY && query.isBlank() -> "RECENTLY PLAYED • ${limited.size} games"
             selectedSystem == FAVORITES_CATEGORY && query.isBlank() -> "FAVORITES • ${limited.size} games"
-            selectedSystem == ALL_CATEGORY && query.isBlank() -> "${allGames.size} games • scroll to browse"
+            selectedSystem == ALL_CATEGORY && query.isBlank() -> "${limited.size} games • scroll to browse"
             query.isNotBlank() && sorted.size > displayLimit -> "Showing first $displayLimit of ${sorted.size} matches • refine your search"
             query.isNotBlank() -> "${limited.size} results for “$query”"
             selectedSystem != null -> "${limited.size} games • $selectedSystem"
@@ -475,7 +479,7 @@ class MainActivity : AppCompatActivity() {
             val count = when (system) {
                 RECENTS_CATEGORY -> database.recentlyPlayed(defaultLimit).size
                 FAVORITES_CATEGORY -> database.favoriteGames().size
-                ALL_CATEGORY -> allGames.size
+                ALL_CATEGORY -> (allGames + flashpointGames).distinctBy { it.remoteRomPath }.size
                 "Flashpoint" -> flashpointGames.size
                 else -> systemCounts[system.lowercase()] ?: 0
             }
