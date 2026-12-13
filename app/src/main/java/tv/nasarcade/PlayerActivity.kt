@@ -302,6 +302,15 @@ showControllerPairing() }
         setContentView(playerFrame)
         window.decorView.systemUiVisibility = (android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
 
+        if (coreId == "drastic" && android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q &&
+            checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE), 4102)
+        } else {
+            prepareRom(romPath)
+        }
+    }
+
+    private fun prepareRom(romPath: String) {
         io.execute {
             try {
                 val rom = File(cacheDir, "nas_arcade_" + System.currentTimeMillis() + ".rom")
@@ -370,6 +379,16 @@ showControllerPairing() }
                 }
             } catch (e: Exception) {
                 runOnUiThread { status.text = "Could not download ROM:\n" + e.message }
+            }
+        }
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 4102) {
+            if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                val romPath = intent.getStringExtra("romPath")
+                if (romPath != null) prepareRom(romPath)
+            } else {
+                status.text = "Storage permission is needed to stage a DraStic game in Downloads."
             }
         }
     }
