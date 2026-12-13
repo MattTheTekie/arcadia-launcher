@@ -17,7 +17,8 @@ object SmbSettingsActivity {
         val prefs = context.getSharedPreferences("smb", Context.MODE_PRIVATE)
         val fields = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(20, 12, 20, 12)
+            setPadding(20, 16, 20, 16)
+            ArcadeUi.roundedPanel(this)
         }
         val layout = ScrollView(context).apply {
             isFillViewport = true
