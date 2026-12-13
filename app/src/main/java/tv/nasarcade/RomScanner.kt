@@ -15,7 +15,7 @@ object RomScanner {
         "gb" to SystemInfo("Game Boy", "gambatte"),
         "gbc" to SystemInfo("Game Boy Color", "gambatte"),
         "gba" to SystemInfo("Game Boy Advance", "mgba"),
-        "nds" to SystemInfo("Nintendo DS", "melonds"),
+        "nds" to SystemInfo("Nintendo DS", "drastic"),
         "n64" to SystemInfo("Nintendo 64", "mupen64plus_next"),
         "z64" to SystemInfo("Nintendo 64", "mupen64plus_next"),
         "v64" to SystemInfo("Nintendo 64", "mupen64plus_next"),
