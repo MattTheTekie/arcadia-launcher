@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: nas-arcade-release-${{ github.ref }}
+  group: arcadia-launcher-release-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -50,7 +50,7 @@ jobs:
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'latest' }}
           target_commitish: ${{ github.sha }}
-          name: ${{ startsWith(github.ref, 'refs/tags/v') && format('NAS Arcade {0}', github.ref_name) || 'NAS Arcade' }}
+          name: ${{ startsWith(github.ref, 'refs/tags/v') && format('Arcadia Launcher {0}', github.ref_name) || 'Arcadia Launcher' }}
           prerelease: false
           make_latest: true
           overwrite_files: true
