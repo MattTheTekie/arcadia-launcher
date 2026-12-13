@@ -88,6 +88,7 @@ class MainActivity : AppCompatActivity() {
         searchField = findViewById(R.id.searchField)
         categoryRow = findViewById(R.id.consoleCategories)
         sortButton = findViewById(R.id.sortButton)
+        sortButton.isSoundEffectsEnabled = false
         sortButton.setCompoundDrawablesWithIntrinsicBounds(getDrawable(R.drawable.ic_sort_arcade), null, null, null)
         sortButton.contentDescription = "Sort games A to Z"
         musicOverlay = findViewById(R.id.musicOverlay)
