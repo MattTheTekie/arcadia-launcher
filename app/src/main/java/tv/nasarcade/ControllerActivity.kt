@@ -219,21 +219,28 @@ class ControllerActivity : AppCompatActivity() {
 
     private fun buildControls() {
         controls.removeAllViews()
+        controls.orientation = LinearLayout.HORIZONTAL
         controls.visibility = View.VISIBLE
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
+        val columns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isSoundEffectsEnabled = false }
+        val leftPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; isSoundEffectsEnabled = false }
+        val rightPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; isSoundEffectsEnabled = false }
+        controls.addView(columns, LinearLayout.LayoutParams(-1, -2))
+        columns.addView(leftPanel, LinearLayout.LayoutParams(0, -2, 1.1f).apply { marginEnd = dp(8) })
+        columns.addView(rightPanel, LinearLayout.LayoutParams(0, -2, 1f))
         val heading = TextView(this).apply {
             text = "CONTROLLER PRESET"
             textSize = 11f
             setTextColor(android.graphics.Color.rgb(83, 220, 207))
             isSoundEffectsEnabled = false
         }
-        controls.addView(heading)
+        leftPanel.addView(heading)
         preset = Spinner(this).apply {
             adapter = ArrayAdapter(this@ControllerActivity, android.R.layout.simple_spinner_dropdown_item, presets)
             isSoundEffectsEnabled = false
         }
-        controls.addView(preset, LinearLayout.LayoutParams(-1, dp(48)))
+        leftPanel.addView(preset, LinearLayout.LayoutParams(-1, dp(48)))
         val gamepad = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -302,16 +309,16 @@ class ControllerActivity : AppCompatActivity() {
         faceButton("B / ×", 0, bottom); faceButton("A / ○", 8, bottom)
         face.addView(top); face.addView(bottom)
         gamepad.addView(face, LinearLayout.LayoutParams(0, -2, 1f))
-        controls.addView(gamepad, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        leftPanel.addView(gamepad, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
 
         val shoulder = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isSoundEffectsEnabled = false }
         button("L1 / L", 10, shoulder, 50); button("R1 / R", 11, shoulder, 50)
         button("SELECT", 2, shoulder, 50); button("START", 3, shoulder, 50)
-        controls.addView(shoulder, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        rightPanel.addView(shoulder, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(28) })
         val analog = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isSoundEffectsEnabled = false }
         button("L2 / Z", 12, analog, 48); button("R2", 13, analog, 48)
         button("L3", 14, analog, 48); button("R3", 15, analog, 48)
-        controls.addView(analog, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+        rightPanel.addView(analog, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
 
         val touchLabel = TextView(this).apply {
             text = "DS TOUCH SCREEN  •  DRAG TO TOUCH"
@@ -342,8 +349,8 @@ class ControllerActivity : AppCompatActivity() {
                 true
             }
         }
-        controls.addView(touchLabel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
-        controls.addView(touchPad, LinearLayout.LayoutParams(-1, dp(150)).apply { topMargin = dp(6) })
+        rightPanel.addView(touchLabel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        rightPanel.addView(touchPad, LinearLayout.LayoutParams(-1, dp(132)).apply { topMargin = dp(6) })
 
         preset.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
