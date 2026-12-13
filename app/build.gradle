@@ -58,6 +58,9 @@ dependencies {
     implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
     implementation 'com.hierynomus:smbj:0.13.0'
     implementation 'org.jsoup:jsoup:1.17.2'
+    implementation 'com.github.junrar:junrar:7.5.5'
+    implementation 'org.apache.commons:commons-compress:1.27.1'
+    implementation 'org.tukaani:xz:1.10'
     testImplementation 'junit:junit:4.13.2'
 }
 
