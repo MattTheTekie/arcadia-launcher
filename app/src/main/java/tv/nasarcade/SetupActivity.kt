@@ -20,6 +20,7 @@ class SetupActivity : AppCompatActivity() {
     private val io = Executors.newSingleThreadExecutor()
     private lateinit var status: TextView
     private lateinit var refreshButton: Button
+    private lateinit var setupScroll: android.widget.ScrollView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -93,6 +94,17 @@ class SetupActivity : AppCompatActivity() {
                     (20 * density).toInt(), (8 * density).toInt())
                 contentDescription = label
                 setOnClickListener { ArcadeAudio.confirmSound(); click() }
+                setOnFocusChangeListener { view, focused ->
+                    if (focused && ::setupScroll.isInitialized) {
+                        setupScroll.post {
+                            val rect = android.graphics.Rect()
+                            view.getDrawingRect(rect)
+                            setupScroll.offsetDescendantRectToMyCoords(view, rect)
+                            if (rect.bottom > setupScroll.height) setupScroll.smoothScrollTo(0, rect.bottom - setupScroll.height)
+                            else if (rect.top < 0) setupScroll.smoothScrollTo(0, rect.top)
+                        }
+                    }
+                }
             }
             root.addView(button, LinearLayout.LayoutParams(-1, (64 * density).toInt()).apply {
                 bottomMargin = (10 * density).toInt()
@@ -110,7 +122,7 @@ class SetupActivity : AppCompatActivity() {
             RomMSettingsActivity.show(this) { status.text = "RomM settings saved. Refresh the library to rescan." }
         }
         action("BACK TO LIBRARY") { finish() }
-        val scroll = android.widget.ScrollView(this).apply {
+        setupScroll = android.widget.ScrollView(this).apply {
             isFillViewport = true
             val density = resources.displayMetrics.density
             val contentWidth = minOf((720 * density).toInt(), resources.displayMetrics.widthPixels - (48 * density).toInt())
@@ -121,7 +133,7 @@ class SetupActivity : AppCompatActivity() {
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
             isSoundEffectsEnabled = false
         }
-        host.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+        host.addView(setupScroll, FrameLayout.LayoutParams(-1, -1))
         setContentView(host)
         disableSoundEffectsRecursively(window.decorView)
         refreshButton.requestFocus()
