@@ -58,6 +58,19 @@ class ControllerActivity : AppCompatActivity() {
         root.addView(connect)
         root.addView(controls)
         setContentView(root)
+        disableSoundEffectsRecursively(window.decorView)
+    }
+
+    private fun disableSoundEffectsRecursively(view: android.view.View) {
+        view.isSoundEffectsEnabled = false
+        if (view is android.view.ViewGroup) {
+            for (index in 0 until view.childCount) disableSoundEffectsRecursively(view.getChildAt(index))
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        disableSoundEffectsRecursively(window.decorView)
     }
 
     private fun askConnection() {
@@ -248,7 +261,7 @@ class ControllerActivity : AppCompatActivity() {
     }
 
     override fun onUserLeaveHint() {
-        ArcadeAudio.stopMusic()
+        ArcadeAudio.fadeOut(700L)
         super.onUserLeaveHint()
     }
 
