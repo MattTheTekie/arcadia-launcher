@@ -331,14 +331,17 @@ showControllerPairing() }
                         .ifBlank { "game.nds" }
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
                         val displayName = "NASArcade_${romKey}_${safeName}"
+                        // DraStic 2.6.0.4a expects its shared-storage data root at
+                        // /storage/emulated/0/DraStic. Putting ROMs in Downloads is
+                        // outside that configured root and DraStic rejects GAMEPATH.
                         val values = ContentValues().apply {
                             put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
                             put(MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream")
-                            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                            put(MediaStore.MediaColumns.RELATIVE_PATH, "DraStic/")
                             put(MediaStore.MediaColumns.IS_PENDING, 1)
                         }
-                        val sharedUri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                            ?: throw IllegalStateException("Android could not create a shared ROM file for DraStic.")
+                        val sharedUri = contentResolver.insert(MediaStore.Files.getContentUri("external"), values)
+                            ?: throw IllegalStateException("Android could not create a shared ROM file in DraStic storage.")
                         try {
                             contentResolver.openOutputStream(sharedUri, "w")!!.use { output ->
                                 playableRom.inputStream().use { input -> input.copyTo(output) }
@@ -352,12 +355,12 @@ showControllerPairing() }
                         }
                         drasticRomUri = sharedUri
                         playableRom = File(
-                            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                            displayName
+                            Environment.getExternalStorageDirectory(),
+                            "DraStic/$displayName"
                         )
                     } else {
-                        // Pre-Android 10: use the actual public Downloads directory too.
-                        val folder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).apply { mkdirs() }
+                        // DraStic's configured shared-storage root is /DraStic.
+                        val folder = File(Environment.getExternalStorageDirectory(), "DraStic").apply { mkdirs() }
                         val persistentRom = File(folder, "NASArcade_" + romKey + "_" + safeName)
                         if (playableRom.canonicalPath != persistentRom.canonicalPath) {
                             playableRom.copyTo(persistentRom, overwrite = true)
