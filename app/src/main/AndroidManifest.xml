@@ -26,6 +26,7 @@
         </provider>
         <activity android:name=".FlashGameActivity" android:screenOrientation="landscape" android:exported="false"/>
         <activity android:name=".FlashpointActivity" android:screenOrientation="unspecified" android:exported="false"/>
+        <activity android:name=".SetupActivity" android:screenOrientation="unspecified" android:exported="false"/>
         <activity android:name=".ControllerActivity" android:screenOrientation="unspecified" android:exported="false"/>
         <activity android:name=".PlayerActivity" android:screenOrientation="landscape" android:exported="false"/>
         <activity android:name=".MainActivity" android:screenOrientation="unspecified" android:exported="true">
