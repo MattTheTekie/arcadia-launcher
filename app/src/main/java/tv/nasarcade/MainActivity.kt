@@ -544,6 +544,7 @@ class MainActivity : AppCompatActivity() {
         loadingOverlay?.let { (it.parent as? FrameLayout)?.removeView(it) }
         loadingOverlay = null
         ArcadeAudio.setTrackListener(null)
+        ArcadeAudio.stopMusic()
         io.shutdownNow()
         super.onDestroy()
     }
