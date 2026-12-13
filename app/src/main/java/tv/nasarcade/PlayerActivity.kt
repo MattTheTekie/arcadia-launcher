@@ -957,19 +957,22 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             setPadding(8, 0, 8, 14)
         }
         content.addView(hint)
-        fun menuButton(label: String, action: () -> Unit) {
+        fun menuButton(label: String, action: () -> Unit): Button {
             val button = Button(this).apply {
                 text = label
                 isAllCaps = false
                 textSize = 14f
+                isFocusable = true
+                isFocusableInTouchMode = true
                 setOnClickListener { ArcadeAudio.uiSound(true); action() }
                 stylePlayerButton(this)
             }
             content.addView(button, LinearLayout.LayoutParams(-1, 52).apply {
                 topMargin = 5
             })
+            return button
         }
-        menuButton("RESUME GAME") { hideGameMenu() }
+        menuDefaultButton = menuButton("RESUME GAME") { hideGameMenu() }
         menuButton("SAVE STATE") { hideGameMenu(); chooseStateSlot(save = true) }
         menuButton("LOAD STATE") { hideGameMenu(); chooseStateSlot(save = false) }
         menuButton("CONTROLLER MAPPING") { showControllerMapping() }
@@ -1034,7 +1037,7 @@ val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         gameMenu.scaleY = 0.94f
         gameMenu.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start()
         ArcadeAudio.uiSound(true)
-        (gameMenu.getChildAt(0) as? LinearLayout)?.getChildAt(3)?.requestFocus()
+        menuDefaultButton.requestFocus()
     }
 
     private fun hideGameMenu() {
