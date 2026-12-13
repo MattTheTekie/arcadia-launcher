@@ -398,15 +398,12 @@ showControllerPairing() }
             )
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setClassName("com.dsemu.drastic", "com.dsemu.drastic.DraSticActivity")
-                // DraStic frontends pass the ROM as the VIEW data URI. Keep the
-                // content URI (with a read grant) authoritative; GAMEPATH points
-                // into Arcadia's private storage and may not be readable by DraStic.
+                // DraStic frontends support VIEW data URIs and the GAMEPATH extra.
+                // Provide both so builds using either launch field receive the ROM.
+                action = Intent.ACTION_VIEW
                 setDataAndType(uri, "application/octet-stream")
-                addFlags(
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                    Intent.FLAG_ACTIVITY_CLEAR_TASK or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP
-                )
+                putExtra("GAMEPATH", rom.absolutePath)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
             ArcadeAudio.fadeOut(850L)
             startActivity(intent)
